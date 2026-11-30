@@ -109,14 +109,18 @@ function relevantVerificationSources(
   const packageRoot = resolve(directory);
   const sources: Array<{ path: string; text: string }> = [];
   for (const [name, command] of Object.entries(manifest.scripts ?? {})) {
-    if (!verificationScriptPattern.test(name)) continue;
+    if (!verificationScriptPattern.test(name)) {
+      continue;
+    }
     sources.push({ path: "package.json", text: command });
 
     sourceReferencePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = sourceReferencePattern.exec(command)) !== null) {
       const path = resolve(packageRoot, match[1]!);
-      if (!isContainedPath(packageRoot, path) || !existsSync(path)) continue;
+      if (!isContainedPath(packageRoot, path) || !existsSync(path)) {
+        continue;
+      }
       try {
         sources.push({ path: relativePosix(directory, path), text: readFileSync(path, "utf8") });
       } catch {
@@ -137,7 +141,9 @@ export function inspectConsumerVerificationForPackage(
 ): StaticConsumerVerificationFinding[] {
   const manifestPath = join(directory, "package.json");
   const manifest = readJson<PackageManifest>(manifestPath);
-  if (!manifest) return [];
+  if (!manifest) {
+    return [];
+  }
 
   const sources = relevantVerificationSources(directory, manifest);
   const findings: StaticConsumerVerificationFinding[] = [];
@@ -146,7 +152,9 @@ export function inspectConsumerVerificationForPackage(
   const bypassFiles: string[] = [];
 
   for (const source of sources) {
-    if (!/\bnpm\b/.test(source.text) || !/\binstall\b/.test(source.text)) continue;
+    if (!/\bnpm\b/.test(source.text) || !/\binstall\b/.test(source.text)) {
+      continue;
+    }
 
     floatingSpecPattern.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -220,7 +228,9 @@ function publishableTargets(root: string): PackageTarget[] {
 
 function exactLowerBound(range: string): string | undefined {
   const value = range.trim();
-  if (value.includes("||") || value.includes(" - ")) return undefined;
+  if (value.includes("||") || value.includes(" - ")) {
+    return undefined;
+  }
   const match = value.match(/^(?:\^|~|>=\s*)?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\s+<[^\s]+)?$/);
   return match?.[1];
 }
@@ -239,7 +249,9 @@ function dependencySpecs(
       continue;
     }
     const version = exactLowerBound(range);
-    if (!version) return { unavailable: `${name} uses unsupported minimum-range syntax: ${range}` };
+    if (!version) {
+      return { unavailable: `${name} uses unsupported minimum-range syntax: ${range}` };
+    }
     specs.push(`${name}@${version}`);
   }
   return { specs };
@@ -277,11 +289,15 @@ function selectedVersions(tempRoot: string, peerNames: string[]): Record<string,
   const lock = readJson<{ packages?: Record<string, { version?: string }> }>(
     join(tempRoot, "package-lock.json"),
   );
-  if (!lock?.packages) return {};
+  if (!lock?.packages) {
+    return {};
+  }
   const result: Record<string, string> = {};
   for (const name of peerNames) {
     const version = lock.packages[`node_modules/${name}`]?.version;
-    if (version) result[name] = version;
+    if (version) {
+      result[name] = version;
+    }
   }
   return result;
 }

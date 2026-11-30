@@ -7,7 +7,9 @@ import { handleGh, type MockState } from "./mock-github.ts";
 
 const args = process.argv.slice(2);
 const log = process.env.FLEET_RENOVATE_MOCK_LOG;
-if (log) appendFileSync(log, `${JSON.stringify(["gh", ...args])}\n`);
+if (log) {
+  appendFileSync(log, `${JSON.stringify(["gh", ...args])}\n`);
+}
 const state = JSON.parse(
   readFileSync(process.env.FLEET_RENOVATE_MOCK_STATE ?? "", "utf8"),
 ) as MockState;

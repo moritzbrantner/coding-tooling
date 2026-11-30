@@ -5,7 +5,9 @@ import { matchTypeScriptSymbol, typeScriptSymbols } from "../src/typescript-decl
 
 function rust(source: string): Map<string, { line: number; test: boolean }[]> {
   const result = rustDeclarations(source);
-  if (!result.ok) throw new Error(result.reason);
+  if (!result.ok) {
+    throw new Error(result.reason);
+  }
   const map = new Map<string, { line: number; test: boolean }[]>();
   for (const declaration of result.declarations) {
     const key = declaration.path.join("::");
@@ -61,10 +63,12 @@ pub enum Shape { #[default] Dot, Line(u8, Vec<u8>), Box { w: u8, h: (u8, u8) } =
     "Shape::Dot",
     "Shape::Line",
     "Shape::Box",
-  ])
+  ]) {
     expect({ path, found: items.has(path) }).toEqual({ path, found: true });
-  for (const path of ["fmt", "std", "HIDDEN", "w", "h", "Shape::w"])
+  }
+  for (const path of ["fmt", "std", "HIDDEN", "w", "h", "Shape::w"]) {
     expect({ path, found: items.has(path) }).toEqual({ path, found: false });
+  }
 });
 
 test("Rust test attributes include path-qualified test macros but not cfg(test)", () => {

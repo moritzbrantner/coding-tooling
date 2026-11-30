@@ -105,7 +105,9 @@ function emptyRepository(result: CommandResult): boolean {
 }
 
 function readJson<T>(repository: string, what: string, result: CommandResult): T {
-  if (result.status !== 0) throw new ReadFailure(failureMessage(repository, what, result));
+  if (result.status !== 0) {
+    throw new ReadFailure(failureMessage(repository, what, result));
+  }
   try {
     return JSON.parse(result.stdout) as T;
   } catch {
@@ -115,7 +117,9 @@ function readJson<T>(repository: string, what: string, result: CommandResult): T
 
 /** True for the preset itself or one of its sub-presets (`:name`, `//path`, `#ref`, `(args)`). */
 function isCentralPreset(value: unknown): boolean {
-  if (typeof value !== "string" || !value.startsWith(CENTRAL_PRESET)) return false;
+  if (typeof value !== "string" || !value.startsWith(CENTRAL_PRESET)) {
+    return false;
+  }
   const next = value.charAt(CENTRAL_PRESET.length);
   return next === "" || next === ":" || next === "/" || next === "#" || next === "(";
 }
@@ -135,22 +139,30 @@ function stripJson5(source: string): string {
       if (char === "\\") {
         output += source[index + 1] ?? "";
         index += 1;
-      } else if (char === quote) quote = null;
+      } else if (char === quote) {
+        quote = null;
+      }
       continue;
     }
     if (char === '"' || char === "'") {
       quote = char;
       output += char;
     } else if (char === "/" && source[index + 1] === "/") {
-      while (index < source.length && source[index] !== "\n") index += 1;
+      while (index < source.length && source[index] !== "\n") {
+        index += 1;
+      }
       output += "\n";
     } else if (char === "/" && source[index + 1] === "*") {
       const end = source.indexOf("*/", index + 2);
       index = end < 0 ? source.length : end + 1;
     } else if (char === ",") {
       const rest = /^\s*([}\]])/.exec(source.slice(index + 1));
-      if (!rest) output += char;
-    } else output += char;
+      if (!rest) {
+        output += char;
+      }
+    } else {
+      output += char;
+    }
   }
   return output;
 }
@@ -181,7 +193,9 @@ function readConfig(repository: string, run: Runner, cwd: string): RenovateConfi
       ],
       cwd,
     );
-    if (isNotFound(result)) continue;
+    if (isNotFound(result)) {
+      continue;
+    }
     if (result.status !== 0) {
       throw new ReadFailure(failureMessage(repository, `Renovate config ${path}`, result));
     }
@@ -227,10 +241,14 @@ export function parseDashboard(body: string): {
       section = SECTIONS[heading[1]!.toLowerCase() as keyof typeof SECTIONS];
       continue;
     }
-    if (!section) continue;
+    if (!section) {
+      continue;
+    }
     // Item lines carry `<!-- action=branch -->`; aggregate lines have no `=branch` and are skipped.
     const item = /^\s*[-*]\s*\[[ xX]\]\s*<!--\s*[\w-]+=(\S+?)\s*-->\s*(.*?)\s*$/.exec(line);
-    if (item && item[2]) parsed[section].push({ branch: item[1]!, title: item[2] });
+    if (item && item[2]) {
+      parsed[section].push({ branch: item[1]!, title: item[2] });
+    }
   }
   return parsed;
 }
@@ -244,7 +262,9 @@ const FAILING_CONCLUSIONS = new Set([
 ]);
 
 export function checksState(rollup: unknown): ChecksState {
-  if (!Array.isArray(rollup) || rollup.length === 0) return "none";
+  if (!Array.isArray(rollup) || rollup.length === 0) {
+    return "none";
+  }
   let failing = false;
   let pending = false;
   for (const raw of rollup) {
@@ -252,15 +272,25 @@ export function checksState(rollup: unknown): ChecksState {
     const conclusion = String(check.conclusion ?? "").toUpperCase();
     const state = String(check.state ?? "").toUpperCase();
     if (check["__typename"] === "StatusContext" || (!check["__typename"] && state)) {
-      if (state === "FAILURE" || state === "ERROR") failing = true;
-      else if (state === "PENDING" || state === "EXPECTED") pending = true;
+      if (state === "FAILURE" || state === "ERROR") {
+        failing = true;
+      } else if (state === "PENDING" || state === "EXPECTED") {
+        pending = true;
+      }
     } else {
-      if (FAILING_CONCLUSIONS.has(conclusion)) failing = true;
-      else if (String(check.status ?? "").toUpperCase() !== "COMPLETED") pending = true;
+      if (FAILING_CONCLUSIONS.has(conclusion)) {
+        failing = true;
+      } else if (String(check.status ?? "").toUpperCase() !== "COMPLETED") {
+        pending = true;
+      }
     }
   }
-  if (failing) return "failing";
-  if (pending) return "pending";
+  if (failing) {
+    return "failing";
+  }
+  if (pending) {
+    return "pending";
+  }
   return "passing";
 }
 
@@ -445,8 +475,9 @@ function enumerateFleet(
       const origin = run("git", ["config", "--get", "remote.origin.url"], checkout.root);
       id = origin.status === 0 ? repositoryFromOrigin(origin.stdout) : undefined;
     }
-    if (id) ids.add(id);
-    else {
+    if (id) {
+      ids.add(id);
+    } else {
       diagnostics.push({
         code: "fleet-renovate-repository-unidentified",
         message: "Checkout has no .repository.toml id and no GitHub origin; it is not reported.",
@@ -483,7 +514,9 @@ export function fleetRenovateReport(
     try {
       repositories.push(reportRepository(repository, run, root, now));
     } catch (error) {
-      if (!(error instanceof ReadFailure)) throw error;
+      if (!(error instanceof ReadFailure)) {
+        throw error;
+      }
       status = "unavailable";
       unavailable.push(repository);
       diagnostics.push({ code: "fleet-renovate-github-unavailable", message: error.message });

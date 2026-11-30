@@ -355,11 +355,17 @@ function bunArguments(command: readonly string[]): BunArguments {
 }
 
 function bunFilterMatches(cwd: string, local: string, filters: readonly string[]): boolean {
-  if (filters.length === 0) return true;
+  if (filters.length === 0) {
+    return true;
+  }
   const absolute = resolve(cwd, local);
   return filters.some((filter) => {
-    if (isAbsolute(filter)) return resolve(filter) === absolute;
-    if (filter.startsWith("./")) return local === filter.slice(2).replaceAll("\\", "/");
+    if (isAbsolute(filter)) {
+      return resolve(filter) === absolute;
+    }
+    if (filter.startsWith("./")) {
+      return local === filter.slice(2).replaceAll("\\", "/");
+    }
     return local.includes(filter);
   });
 }
@@ -375,14 +381,16 @@ function bunDiscovery(
   runner: Runner,
 ): TestDiscoveryEvidence {
   const config = bunDiscoveryConfig(input.cwd);
-  if (config.status !== "available")
+  if (config.status !== "available") {
     return incompleteEvidence("bun", candidates, config.reason, "bun-dry-run", null);
+  }
   const args = bunArguments(command);
-  if (args.status !== "available")
+  if (args.status !== "available") {
     return incompleteEvidence("bun", candidates, args.reason, "bun-dry-run", null);
+  }
 
   const testRoot = resolve(input.cwd, config.root);
-  if (!pathInside(input.cwd, testRoot))
+  if (!pathInside(input.cwd, testRoot)) {
     return incompleteEvidence(
       "bun",
       candidates,
@@ -390,14 +398,19 @@ function bunDiscovery(
       "bun-dry-run",
       null,
     );
+  }
 
   const ignorePatterns = args.ignorePatterns ?? config.ignorePatterns;
   let discovered: string[];
   try {
     discovered = candidates.filter((local) => {
       const absolute = resolve(input.cwd, local);
-      if (!pathInside(testRoot, absolute)) return false;
-      if (globIgnored(local, ignorePatterns)) return false;
+      if (!pathInside(testRoot, absolute)) {
+        return false;
+      }
+      if (globIgnored(local, ignorePatterns)) {
+        return false;
+      }
       return bunFilterMatches(input.cwd, local, args.filters);
     });
   } catch {
@@ -447,23 +460,31 @@ export function isolatedTestCommand(command: readonly string[], local: string): 
     return parsed.status === "available" ? [...parsed.unfiltered, exact] : null;
   }
   const vitestIndex = command[0] === "vitest" ? 0 : command[1] === "vitest" ? 1 : -1;
-  if (vitestIndex < 0) return null;
+  if (vitestIndex < 0) {
+    return null;
+  }
   const rest = command.slice(vitestIndex + 1);
   const options = rest[0] === "run" ? rest.slice(1) : rest;
   // Vitest option values are not modelled; any bare token may be a filter.
-  if (options.some((value) => !value.startsWith("-"))) return null;
+  if (options.some((value) => !value.startsWith("-"))) {
+    return null;
+  }
   return [...command, local];
 }
 
 function vitestListCommand(command: readonly string[]): string[] | null {
   const vitestIndex = command[0] === "vitest" ? 0 : command[1] === "vitest" ? 1 : -1;
-  if (vitestIndex < 0) return null;
+  if (vitestIndex < 0) {
+    return null;
+  }
   const prefix = command.slice(0, vitestIndex + 1);
   let rest = command.slice(vitestIndex + 1);
   const subcommand = rest[0];
-  if (subcommand === "run") rest = rest.slice(1);
-  else if (["watch", "dev", "related", "bench", "init", "doctor"].includes(subcommand ?? ""))
+  if (subcommand === "run") {
+    rest = rest.slice(1);
+  } else if (["watch", "dev", "related", "bench", "init", "doctor"].includes(subcommand ?? "")) {
     return null;
+  }
   rest = rest.filter(
     (value) => value !== "--run" && value !== "--watch" && value !== "--filesOnly",
   );
@@ -478,16 +499,20 @@ function vitestDiscoveredFiles(
   const files: string[] = [];
   for (const raw of stdout.split(/\r?\n/)) {
     const value = raw.replace(ansiEscapePattern, "").trim();
-    if (!value) continue;
+    if (!value) {
+      continue;
+    }
     const absolute = isAbsolute(value) ? resolve(value) : resolve(cwd, value);
-    if (!pathInside(cwd, absolute))
+    if (!pathInside(cwd, absolute)) {
       return { status: "incomplete", reason: "vitest-discovery-outside-component" };
+    }
     const local = relativePosix(cwd, absolute);
     if (excludedByComponentBoundary(local, excludedSubtrees)) {
       return { status: "incomplete", reason: "vitest-discovery-cross-component" };
     }
-    if (!existsSync(absolute))
+    if (!existsSync(absolute)) {
       return { status: "incomplete", reason: "vitest-discovery-path-unreadable" };
+    }
     files.push(local);
   }
   return { status: "available", files: [...new Set(files)].sort() };
@@ -501,7 +526,7 @@ function vitestDiscovery(
   runner: Runner,
 ): TestDiscoveryEvidence {
   const listCommand = vitestListCommand(command);
-  if (!listCommand)
+  if (!listCommand) {
     return incompleteEvidence(
       "vitest",
       candidates,
@@ -509,6 +534,7 @@ function vitestDiscovery(
       "vitest-list",
       null,
     );
+  }
   const native = runner(listCommand[0]!, listCommand.slice(1), input.cwd);
   if (native.error || native.status !== 0) {
     return incompleteEvidence(
@@ -520,8 +546,9 @@ function vitestDiscovery(
     );
   }
   const parsed = vitestDiscoveredFiles(input.cwd, native.stdout, excludedSubtrees);
-  if (parsed.status !== "available")
+  if (parsed.status !== "available") {
     return incompleteEvidence("vitest", candidates, parsed.reason, "vitest-list", listCommand);
+  }
   return availableEvidence(
     "vitest",
     "vitest-list",
@@ -537,9 +564,13 @@ export function collectTestDiscoveryEvidence(
   input: TestDiscoveryInput,
   runner: Runner = runCommand,
 ): TestDiscoveryEvidence | undefined {
-  if (!isTestCapability(input.capability)) return undefined;
+  if (!isTestCapability(input.capability)) {
+    return undefined;
+  }
   const resolution = resolveTestRunner(input.cwd, input.command);
-  if (!resolution.runner) return incompleteEvidence(null, [], resolution.reason);
+  if (!resolution.runner) {
+    return incompleteEvidence(null, [], resolution.reason);
+  }
   const excludedSubtrees = normalizeSubtrees(input.excludedSubtrees);
   const candidates = conventionalCandidates(input.cwd, resolution.runner, excludedSubtrees);
   if (!resolution.command) {
@@ -560,7 +591,9 @@ export function reconcileTestScope(
   discovery: TestDiscoveryEvidence | undefined,
   execution: TestExecutionEvidence | undefined,
 ): TestScopeReconciliation | undefined {
-  if (!discovery && !execution) return undefined;
+  if (!discovery && !execution) {
+    return undefined;
+  }
   if (!discovery || !execution) {
     return {
       schemaVersion: 1,

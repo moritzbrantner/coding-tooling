@@ -26,8 +26,9 @@ const nonProductionSegments = new Set([
 
 export async function testingJson(value, options = {}) {
   const reference = typeof value === "string" ? parseRepositoryReference(value) : value;
-  if (!reference?.owner || !reference?.name)
+  if (!reference?.owner || !reference?.name) {
     throw new Error("Enter owner/repository or a github.com repository URL.");
+  }
 
   const snapshot = await loadSnapshot(reference, options);
   const plan = testingPlan(snapshot, options.now ?? new Date());
@@ -69,7 +70,9 @@ export function testingPlan(snapshot, now = new Date()) {
     const componentSources = sourcePaths.filter((path) =>
       belongsToComponent(path, component.path, packageComponents),
     );
-    if (componentSources.length === 0) continue;
+    if (componentSources.length === 0) {
+      continue;
+    }
 
     const componentPaths = paths.filter((path) => isWithin(path, component.path));
     const reactSources = component.technologies.includes("react")
@@ -249,7 +252,9 @@ export function testingPlan(snapshot, now = new Date()) {
 }
 
 function belongsToComponent(path, componentPath, components) {
-  if (!isWithin(path, componentPath)) return false;
+  if (!isWithin(path, componentPath)) {
+    return false;
+  }
   return !components.some(
     (candidate) =>
       candidate.path !== componentPath &&
@@ -275,16 +280,26 @@ function packageJsonPath(componentPath) {
 }
 
 function isTypeScriptProductionSource(path) {
-  if (!/\.(?:ts|tsx|mts|cts)$/.test(path) || path.endsWith(".d.ts")) return false;
+  if (!/\.(?:ts|tsx|mts|cts)$/.test(path) || path.endsWith(".d.ts")) {
+    return false;
+  }
   const name = basename(path);
-  if (/\.(?:test|spec|stories?)\.(?:ts|tsx|mts|cts)$/.test(name)) return false;
-  if (/^(?:vite|vitest|next|eslint|storybook|playwright)\.config\./.test(name)) return false;
-  if (/\.config\.(?:ts|mts|cts)$/.test(name)) return false;
+  if (/\.(?:test|spec|stories?)\.(?:ts|tsx|mts|cts)$/.test(name)) {
+    return false;
+  }
+  if (/^(?:vite|vitest|next|eslint|storybook|playwright)\.config\./.test(name)) {
+    return false;
+  }
+  if (/\.config\.(?:ts|mts|cts)$/.test(name)) {
+    return false;
+  }
   return !hasIgnoredSegment(path, nonProductionSegments);
 }
 
 function isReactComponentCandidate(path, componentPath) {
-  if (!path.endsWith(".tsx")) return false;
+  if (!path.endsWith(".tsx")) {
+    return false;
+  }
   const local = relativeToComponent(path, componentPath);
   const segments = local.split("/");
   const file = segments.at(-1) ?? "";

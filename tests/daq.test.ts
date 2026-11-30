@@ -32,7 +32,9 @@ function index(text = content) {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 function tempDir(): string {

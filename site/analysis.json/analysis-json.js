@@ -12,7 +12,9 @@ const analysisParams = new URLSearchParams(params);
 analysisParams.delete("envelope");
 
 try {
-  if (!repository) throw new Error("Missing required ?repo=owner/repository query parameter.");
+  if (!repository) {
+    throw new Error("Missing required ?repo=owner/repository query parameter.");
+  }
   const analysis = await analysisQueryJson(repository, analysisParams);
   const result = useEnvelope ? analysisApiEnvelope(analysis, Date.now() - started) : analysis;
   target.textContent = `${JSON.stringify(result, null, 2)}\n`;
@@ -40,6 +42,8 @@ try {
 }
 
 function postToParent(message) {
-  if (!postMessageRequested || window.parent === window) return;
+  if (!postMessageRequested || window.parent === window) {
+    return;
+  }
   window.parent.postMessage(message, "*");
 }

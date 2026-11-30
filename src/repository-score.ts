@@ -106,8 +106,12 @@ const severityWeight: Record<ExpectationRegistryEntry["defaultSeverity"], number
 };
 
 function categoryForExpectation(id: string): RepositoryScoreCategory {
-  if (id.includes("benchmark")) return "performance";
-  if (id.includes("test")) return "testing";
+  if (id.includes("benchmark")) {
+    return "performance";
+  }
+  if (id.includes("test")) {
+    return "testing";
+  }
   if (
     id.includes("assignability") ||
     id.includes("cargo-target") ||
@@ -133,14 +137,22 @@ function categoryForExpectation(id: string): RepositoryScoreCategory {
 
 function weightedAverage(values: Array<{ score: number; weight: number }>): number | null {
   const weight = values.reduce((sum, value) => sum + value.weight, 0);
-  if (weight === 0) return null;
+  if (weight === 0) {
+    return null;
+  }
   return Math.round(values.reduce((sum, value) => sum + value.score * value.weight, 0) / weight);
 }
 
 function rating(score: number | null): RepositoryScoreRating {
-  if (score === null) return "unavailable";
-  if (score >= 90) return "good";
-  if (score >= 50) return "needs-improvement";
+  if (score === null) {
+    return "unavailable";
+  }
+  if (score >= 90) {
+    return "good";
+  }
+  if (score >= 50) {
+    return "needs-improvement";
+  }
   return "poor";
 }
 
@@ -199,7 +211,9 @@ function packageForFindingPath(packages: readonly PackageInfo[], path: string): 
         (normalized === packageInfo.path || normalized.startsWith(`${packageInfo.path}/`)),
     )
     .sort((left, right) => right.path.length - left.path.length)[0];
-  if (nested) return nested.path;
+  if (nested) {
+    return nested.path;
+  }
   return packages.some((packageInfo) => packageInfo.path === ".") ? "." : undefined;
 }
 

@@ -126,7 +126,9 @@ function build(text = fixture, previous?: AtlasIndex): AtlasIndex {
 
 function entry(index: AtlasIndex, id: string) {
   const found = index.decisions.find((decision) => decision.id === id);
-  if (!found) throw new Error("missing " + id);
+  if (!found) {
+    throw new Error("missing " + id);
+  }
   return found as typeof found & { evidence?: { text: string; checked: boolean }[] };
 }
 
@@ -142,13 +144,19 @@ function get(index: AtlasIndex, id: string) {
         text: string;
       })
     | undefined;
-  if (!result) throw new Error("missing " + id);
+  if (!result) {
+    throw new Error("missing " + id);
+  }
   return result;
 }
 
 function lineOf(text: string, needle: string, from = 0): number {
   const lines = text.split("\n");
-  for (let i = from; i < lines.length; i++) if (lines[i]!.includes(needle)) return i + 1;
+  for (let i = from; i < lines.length; i++) {
+    if (lines[i]!.includes(needle)) {
+      return i + 1;
+    }
+  }
   throw new Error("missing line " + needle);
 }
 
@@ -184,7 +192,9 @@ function capture(argv: string[]) {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "atlas-evidence-"));
@@ -214,7 +224,9 @@ function legacyIndex(): AtlasIndex {
     schemaVersion: number;
   };
   legacy.schemaVersion = 1;
-  for (const decision of legacy.decisions) delete (decision as { evidence?: unknown }).evidence;
+  for (const decision of legacy.decisions) {
+    delete (decision as { evidence?: unknown }).evidence;
+  }
   return legacy as AtlasIndex;
 }
 
@@ -271,8 +283,9 @@ test("nested parse preserves authored order and the nearest owning Decision", ()
   ]);
   expect(evidenceOf(index, "1.1.2")).toEqual([]);
   expect(evidenceOf(index, "1.1.3")).toEqual([]);
-  for (const decision of index.decisions)
+  for (const decision of index.decisions) {
     expect(Array.isArray((decision as { evidence?: unknown }).evidence)).toBe(true);
+  }
   expect(get(index, "1.1.1").evidence).toEqual(evidenceOf(index, "1.1.1")!);
 });
 
@@ -320,13 +333,16 @@ test("[x] applies only to its child: fully checked Decisions and merged-PR links
   expect(decision.implementation).toEqual(entry(build(stripped), "1.2.2").implementation);
   expect(decision.decisionStatus).toBe("accepted");
   expect(index.provenance.implementation).toBe("not-verified");
-  for (const item of index.decisions) expect(item.implementation.verification).toBe("unverified");
+  for (const item of index.decisions) {
+    expect(item.implementation.verification).toBe("unverified");
+  }
   const json = JSON.stringify(get(index, "1.2.2"));
   expect(json).not.toMatch(/"verified"\s*:\s*true|"verification"\s*:\s*"verified"/u);
   expect(json).not.toMatch(/"implemented"\s*:\s*true/u);
   const text = capture(["get", "1.2.2", "--index", writeIndex(index)]).out;
-  for (const line of text.split("\n").filter((value) => /verified/iu.test(value)))
+  for (const line of text.split("\n").filter((value) => /verified/iu.test(value))) {
     expect(line).toMatch(/unverified|not (?:independently )?verified/iu);
+  }
   expect(article(renderAtlasPreview(index), "1.2.2")).toContain(
     "Implementation not independently verified",
   );
@@ -613,9 +629,11 @@ test("JSON output schemas document evidence and accept the emitted schema versio
     readFileSync(new URL("../schemas/decision-atlas-index.schema.json", import.meta.url), "utf8"),
   );
   const index = build();
-  for (const decision of index.decisions)
-    for (const key of Object.keys(decision))
+  for (const decision of index.decisions) {
+    for (const key of Object.keys(decision)) {
       expect(Object.keys(decisionSchema.properties)).toContain(key);
+    }
+  }
   const evidence = decisionSchema.properties.evidence;
   expect(evidence?.type).toBe("array");
   expect(JSON.stringify(evidence)).toContain('"boolean"');
@@ -686,10 +704,11 @@ test("compatibility adapters and legacy aliases keep working with no evidence", 
   });
 
   const plain = build(plainAtlas);
-  for (const decision of plain.decisions)
+  for (const decision of plain.decisions) {
     expect(get(plain, decision.id).progress).toEqual(
       decision.kind === "question" ? { status: "not-applicable" } : { status: "not-audited" },
     );
+  }
 
   const index = build();
   expect(get(index, "shop/checkout/guest").id).toBe("1.1.1");

@@ -121,7 +121,9 @@ function matches(content: string): Match[] {
       continue;
     }
     const todo = todoPattern.exec(line);
-    if (todo) result.push({ state: "disabled", api: `${todo[1]}.todo`, line: index + 1 });
+    if (todo) {
+      result.push({ state: "disabled", api: `${todo[1]}.todo`, line: index + 1 });
+    }
   }
   return result;
 }

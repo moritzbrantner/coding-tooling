@@ -9,7 +9,9 @@ import { createDetectorContext } from "../src/expectation-detectors.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(workflow: string): string {

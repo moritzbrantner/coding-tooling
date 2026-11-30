@@ -9,11 +9,14 @@ const repeatedArgs = parameters.getAll("arg");
 const argv = repeatedArgs.length > 0 ? repeatedArgs : parameters.get("argv");
 
 try {
-  if (!repository) throw new Error("Missing required ?repo=owner/repository query parameter.");
-  if (!argv || (Array.isArray(argv) && argv.length === 0))
+  if (!repository) {
+    throw new Error("Missing required ?repo=owner/repository query parameter.");
+  }
+  if (!argv || (Array.isArray(argv) && argv.length === 0)) {
     throw new Error(
       "Missing required ?argv=<cli arguments> or repeated ?arg=<argument> parameters.",
     );
+  }
 
   const result = isChangeAwareArgv(argv)
     ? await remoteChangeCommand(repository, argv)

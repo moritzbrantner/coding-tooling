@@ -13,7 +13,9 @@ import type { CommandResult } from "../src/shared.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("discovers Bun tests below the historical directory-depth limit", () => {

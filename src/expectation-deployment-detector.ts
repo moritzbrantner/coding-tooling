@@ -62,7 +62,9 @@ function parseNeeds(source: string): Set<string> {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]!;
     const match = line.match(/^(\s*)needs:\s*(.*)$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const indent = match[1]!.length;
     const inline = match[2]!.trim();
     if (inline) {
@@ -79,10 +81,16 @@ function parseNeeds(source: string): Set<string> {
     const needs = new Set<string>();
     for (index += 1; index < lines.length; index += 1) {
       const next = lines[index]!;
-      if (!next.trim()) continue;
-      if (indentation(next) <= indent) break;
+      if (!next.trim()) {
+        continue;
+      }
+      if (indentation(next) <= indent) {
+        break;
+      }
       const item = next.trim().match(/^-\s+['"]?([A-Za-z0-9_.-]+)['"]?\s*$/);
-      if (item?.[1]) needs.add(item[1]);
+      if (item?.[1]) {
+        needs.add(item[1]);
+      }
     }
     return needs;
   }
@@ -92,12 +100,16 @@ function parseNeeds(source: string): Set<string> {
 function workflowJobs(content: string): WorkflowJob[] {
   const lines = content.split(/\r?\n/);
   const jobsLine = lines.findIndex((line) => /^\s*jobs:\s*(?:#.*)?$/.test(line));
-  if (jobsLine < 0) return [];
+  if (jobsLine < 0) {
+    return [];
+  }
   const jobsIndent = indentation(lines[jobsLine]!);
   let sectionEnd = lines.length;
   for (let index = jobsLine + 1; index < lines.length; index += 1) {
     const line = lines[index]!;
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     if (indentation(line) <= jobsIndent) {
       sectionEnd = index;
       break;
@@ -108,14 +120,18 @@ function workflowJobs(content: string): WorkflowJob[] {
   for (let index = jobsLine + 1; index < sectionEnd; index += 1) {
     const line = lines[index]!;
     const match = line.match(/^(\s*)([A-Za-z0-9_.-]+):\s*(?:#.*)?$/);
-    if (!match || match[1]!.length <= jobsIndent) continue;
+    if (!match || match[1]!.length <= jobsIndent) {
+      continue;
+    }
     candidates.push({ index, indent: match[1]!.length, key: match[2]! });
   }
   const jobIndent = candidates.reduce(
     (minimum, candidate) => Math.min(minimum, candidate.indent),
     Number.POSITIVE_INFINITY,
   );
-  if (!Number.isFinite(jobIndent)) return [];
+  if (!Number.isFinite(jobIndent)) {
+    return [];
+  }
   const starts = candidates.filter((candidate) => candidate.indent === jobIndent);
   return starts.map((start, position) => {
     const end = starts[position + 1]?.index ?? sectionEnd;
@@ -130,7 +146,9 @@ function commandBlocks(content: string): CommandBlock[] {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]!;
     const match = line.match(/^(\s*)(-\s+)?(?:run|build_command):\s*(.*)$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const indent = match[1]!.length;
     const effectiveIndent = indent + (match[2] ? 2 : 0);
     const inline = match[3]!.trim();
@@ -161,7 +179,9 @@ function commandBlocks(content: string): CommandBlock[] {
 function environmentKeysFromMap(lines: string[], envIndex: number): string[] {
   const line = lines[envIndex]!;
   const match = line.match(/^(\s*)(?:-\s+)?env:\s*(.*)$/);
-  if (!match) return [];
+  if (!match) {
+    return [];
+  }
   const envIndent = match[1]!.length;
   const inline = match[2]!.trim();
   if (inline.startsWith("{") && inline.endsWith("}")) {
@@ -173,10 +193,16 @@ function environmentKeysFromMap(lines: string[], envIndex: number): string[] {
   const keys: string[] = [];
   for (let index = envIndex + 1; index < lines.length; index += 1) {
     const next = lines[index]!;
-    if (!next.trim()) continue;
-    if (indentation(next) <= envIndent) break;
+    if (!next.trim()) {
+      continue;
+    }
+    if (indentation(next) <= envIndent) {
+      break;
+    }
     for (const key of next.matchAll(publicEnvironmentKeyPattern)) {
-      if (key[1]) keys.push(key[1]);
+      if (key[1]) {
+        keys.push(key[1]);
+      }
     }
   }
   return keys;
@@ -188,13 +214,19 @@ function directEnvironmentKeys(source: string, parentIndent: number): string[] {
     .slice(1)
     .filter((line) => line.trim() && indentation(line) > parentIndent)
     .map(indentation);
-  if (childIndents.length === 0) return [];
+  if (childIndents.length === 0) {
+    return [];
+  }
   const directIndent = Math.min(...childIndents);
   const keys = new Set<string>();
   for (let index = 1; index < lines.length; index += 1) {
     const line = lines[index]!;
-    if (indentation(line) !== directIndent || !/^\s*env:/.test(line)) continue;
-    for (const key of environmentKeysFromMap(lines, index)) keys.add(key);
+    if (indentation(line) !== directIndent || !/^\s*env:/.test(line)) {
+      continue;
+    }
+    for (const key of environmentKeysFromMap(lines, index)) {
+      keys.add(key);
+    }
   }
   return [...keys].sort();
 }
@@ -204,8 +236,12 @@ function topLevelEnvironmentKeys(content: string): string[] {
   const keys = new Set<string>();
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]!;
-    if (indentation(line) !== 0 || !line.startsWith("env:")) continue;
-    for (const key of environmentKeysFromMap(lines, index)) keys.add(key);
+    if (indentation(line) !== 0 || !line.startsWith("env:")) {
+      continue;
+    }
+    for (const key of environmentKeysFromMap(lines, index)) {
+      keys.add(key);
+    }
   }
   return [...keys].sort();
 }
@@ -217,30 +253,42 @@ function stepEnvironmentKeys(source: string, command: CommandBlock): string[] {
   for (let index = command.lineIndex; index >= 0; index -= 1) {
     const line = lines[index]!;
     const match = line.match(/^(\s*)-\s+/);
-    if (!match || match[1]!.length >= command.effectiveIndent) continue;
+    if (!match || match[1]!.length >= command.effectiveIndent) {
+      continue;
+    }
     stepStart = index;
     stepIndent = match[1]!.length;
     break;
   }
-  if (stepStart < 0) return [];
+  if (stepStart < 0) {
+    return [];
+  }
 
   let stepEnd = lines.length;
   for (let index = stepStart + 1; index < lines.length; index += 1) {
     const line = lines[index]!;
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     if (indentation(line) <= stepIndent) {
       stepEnd = index;
       break;
     }
   }
-  if (command.lineIndex >= stepEnd) return [];
+  if (command.lineIndex >= stepEnd) {
+    return [];
+  }
 
   const keys = new Set<string>();
   for (let index = stepStart; index < stepEnd; index += 1) {
     const line = lines[index]!;
     const match = line.match(/^(\s*)env:/);
-    if (!match || match[1]!.length !== command.effectiveIndent) continue;
-    for (const key of environmentKeysFromMap(lines, index)) keys.add(key);
+    if (!match || match[1]!.length !== command.effectiveIndent) {
+      continue;
+    }
+    for (const key of environmentKeysFromMap(lines, index)) {
+      keys.add(key);
+    }
   }
   return [...keys].sort();
 }
@@ -252,15 +300,23 @@ function runtimeSensitiveBuildSignals(
   const signals = new Set<string>();
   const jobEnvironmentKeys = directEnvironmentKeys(job.source, job.indent);
   for (const command of commandBlocks(job.source)) {
-    if (!buildInvocationPattern.test(command.command)) continue;
+    if (!buildInvocationPattern.test(command.command)) {
+      continue;
+    }
     for (const match of command.command.matchAll(productionEnvironmentPattern)) {
-      if (match[1]) signals.add(`production environment ${match[1]}`);
+      if (match[1]) {
+        signals.add(`production environment ${match[1]}`);
+      }
     }
     for (const match of command.command.matchAll(basePathPattern)) {
       signals.add(`production ${match[0]!.trim()}`);
     }
-    for (const key of workflowEnvironmentKeys) signals.add(`production environment ${key}`);
-    for (const key of jobEnvironmentKeys) signals.add(`production environment ${key}`);
+    for (const key of workflowEnvironmentKeys) {
+      signals.add(`production environment ${key}`);
+    }
+    for (const key of jobEnvironmentKeys) {
+      signals.add(`production environment ${key}`);
+    }
     for (const key of stepEnvironmentKeys(job.source, command)) {
       signals.add(`production environment ${key}`);
     }
@@ -271,7 +327,9 @@ function runtimeSensitiveBuildSignals(
 function runtimeSensitiveProducers(content: string): RuntimeSensitiveProducer[] {
   const workflowEnvironmentKeys = topLevelEnvironmentKeys(content);
   return workflowJobs(content).flatMap((job) => {
-    if (!artifactProducerPattern.test(job.source)) return [];
+    if (!artifactProducerPattern.test(job.source)) {
+      return [];
+    }
     const signals = runtimeSensitiveBuildSignals(job, workflowEnvironmentKeys);
     return signals.length > 0 ? [{ job, signals }] : [];
   });
@@ -325,10 +383,14 @@ function runtimeSensitivePagesWorkflows(root: string): RuntimeSensitivePagesWork
       return [];
     }
 
-    if (!pagesDeploymentPattern.test(content)) return [];
+    if (!pagesDeploymentPattern.test(content)) {
+      return [];
+    }
     const producers = runtimeSensitiveProducers(content);
     const signals = [...new Set(producers.flatMap((producer) => producer.signals))].sort();
-    if (signals.length === 0) return [];
+    if (signals.length === 0) {
+      return [];
+    }
     return [{ path, workflowPath: relativePosix(root, path), content, signals }];
   });
 }
@@ -339,7 +401,9 @@ export function deploymentRuntimeParitySubjects(root: string): string[] {
 
 export function deploymentRuntimeParityFindings({ root }: DetectorContext): RawFinding[] {
   return runtimeSensitivePagesWorkflows(root).flatMap(({ content, signals, workflowPath }) => {
-    if (hasExactArtifactRuntimeVerification(content)) return [];
+    if (hasExactArtifactRuntimeVerification(content)) {
+      return [];
+    }
 
     return [
       {

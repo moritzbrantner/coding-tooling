@@ -13,7 +13,9 @@ const roots: string[] = [];
 afterEach(() => {
   delete process.env.CODING_TOOLING_SOURCE_SHA;
   delete process.env.CODING_TOOLING_SOURCE_ROOT;
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function git(root: string, ...args: string[]): string {

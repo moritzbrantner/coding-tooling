@@ -38,7 +38,9 @@ function exactVersion(value: string): boolean {
 /** Numeric prefix of a loose declaration such as `1.4.3`, `^1.4`, `>=24` or `v24.1`. */
 function minimumVersion(value: string): number[] | null {
   const match = value.match(/^(?:[~^]|>=|v)?\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return [match[1], match[2], match[3]].filter((part) => part !== undefined).map(Number);
 }
 
@@ -46,10 +48,14 @@ function minimumVersion(value: string): number[] | null {
 function olderThanDeclared(observed: string, declared: string): boolean {
   const minimum = minimumVersion(declared);
   const actual = minimumVersion(observed);
-  if (!minimum || !actual) return false;
+  if (!minimum || !actual) {
+    return false;
+  }
   for (let index = 0; index < minimum.length; index += 1) {
     const left = actual[index] ?? 0;
-    if (left !== minimum[index]) return left < minimum[index];
+    if (left !== minimum[index]) {
+      return left < minimum[index];
+    }
   }
   return false;
 }
@@ -65,7 +71,9 @@ function commandVersion(
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
-  if (result.status !== 0 || typeof result.stdout !== "string") return null;
+  if (result.status !== 0 || typeof result.stdout !== "string") {
+    return null;
+  }
   return parse(result.stdout.trim());
 }
 
@@ -115,7 +123,9 @@ function bunToolchain(root: string): EnvironmentToolchain | null {
   // BUN-001 (owner decision 2026-11-23): a committed Bun lockfile without any version
   // declaration requires the latest stable Bun.
   const lockfile = ["bun.lock", "bun.lockb"].find((name) => existsSync(join(root, name)));
-  if (declaredVersion === null && lockfile === undefined) return null;
+  if (declaredVersion === null && lockfile === undefined) {
+    return null;
+  }
   const observedVersion = commandVersion("bun", ["--version"], root, (value) => value || null);
   return toolchain(
     "bun",
@@ -131,7 +141,9 @@ function bunToolchain(root: string): EnvironmentToolchain | null {
 
 function nodeToolchain(root: string): EnvironmentToolchain | null {
   const path = join(root, ".node-version");
-  if (!existsSync(path)) return null;
+  if (!existsSync(path)) {
+    return null;
+  }
   const observedVersion = commandVersion("node", ["--version"], root, (value) => {
     const version = value.match(/^v?(\d+\.\d+\.\d+)$/)?.[1];
     return version ?? null;
@@ -141,7 +153,9 @@ function nodeToolchain(root: string): EnvironmentToolchain | null {
 
 function rustToolchain(root: string): EnvironmentToolchain | null {
   const path = join(root, "rust-toolchain.toml");
-  if (!existsSync(path)) return null;
+  if (!existsSync(path)) {
+    return null;
+  }
   const declaredVersion = text(path).match(/channel\s*=\s*"([^"]+)"/)?.[1] ?? null;
   const observedVersion = commandVersion("rustc", ["--version"], root, (value) => {
     const version = value.match(/^rustc\s+(\d+\.\d+\.\d+)/)?.[1];
@@ -157,7 +171,9 @@ function unescapeTomlString(value: string): string {
 function holdField(lines: string[], name: string): string | null {
   for (const line of lines) {
     const match = line.match(new RegExp(`^\\s*${name}\\s*=\\s*"((?:\\\\.|[^"])*)"\\s*$`));
-    if (match) return unescapeTomlString(match[1]);
+    if (match) {
+      return unescapeTomlString(match[1]);
+    }
   }
   return null;
 }
@@ -172,7 +188,9 @@ function compatibilityHolds(source: string): {
 
   for (let index = 0; index < lines.length; index += 1) {
     const header = lines[index].match(/^\s*\[compatibility_holds\.([a-z0-9_-]+)\]\s*$/);
-    if (!header) continue;
+    if (!header) {
+      continue;
+    }
     const tool = header[1];
     const body: string[] = [];
     index += 1;

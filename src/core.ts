@@ -79,32 +79,41 @@ const scriptCandidates: Record<Capability, string[]> = {
 
 export function loadConfig(root: string, configuredPath = ".coding-tooling.json"): ToolingConfig {
   const path = join(root, configuredPath);
-  if (!existsSync(path)) return { schemaVersion: 1 };
+  if (!existsSync(path)) {
+    return { schemaVersion: 1 };
+  }
   const value = readJson<ToolingConfig>(path);
-  if (!value || value.schemaVersion !== 1)
+  if (!value || value.schemaVersion !== 1) {
     throw new Error(`${configuredPath} must use schemaVersion 1`);
+  }
   validateConvergenceRuleConfig(value, configuredPath);
   validateTaskKnowledge(value.taskKnowledge);
-  for (const values of Object.values(value.tiers ?? {})) validateCapabilities(values);
+  for (const values of Object.values(value.tiers ?? {})) {
+    validateCapabilities(values);
+  }
   validateCapabilities(value.requiredCapabilities ?? []);
   validateCapabilities(value.optionalCapabilities ?? []);
   const requiredCapabilities = new Set(value.requiredCapabilities ?? []);
   for (const capability of value.optionalCapabilities ?? []) {
-    if (requiredCapabilities.has(capability))
+    if (requiredCapabilities.has(capability)) {
       throw new Error(`${capability} cannot be both required and optional`);
+    }
   }
   for (const [selector, commands] of Object.entries(value.capabilityCommands ?? {})) {
-    if (!selector.trim()) throw new Error("capabilityCommands selectors must not be empty");
+    if (!selector.trim()) {
+      throw new Error("capabilityCommands selectors must not be empty");
+    }
     for (const [capability, command] of Object.entries(commands)) {
       validateCapabilities([capability]);
       if (
         !Array.isArray(command) ||
         command.length === 0 ||
         command.some((part) => typeof part !== "string" || !part)
-      )
+      ) {
         throw new Error(
           `capabilityCommands.${selector}.${capability} must be a non-empty argv array`,
         );
+      }
     }
   }
   return value;
@@ -132,8 +141,9 @@ export function repositoryName(root: string): string {
 
 function validateCapabilities(values: readonly string[]): void {
   for (const value of values) {
-    if (!capabilities.includes(value as Capability))
+    if (!capabilities.includes(value as Capability)) {
       throw new Error(`Unknown capability: ${value}`);
+    }
   }
 }
 
@@ -145,22 +155,37 @@ export function discoverComponents(root = repositoryRoot(), config?: ToolingConf
 
   for (const file of files.filter((path) => basename(path) === "package.json")) {
     const manifest = readJson<PackageManifest>(file);
-    if (!manifest) continue;
+    if (!manifest) {
+      continue;
+    }
     const directory = dirname(file);
     const path = relativePosix(root, directory);
     const technologies = ["javascript"];
     const deps = { ...manifest.dependencies, ...manifest.devDependencies };
-    if (existsSync(join(directory, "tsconfig.json"))) technologies.push("typescript");
-    if ("react" in deps) technologies.push("react");
-    if ("next" in deps) technologies.push("nextjs");
-    if ("vite" in deps) technologies.push("vite");
-    if ("vitest" in deps) technologies.push("vitest");
+    if (existsSync(join(directory, "tsconfig.json"))) {
+      technologies.push("typescript");
+    }
+    if ("react" in deps) {
+      technologies.push("react");
+    }
+    if ("next" in deps) {
+      technologies.push("nextjs");
+    }
+    if ("vite" in deps) {
+      technologies.push("vite");
+    }
+    if ("vitest" in deps) {
+      technologies.push("vitest");
+    }
     if (
       "storybook" in deps ||
       Object.keys(deps).some((dependency) => dependency.startsWith("@storybook/"))
-    )
+    ) {
       technologies.push("storybook");
-    if ("lighthouse" in deps || "@lhci/cli" in deps) technologies.push("lighthouse");
+    }
+    if ("lighthouse" in deps || "@lhci/cli" in deps) {
+      technologies.push("lighthouse");
+    }
     components.push({
       name: manifest.name ?? (path === "." ? repositoryName(root) : basename(directory)),
       path,
@@ -173,7 +198,9 @@ export function discoverComponents(root = repositoryRoot(), config?: ToolingConf
   for (const file of files.filter((path) => basename(path) === "pyproject.toml")) {
     const directory = dirname(file);
     const path = relativePosix(root, directory);
-    if (components.some((component) => component.path === path)) continue;
+    if (components.some((component) => component.path === path)) {
+      continue;
+    }
     components.push({
       name: path === "." ? repositoryName(root) : basename(directory),
       path,
@@ -195,7 +222,9 @@ export function discoverComponents(root = repositoryRoot(), config?: ToolingConf
     ),
   );
   for (const manifest of cargoManifests) {
-    if (!manifest.workspace && workspaceMembers.has(manifest.path)) continue;
+    if (!manifest.workspace && workspaceMembers.has(manifest.path)) {
+      continue;
+    }
     const { path } = manifest;
     components.push({
       name: path === "." ? repositoryName(root) : basename(path),
@@ -211,8 +240,9 @@ export function discoverComponents(root = repositoryRoot(), config?: ToolingConf
   for (const file of files.filter((path) => path.endsWith(".sln") || path.endsWith(".csproj"))) {
     const directory = dirname(file);
     const path = relativePosix(root, directory);
-    if (components.some((component) => component.path === path && component.kind === "dotnet"))
+    if (components.some((component) => component.path === path && component.kind === "dotnet")) {
       continue;
+    }
     const target = basename(file);
     components.push({
       name: path === "." ? repositoryName(root) : basename(directory),
@@ -291,7 +321,9 @@ function cargoWorkspace(file: string): CargoWorkspace | undefined {
     // An unparsable manifest stays a plain crate component; Cargo reports the error itself.
     return undefined;
   }
-  if (!manifest.workspace || typeof manifest.workspace !== "object") return undefined;
+  if (!manifest.workspace || typeof manifest.workspace !== "object") {
+    return undefined;
+  }
   return {
     members: stringArray(manifest.workspace.members),
     exclude: stringArray(manifest.workspace.exclude),
@@ -317,7 +349,9 @@ function cargoWorkspaceMembers(
 export function cargoComponentManifestPaths(root: string, componentPath: string): string[] {
   const manifest = join(root, componentPath, "Cargo.toml");
   const workspace = cargoWorkspace(manifest);
-  if (!workspace) return [manifest];
+  if (!workspace) {
+    return [manifest];
+  }
   const paths = walkFiles(root, 4)
     .filter(
       (path) =>
@@ -344,8 +378,9 @@ function packageCapabilities(
   const result: Partial<Record<Capability, string[]>> = {};
   for (const capability of capabilities) {
     const script = scriptCandidates[capability].find((candidate) => candidate in scripts);
-    if (script)
+    if (script) {
       result[capability] = manager === "bun" ? ["bun", "run", script] : ["npm", "run", script];
+    }
   }
   return result;
 }
@@ -362,13 +397,19 @@ function applyDependencyResolution(
   components: Component[],
   resolution: DependencyResolution,
 ): Component[] {
-  if (resolution === "distribution") return components;
+  if (resolution === "distribution") {
+    return components;
+  }
   return components.map((component) => {
-    if (component.kind !== "rust") return component;
+    if (component.kind !== "rust") {
+      return component;
+    }
     const resolved: Partial<Record<Capability, string[]>> = {};
     for (const capability of capabilities) {
       const command = component.capabilities[capability];
-      if (!command) continue;
+      if (!command) {
+        continue;
+      }
       resolved[capability] =
         command[0] === "cargo"
           ? command.filter((argument) => argument !== "--locked")
@@ -389,7 +430,9 @@ export function planChecks(options: {
   const config = loadConfig(root, options.configPath);
   const dependencyResolution = options.dependencyResolution ?? "distribution";
   const configured = config.tiers?.[options.tier] ?? defaultTiers[options.tier];
-  if (!configured) throw new Error(`Unknown tier: ${options.tier}`);
+  if (!configured) {
+    throw new Error(`Unknown tier: ${options.tier}`);
+  }
   validateCapabilities(configured);
   const conventionRequired = conventionRequiredCapabilities(root, options.tier);
   const selected = [...new Set([...configured, ...conventionRequired])];
@@ -402,8 +445,9 @@ export function planChecks(options: {
       component.name === options.component ||
       component.path === options.component,
   );
-  if (options.component && components.length === 0)
+  if (options.component && components.length === 0) {
     throw new Error(`Unknown component: ${options.component}`);
+  }
   const checks: PlannedCheck[] = [];
   // Equivalent discoveries (for example a root package and a root Cargo workspace)
   // can share a working directory and exact command. Run that invocation once and
@@ -412,7 +456,9 @@ export function planChecks(options: {
   for (const component of components) {
     for (const capability of selected) {
       const command = component.capabilities[capability];
-      if (!command) continue;
+      if (!command) {
+        continue;
+      }
       const invocation = JSON.stringify([component.path, capability, command]);
       const existing = plannedInvocations.get(invocation);
       if (existing) {
@@ -440,10 +486,12 @@ export function planChecks(options: {
   const scope = components.length === 1 ? components[0]!.name : "selected components";
   const missing: { capability: Capability; component: string; optional: boolean }[] = [];
   for (const capability of selected) {
-    if (availableCapabilities.has(capability)) continue;
-    if (requiredCapabilities.has(capability))
+    if (availableCapabilities.has(capability)) {
+      continue;
+    }
+    if (requiredCapabilities.has(capability)) {
       missing.push({ capability, component: scope, optional: false });
-    else if (optionalCapabilities.has(capability) || capability === "load:smoke") {
+    } else if (optionalCapabilities.has(capability) || capability === "load:smoke") {
       missing.push({
         capability,
         component: scope,
@@ -668,7 +716,9 @@ export function runPlan(options: {
       );
       results.push(completed);
       diagnostics.push(...testEvidenceDiagnostics(completed));
-      if (completed.status !== "passed") break;
+      if (completed.status !== "passed") {
+        break;
+      }
       previousInvocation = invocation;
       previousProcess = { result: process, capability: prior?.capability ?? planned.capability };
     }
@@ -770,10 +820,11 @@ export function check(
           ]
         : [],
     );
-    if (checks.length === 0)
+    if (checks.length === 0) {
       return envelope("check", "unavailable", started, { capability, results: [] }, [
         { code: "capability-unavailable", message: `${capability} is unavailable` },
       ]);
+    }
     const results = checks.map((item) => executePlannedCheck(root, item, componentPaths));
     const diagnostics = results.flatMap(testEvidenceDiagnostics);
     const status = executionStatus(results);
@@ -791,7 +842,7 @@ export function check(
 export function affected(root: string, base = "HEAD"): ResultEnvelope<Record<string, unknown>> {
   const started = Date.now();
   const result = runCommand("git", ["diff", "--name-only", `${base}...HEAD`], root);
-  if (result.status !== 0)
+  if (result.status !== 0) {
     return envelope(
       "affected",
       "error",
@@ -799,6 +850,7 @@ export function affected(root: string, base = "HEAD"): ResultEnvelope<Record<str
       { base, changedFiles: [], affectedComponents: [] },
       [{ code: "git-diff-failed", message: result.stderr || `Could not compare ${base}` }],
     );
+  }
   const changedFiles = result.stdout.split(/\r?\n/).filter(Boolean);
   const components = discoverComponents(root);
   const affectedComponents = components.filter((component) =>

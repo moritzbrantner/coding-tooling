@@ -177,7 +177,9 @@ function readDeclaration(path: string): {
     }
   }
 
-  if (diagnostics.length > 0) return { declaration: null, diagnostics };
+  if (diagnostics.length > 0) {
+    return { declaration: null, diagnostics };
+  }
 
   return {
     declaration: {

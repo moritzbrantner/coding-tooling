@@ -1,6 +1,8 @@
 export function applyHostedMergePolicy(analysis, declaration, consistency) {
   const policy = hostedMergePolicyFinding(declaration, consistency);
-  if (!policy) return analysis;
+  if (!policy) {
+    return analysis;
+  }
 
   const findings = [...analysis.findings, policy.finding];
   const highPriorityFindingCount = findings.filter((finding) => finding.severity === "high").length;
@@ -25,7 +27,7 @@ export function applyHostedMergePolicy(analysis, declaration, consistency) {
 }
 
 function hostedMergePolicyFinding(declaration, consistency) {
-  if (declaration?.state === "invalid")
+  if (declaration?.state === "invalid") {
     return {
       incomplete: false,
       finding: {
@@ -37,8 +39,11 @@ function hostedMergePolicyFinding(declaration, consistency) {
           "Repair the repository-declared merge authority before using it as acceptance evidence.",
       },
     };
+  }
 
-  if (declaration?.state !== "declared" || declaration.authority !== "hosted") return null;
+  if (declaration?.state !== "declared" || declaration.authority !== "hosted") {
+    return null;
+  }
 
   if (consistency?.state === "mismatch") {
     const missing = consistency.missingDeclaredChecks ?? [];
@@ -58,7 +63,7 @@ function hostedMergePolicyFinding(declaration, consistency) {
     };
   }
 
-  if (consistency?.state === "unavailable")
+  if (consistency?.state === "unavailable") {
     return {
       incomplete: true,
       finding: {
@@ -70,6 +75,7 @@ function hostedMergePolicyFinding(declaration, consistency) {
           "Use authoritative hosted or local evidence before treating the declared hosted checks as enforced.",
       },
     };
+  }
 
   return null;
 }

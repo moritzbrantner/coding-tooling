@@ -160,7 +160,9 @@ function findSignal(
         rule.pattern.test(candidate) &&
         (!rule.context || rule.context.test(context) || rule.context.test(candidate)),
     );
-    if (line !== undefined) return { line, category: rule.category };
+    if (line !== undefined) {
+      return { line, category: rule.category };
+    }
   }
   return undefined;
 }
@@ -325,7 +327,7 @@ export function attributeFailure(input: {
       ? { status: "unclassified", category: annotation.category, hypothesis, annotation, evidence }
       : { status: "confirmed", category: annotation.category, hypothesis, annotation, evidence };
   }
-  if (hypothesis === null)
+  if (hypothesis === null) {
     return {
       status: "unclassified",
       category: "unavailable-unknown",
@@ -333,6 +335,7 @@ export function attributeFailure(input: {
       annotation,
       evidence,
     };
+  }
   const confirmed =
     retrySupports ||
     baseSupports ||
@@ -346,8 +349,9 @@ export function attributeFailure(input: {
 /** Validates a maintainer annotation file; throws with the offending entry. */
 export function parseFailureAnnotations(value: unknown): FailureAnnotation[] {
   const file = value as { schemaVersion?: unknown; annotations?: unknown } | null;
-  if (file?.schemaVersion !== failureAnnotationsSchemaVersion || !Array.isArray(file.annotations))
+  if (file?.schemaVersion !== failureAnnotationsSchemaVersion || !Array.isArray(file.annotations)) {
     throw new Error(`expected schemaVersion ${failureAnnotationsSchemaVersion} and annotations[]`);
+  }
   return file.annotations.map((entry: FailureAnnotation, index) => {
     const usable =
       entry !== null &&
@@ -357,8 +361,9 @@ export function parseFailureAnnotations(value: unknown): FailureAnnotation[] {
       failureCategories.includes(entry.category) &&
       typeof entry.annotator === "string" &&
       entry.annotator.length > 0;
-    if (!usable)
+    if (!usable) {
       throw new Error(`annotations[${index}] needs runId or fingerprint, category and annotator`);
+    }
     return entry;
   });
 }

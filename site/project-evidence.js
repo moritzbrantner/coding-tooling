@@ -1,14 +1,18 @@
 import { NORMALIZED_EVIDENCE_SCHEMA_VERSION } from "./evidence-model.js";
 
 export function createProjectManifestEvidence(input) {
-  if (input.collector !== "filesystem" && input.collector !== "github")
+  if (input.collector !== "filesystem" && input.collector !== "github") {
     throw new Error(`Unsupported project evidence collector: ${String(input.collector)}`);
-  if (input.kind !== "rust" && input.kind !== "dotnet")
+  }
+  if (input.kind !== "rust" && input.kind !== "dotnet") {
     throw new Error(`Unsupported project evidence kind: ${String(input.kind)}`);
-  if (typeof input.name !== "string" || !input.name)
+  }
+  if (typeof input.name !== "string" || !input.name) {
     throw new Error("Project evidence requires a component name");
-  if (typeof input.path !== "string" || !input.path)
+  }
+  if (typeof input.path !== "string" || !input.path) {
     throw new Error("Project evidence requires a component path");
+  }
 
   const manifestPaths = [
     ...new Set((input.manifestPaths ?? []).filter((path) => typeof path === "string" && path)),
@@ -70,10 +74,12 @@ export function collectGithubProjectManifestEvidence(snapshot, components) {
 }
 
 export function projectManifestSemantics(evidence) {
-  if (evidence?.schemaVersion !== NORMALIZED_EVIDENCE_SCHEMA_VERSION)
+  if (evidence?.schemaVersion !== NORMALIZED_EVIDENCE_SCHEMA_VERSION) {
     throw new Error("Unsupported normalized project evidence schema");
-  if (evidence?.component?.kind !== "rust" && evidence?.component?.kind !== "dotnet")
+  }
+  if (evidence?.component?.kind !== "rust" && evidence?.component?.kind !== "dotnet") {
     throw new Error("Unsupported normalized project evidence kind");
+  }
 
   return {
     kind: evidence.component.kind,
@@ -84,8 +90,12 @@ export function projectManifestSemantics(evidence) {
 
 function manifestBelongsToComponent(manifestPath, componentPath, kind) {
   const manifestDirectory = directoryName(manifestPath);
-  if (manifestDirectory !== componentPath) return false;
-  if (kind === "rust") return baseName(manifestPath) === "Cargo.toml";
+  if (manifestDirectory !== componentPath) {
+    return false;
+  }
+  if (kind === "rust") {
+    return baseName(manifestPath) === "Cargo.toml";
+  }
   return manifestPath.endsWith(".sln") || manifestPath.endsWith(".csproj");
 }
 

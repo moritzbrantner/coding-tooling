@@ -9,7 +9,9 @@ import { analyzeReactUpdateBoundaries } from "../src/react-update-boundaries.ts"
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 const fixture = (name: string) =>
   readFileSync(new URL(`../fixtures/react-update-boundaries/${name}.tsx`, import.meta.url), "utf8");

@@ -43,7 +43,9 @@ function localRepositoryRoot(
         )?.localPath
       : undefined;
   const candidate = direct ?? (packagePath ? resolve(consumerRoot, packagePath) : null);
-  if (!candidate) return { root: null };
+  if (!candidate) {
+    return { root: null };
+  }
   if (!existsSync(candidate)) {
     return {
       root: null,
@@ -110,7 +112,9 @@ export function verifySourceDependencyGraph(
       repositoryRoot,
       nestedConfigPath ?? defaultSourceDependencyConfigPath,
     );
-    if (visitedConfigs.has(absoluteConfigPath)) return;
+    if (visitedConfigs.has(absoluteConfigPath)) {
+      return;
+    }
     visitedConfigs.add(absoluteConfigPath);
 
     let loaded: LoadedSourceDependencyConfig;
@@ -127,7 +131,9 @@ export function verifySourceDependencyGraph(
 
     for (const repository of loaded.sourceRepositories) {
       const local = localRepositoryRoot(repositoryRoot, loaded, repository, runner);
-      if (local.diagnostic) diagnostics.push(local.diagnostic);
+      if (local.diagnostic) {
+        diagnostics.push(local.diagnostic);
+      }
       if (repository.localOnly && !local.root && !local.diagnostic) {
         diagnostics.push({
           code: "source-graph-local-source-required",
@@ -162,7 +168,9 @@ export function verifySourceDependencyGraph(
 
       if (local.root) {
         const transitiveConfig = join(local.root, defaultSourceDependencyConfigPath);
-        if (existsSync(transitiveConfig)) visit(local.root);
+        if (existsSync(transitiveConfig)) {
+          visit(local.root);
+        }
       }
     }
   }

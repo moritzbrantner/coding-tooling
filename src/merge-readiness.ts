@@ -97,7 +97,9 @@ function repositoryDirectories(fleetRoot: string): string[] {
 }
 
 function strings(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   const values = value.filter(
     (entry): entry is string => typeof entry === "string" && Boolean(entry),
   );
@@ -149,7 +151,9 @@ function localOnlySourceGraph(root: string): boolean {
 }
 
 function parseJson<T>(result: CommandResult): T | undefined {
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   try {
     return JSON.parse(result.stdout) as T;
   } catch {
@@ -207,7 +211,9 @@ function remoteProtection(runner: Runner, root: string, repository: string): Rem
   const checks = Array.isArray(statusChecks?.checks)
     ? statusChecks.checks
         .map((entry) => {
-          if (!entry || typeof entry !== "object") return undefined;
+          if (!entry || typeof entry !== "object") {
+            return undefined;
+          }
           const context = (entry as { context?: unknown }).context;
           return typeof context === "string" ? context : undefined;
         })
@@ -253,7 +259,9 @@ function classify(
   if (!policy.authority || policy.diagnostics.length > 0) {
     return { readiness: "not-ready", blockers };
   }
-  if (policy.authority === "local") return { readiness: "local-gated", blockers };
+  if (policy.authority === "local") {
+    return { readiness: "local-gated", blockers };
+  }
 
   if (!protection?.available) {
     blockers.push(...(protection?.diagnostics ?? []));

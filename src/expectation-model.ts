@@ -211,7 +211,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function assertStringArray(value: unknown, label: string): string[] | undefined {
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
   if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
     throw new Error(`${label} must be an array of strings`);
   }
@@ -223,7 +225,9 @@ export function loadExpectationConfig(
   configuredPath = expectationConfigName,
 ): ExpectationConfig {
   const path = join(root, configuredPath);
-  if (!existsSync(path)) return { schemaVersion: 1 };
+  if (!existsSync(path)) {
+    return { schemaVersion: 1 };
+  }
   const value = readJson<unknown>(path);
   if (!isRecord(value) || value.schemaVersion !== 1) {
     throw new Error(`${configuredPath} must use schemaVersion 1`);
@@ -407,7 +411,9 @@ export function semanticFindingId(
 }
 
 export function suppressionScope(suppression: ExpectationSuppression): FindingSuppressionScope {
-  if (suppression.id) return "finding";
+  if (suppression.id) {
+    return "finding";
+  }
   return suppression.subject ? "subject" : "expectation";
 }
 
@@ -422,10 +428,15 @@ export function matchingSuppression(
   };
   return (config.suppressions ?? [])
     .filter((suppression) => {
-      if (suppression.id && suppression.id !== finding.id) return false;
-      if (suppression.expectation && suppression.expectation !== finding.expectationId)
+      if (suppression.id && suppression.id !== finding.id) {
         return false;
-      if (suppression.subject && suppression.subject !== finding.subject.key) return false;
+      }
+      if (suppression.expectation && suppression.expectation !== finding.expectationId) {
+        return false;
+      }
+      if (suppression.subject && suppression.subject !== finding.subject.key) {
+        return false;
+      }
       return true;
     })
     .sort(
@@ -437,7 +448,9 @@ export function duplicateValues(values: string[]): string[] {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const value of values) {
-    if (seen.has(value)) duplicates.add(value);
+    if (seen.has(value)) {
+      duplicates.add(value);
+    }
     seen.add(value);
   }
   return [...duplicates].sort();

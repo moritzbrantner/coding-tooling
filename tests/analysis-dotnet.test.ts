@@ -9,13 +9,19 @@ import { commandAvailable, runCommand } from "../src/shared.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function sdkMajor(): number | undefined {
-  if (!commandAvailable("dotnet")) return undefined;
+  if (!commandAvailable("dotnet")) {
+    return undefined;
+  }
   const result = runCommand("dotnet", ["--version"]);
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   const major = Number((result.stdout.trim() || result.stderr.trim()).split(".")[0]);
   return Number.isInteger(major) && major > 0 ? major : undefined;
 }
@@ -79,7 +85,9 @@ describe("Roslyn-backed .NET analysis", () => {
   });
 
   test("reports an unrestored project as unavailable when the SDK exists", () => {
-    if (!commandAvailable("dotnet")) return;
+    if (!commandAvailable("dotnet")) {
+      return;
+    }
     const { root } = project("namespace Fixture; public static class Value {}\n", {
       requiresRestore: true,
     });
@@ -92,7 +100,9 @@ describe("Roslyn-backed .NET analysis", () => {
   }, 45000);
 
   test("normalizes a real Roslyn conversion diagnostic", () => {
-    if (!commandAvailable("dotnet")) return;
+    if (!commandAvailable("dotnet")) {
+      return;
+    }
     const { root, projectPath } = project(
       "namespace Fixture; public static class Value { public static string Get() => 123; }\n",
     );
@@ -117,7 +127,9 @@ describe("Roslyn-backed .NET analysis", () => {
   }, 45000);
 
   test("passes a restored C# project with no compiler diagnostics", () => {
-    if (!commandAvailable("dotnet")) return;
+    if (!commandAvailable("dotnet")) {
+      return;
+    }
     const { root, projectPath } = project(
       'namespace Fixture; public static class Value { public static string Get() => "ok"; }\n',
     );

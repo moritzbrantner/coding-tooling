@@ -113,7 +113,9 @@ function writeJson(path: string, value: unknown): ReconcileFileResult {
 
 function revision(root: string): string {
   const head = runCommand("git", ["rev-parse", "HEAD"], root);
-  if (head.status !== 0 || !head.stdout.trim()) return "unversioned";
+  if (head.status !== 0 || !head.stdout.trim()) {
+    return "unversioned";
+  }
   const status = runCommand("git", ["status", "--porcelain"], root);
   const suffix = status.status === 0 && status.stdout.trim() ? "-dirty" : "";
   return `${head.stdout.trim()}${suffix}`;
@@ -132,7 +134,9 @@ function isModuleList(value: unknown): value is string[] {
 }
 
 function isManagedPath(path: string): boolean {
-  if (!path || path.startsWith("/") || path.includes("\\")) return false;
+  if (!path || path.startsWith("/") || path.includes("\\")) {
+    return false;
+  }
   const segments = path.split("/");
   return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
@@ -146,7 +150,9 @@ function isPathList(value: unknown): value is string[] {
 }
 
 function isFileHashRecord(value: unknown): value is Record<string, string> {
-  if (!isRecord(value)) return false;
+  if (!isRecord(value)) {
+    return false;
+  }
   const entries = Object.entries(value);
   return (
     entries.length > 0 &&
@@ -158,7 +164,9 @@ function isFileHashRecord(value: unknown): value is Record<string, string> {
 }
 
 function assertModuleName(name: string): void {
-  if (!isModuleName(name)) throw new Error(`Invalid convention module name: ${name}`);
+  if (!isModuleName(name)) {
+    throw new Error(`Invalid convention module name: ${name}`);
+  }
 }
 
 function parseConfiguration(
@@ -166,8 +174,9 @@ function parseConfiguration(
   moduleName: string,
   assets: string[],
 ): RegistryConfiguration {
-  if (!isRecord(value))
+  if (!isRecord(value)) {
     throw new Error(`Convention module ${moduleName} has invalid configuration metadata`);
+  }
   const rule = value.rule;
   const path = value.path;
   const tool = value.tool;
@@ -217,15 +226,18 @@ function loadRegistry(sourceRoot: string): RegistryManifest {
       throw new Error(`Convention module ${name} has invalid sources`);
     }
     const assets = rawModule.assets ?? [];
-    if (!isPathList(assets)) throw new Error(`Convention module ${name} has invalid assets`);
+    if (!isPathList(assets)) {
+      throw new Error(`Convention module ${name} has invalid assets`);
+    }
     const rawConfigurations = rawModule.configurations ?? [];
     if (!Array.isArray(rawConfigurations)) {
       throw new Error(`Convention module ${name} has invalid configurations`);
     }
     const configurations = rawConfigurations.map((item) => parseConfiguration(item, name, assets));
     const dependencies = rawModule.dependencies ?? [];
-    if (!isModuleList(dependencies))
+    if (!isModuleList(dependencies)) {
       throw new Error(`Convention module ${name} has invalid dependencies`);
+    }
     modules[name] = {
       description: typeof rawModule.description === "string" ? rawModule.description : undefined,
       sources: sources as string[],
@@ -237,11 +249,14 @@ function loadRegistry(sourceRoot: string): RegistryManifest {
 
   let profiles: Record<string, string[]> | undefined;
   if (value.profiles !== undefined) {
-    if (!isRecord(value.profiles)) throw new Error(`Invalid convention registry profiles: ${path}`);
+    if (!isRecord(value.profiles)) {
+      throw new Error(`Invalid convention registry profiles: ${path}`);
+    }
     profiles = {};
     for (const [name, modulesForProfile] of Object.entries(value.profiles)) {
-      if (!name || !isModuleList(modulesForProfile))
+      if (!name || !isModuleList(modulesForProfile)) {
         throw new Error(`Invalid convention registry profile: ${name}`);
+      }
       profiles[name] = modulesForProfile;
     }
   }
@@ -256,14 +271,17 @@ function loadConsumer(root: string): ConsumerManifest | undefined {
     value.schemaVersion !== 1 ||
     value.registry !== "coding-agent-conventions" ||
     !isModuleList(value.modules)
-  )
+  ) {
     return undefined;
+  }
   return { schemaVersion: 1, registry: "coding-agent-conventions", modules: value.modules };
 }
 
 function loadLock(root: string): ConventionLock | undefined {
   const value = readJson<unknown>(join(root, lockName));
-  if (!isRecord(value)) return undefined;
+  if (!isRecord(value)) {
+    return undefined;
+  }
   const legacyV1 =
     value.schemaVersion === 1 &&
     typeof value.sourceRevision === "string" &&
@@ -276,8 +294,9 @@ function loadLock(root: string): ConventionLock | undefined {
     !isModuleList(value.resolvedModules) ||
     !isFileHashRecord(value.files) ||
     !Object.prototype.hasOwnProperty.call(value.files, "index.md")
-  )
+  ) {
     return undefined;
+  }
   return {
     schemaVersion: value.schemaVersion as 1 | 2,
     requestedModules: value.requestedModules,
@@ -297,11 +316,15 @@ function resolveRequestedModules(
   profile?: string,
 ): string[] {
   const profileModules = profile ? registry.profiles?.[profile] : undefined;
-  if (profile && !profileModules) throw new Error(`Unknown convention profile: ${profile}`);
+  if (profile && !profileModules) {
+    throw new Error(`Unknown convention profile: ${profile}`);
+  }
   const requested = unique([...(profileModules ?? []), ...modules]);
   for (const module of requested) {
     assertModuleName(module);
-    if (!registry.modules[module]) throw new Error(`Unknown convention module: ${module}`);
+    if (!registry.modules[module]) {
+      throw new Error(`Unknown convention module: ${module}`);
+    }
   }
   return requested;
 }
@@ -312,17 +335,27 @@ function resolveDependencies(registry: RegistryManifest, requested: string[]): s
   const done = new Set<string>();
   function visit(name: string): void {
     assertModuleName(name);
-    if (done.has(name)) return;
-    if (active.has(name)) throw new Error(`Convention module dependency cycle at ${name}`);
+    if (done.has(name)) {
+      return;
+    }
+    if (active.has(name)) {
+      throw new Error(`Convention module dependency cycle at ${name}`);
+    }
     const module = registry.modules[name];
-    if (!module) throw new Error(`Unknown convention module dependency: ${name}`);
+    if (!module) {
+      throw new Error(`Unknown convention module dependency: ${name}`);
+    }
     active.add(name);
-    for (const dependency of module.dependencies ?? []) visit(dependency);
+    for (const dependency of module.dependencies ?? []) {
+      visit(dependency);
+    }
     active.delete(name);
     done.add(name);
     resolved.push(name);
   }
-  for (const name of requested) visit(name);
+  for (const name of requested) {
+    visit(name);
+  }
   return resolved;
 }
 
@@ -333,19 +366,25 @@ function withinRoot(root: string, path: string): boolean {
 function safeRealPath(sourceRoot: string, candidate: string, label: string): string {
   const realRoot = realpathSync(sourceRoot);
   const realCandidate = realpathSync(candidate);
-  if (!withinRoot(realRoot, realCandidate))
+  if (!withinRoot(realRoot, realCandidate)) {
     throw new Error(`Convention source escapes registry root: ${label}`);
+  }
   return realCandidate;
 }
 
 function sourceFiles(sourceRoot: string, source: string): string[] {
   const root = resolve(sourceRoot);
   const absolute = resolve(root, source);
-  if (!withinRoot(root, absolute))
+  if (!withinRoot(root, absolute)) {
     throw new Error(`Convention source escapes registry root: ${source}`);
-  if (!existsSync(absolute)) throw new Error(`Convention source does not exist: ${source}`);
+  }
+  if (!existsSync(absolute)) {
+    throw new Error(`Convention source does not exist: ${source}`);
+  }
   const realSource = safeRealPath(root, absolute, source);
-  if (statSync(realSource).isFile()) return [realSource];
+  if (statSync(realSource).isFile()) {
+    return [realSource];
+  }
   return walkFiles(realSource, 12)
     .filter((file) => file.endsWith(".md"))
     .map((file) => safeRealPath(root, file, source))
@@ -355,11 +394,16 @@ function sourceFiles(sourceRoot: string, source: string): string[] {
 function assetFile(sourceRoot: string, asset: string): string {
   const root = resolve(sourceRoot);
   const absolute = resolve(root, asset);
-  if (!withinRoot(root, absolute))
+  if (!withinRoot(root, absolute)) {
     throw new Error(`Convention asset escapes registry root: ${asset}`);
-  if (!existsSync(absolute)) throw new Error(`Convention asset does not exist: ${asset}`);
+  }
+  if (!existsSync(absolute)) {
+    throw new Error(`Convention asset does not exist: ${asset}`);
+  }
   const realAsset = safeRealPath(root, absolute, asset);
-  if (!statSync(realAsset).isFile()) throw new Error(`Convention asset must be a file: ${asset}`);
+  if (!statSync(realAsset).isFile()) {
+    throw new Error(`Convention asset must be a file: ${asset}`);
+  }
   return realAsset;
 }
 
@@ -368,11 +412,15 @@ function extractRuleBriefings(content: string, path: string): RuleBriefing[] {
   const briefings: RuleBriefing[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const heading = ruleHeadingPattern.exec(lines[index] ?? "");
-    if (!heading) continue;
+    if (!heading) {
+      continue;
+    }
     let directive: string | undefined;
     for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
       const line = lines[cursor] ?? "";
-      if (/^#{1,6}\s+/.test(line)) break;
+      if (/^#{1,6}\s+/.test(line)) {
+        break;
+      }
       const bullet = bulletPattern.exec(line);
       if (bullet) {
         directive = bullet[1];
@@ -401,8 +449,9 @@ function indexContent(
     "Read this section first. Open the linked managed source when a rule is relevant, ambiguous, or needs its full context.",
     "",
   ];
-  if (briefings.length === 0) lines.push("No convention rules are installed.", "");
-  else {
+  if (briefings.length === 0) {
+    lines.push("No convention rules are installed.", "");
+  } else {
     for (const briefing of briefings) {
       const directive = briefing.directive ? ` — ${briefing.directive}` : "";
       lines.push(
@@ -414,18 +463,25 @@ function indexContent(
   lines.push("## Installed modules", "");
   for (const module of resolvedModules) {
     lines.push(`### ${module}`, "");
-    for (const path of moduleSources.get(module) ?? []) lines.push(`- [${path}](${path})`);
+    for (const path of moduleSources.get(module) ?? []) {
+      lines.push(`- [${path}](${path})`);
+    }
     lines.push("");
   }
   lines.push("## Companion configuration assets", "");
   const allAssets = resolvedModules.flatMap((module) => moduleAssets.get(module) ?? []);
-  if (allAssets.length === 0) lines.push("No companion configuration assets are installed.", "");
-  else {
+  if (allAssets.length === 0) {
+    lines.push("No companion configuration assets are installed.", "");
+  } else {
     for (const module of resolvedModules) {
       const assets = moduleAssets.get(module) ?? [];
-      if (!assets.length) continue;
+      if (!assets.length) {
+        continue;
+      }
       lines.push(`### ${module}`, "");
-      for (const path of assets) lines.push(`- [${path}](${path})`);
+      for (const path of assets) {
+        lines.push(`- [${path}](${path})`);
+      }
       lines.push("");
     }
   }
@@ -452,14 +508,17 @@ function buildSnapshot(
     for (const source of module.sources) {
       for (const absolute of sourceFiles(sourceRoot, source)) {
         const sourcePath = relative(realpathSync(sourceRoot), absolute).split(sep).join("/");
-        if (!isManagedPath(sourcePath))
+        if (!isManagedPath(sourcePath)) {
           throw new Error(`Invalid convention source path: ${sourcePath}`);
+        }
         const targetPath = `modules/${moduleName}/${sourcePath}`;
         const content = readFileSync(absolute, "utf8");
         files.set(targetPath, content);
         installedSources.push(targetPath);
         for (const briefing of extractRuleBriefings(content, targetPath)) {
-          if (seenRuleIds.has(briefing.id)) continue;
+          if (seenRuleIds.has(briefing.id)) {
+            continue;
+          }
           seenRuleIds.add(briefing.id);
           briefings.push(briefing);
         }
@@ -468,8 +527,9 @@ function buildSnapshot(
     for (const asset of module.assets ?? []) {
       const absolute = assetFile(sourceRoot, asset);
       const sourcePath = relative(realpathSync(sourceRoot), absolute).split(sep).join("/");
-      if (!isManagedPath(sourcePath))
+      if (!isManagedPath(sourcePath)) {
         throw new Error(`Invalid convention asset path: ${sourcePath}`);
+      }
       const targetPath = `modules/${moduleName}/${sourcePath}`;
       files.set(targetPath, readFileSync(absolute, "utf8"));
       installedAssets.push(targetPath);
@@ -505,7 +565,9 @@ function buildSnapshot(
 }
 
 function managedDestination(installRoot: string, path: string): string {
-  if (!isManagedPath(path)) throw new Error(`Invalid managed convention path: ${path}`);
+  if (!isManagedPath(path)) {
+    throw new Error(`Invalid managed convention path: ${path}`);
+  }
   const root = resolve(installRoot);
   const absolute = resolve(root, path);
   if (absolute === root || !absolute.startsWith(`${root}${sep}`)) {
@@ -521,7 +583,9 @@ function materialize(root: string, snapshot: Snapshot): MaterializationResult {
 
   for (const absolute of walkFiles(installRoot, 20).sort()) {
     const path = relative(installRoot, absolute).split(sep).join("/");
-    if (!isManagedPath(path) || desiredPaths.has(path)) continue;
+    if (!isManagedPath(path) || desiredPaths.has(path)) {
+      continue;
+    }
     rmSync(absolute, { force: true });
     removed.push(path);
   }
@@ -533,9 +597,13 @@ function materialize(root: string, snapshot: Snapshot): MaterializationResult {
   for (const [path, content] of snapshot.files) {
     const absolute = managedDestination(installRoot, path);
     const reconciliation = reconcileTextFile(absolute, content);
-    if (reconciliation === "created") created.push(path);
-    else if (reconciliation === "changed") changed.push(path);
-    else unchanged.push(path);
+    if (reconciliation === "created") {
+      created.push(path);
+    } else if (reconciliation === "changed") {
+      changed.push(path);
+    } else {
+      unchanged.push(path);
+    }
     hashes[path] = hash(content);
   }
 
@@ -568,11 +636,15 @@ function materializationData(result: MaterializationResult): Record<string, unkn
 
 function currentFileHashes(root: string): Record<string, string> {
   const installRoot = join(root, installDirectory);
-  if (!existsSync(installRoot)) return {};
+  if (!existsSync(installRoot)) {
+    return {};
+  }
   const result: Record<string, string> = {};
   for (const absolute of walkFiles(installRoot, 20).sort()) {
     const path = relative(installRoot, absolute).split(sep).join("/");
-    if (!isManagedPath(path)) continue;
+    if (!isManagedPath(path)) {
+      continue;
+    }
     result[path] = hash(readFileSync(absolute, "utf8"));
   }
   return result;
@@ -626,7 +698,9 @@ type AdoptionFileChange = {
 
 function adoptionFileHash(path: string): string | null {
   const entry = lstatSync(path, { throwIfNoEntry: false });
-  if (!entry) return null;
+  if (!entry) {
+    return null;
+  }
   if (!entry.isFile() || entry.nlink !== 1) {
     throw new Error(`Unsafe convention adoption file: ${path}`);
   }
@@ -637,18 +711,25 @@ function adoptionCacheHashes(root: string): Record<string, string> {
   const files: Record<string, string> = {};
   function visit(directory: string, depth: number): void {
     const entry = lstatSync(directory, { throwIfNoEntry: false });
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     if (!entry.isDirectory() || depth > 20) {
       throw new Error(`Unsafe convention adoption directory: ${directory}`);
     }
     for (const name of readdirSync(directory).sort()) {
       const path = join(directory, name);
-      if (lstatSync(path).isDirectory()) visit(path, depth + 1);
-      else {
+      if (lstatSync(path).isDirectory()) {
+        visit(path, depth + 1);
+      } else {
         const key = relative(root, path).split(sep).join("/");
-        if (!isManagedPath(key)) throw new Error(`Unsafe managed path: ${key}`);
+        if (!isManagedPath(key)) {
+          throw new Error(`Unsafe managed path: ${key}`);
+        }
         const digest = adoptionFileHash(path);
-        if (digest === null) throw new Error(`Managed file disappeared: ${key}`);
+        if (digest === null) {
+          throw new Error(`Managed file disappeared: ${key}`);
+        }
         files[key] = digest;
       }
     }
@@ -692,14 +773,19 @@ export function prepareConventionAdoption(
   const before: Record<string, string> = Object.fromEntries(
     Object.entries(current).map(([path, digest]) => [`${installDirectory}/${path}`, digest]),
   );
-  if (manifestHash !== null) before[manifestName] = manifestHash;
-  if (lockHash !== null) before[lockName] = lockHash;
+  if (manifestHash !== null) {
+    before[manifestName] = manifestHash;
+  }
+  if (lockHash !== null) {
+    before[lockName] = lockHash;
+  }
 
   const groups = [...candidates, { id: "refresh-conventions", modules: [] }].flatMap(
     (candidate) => {
       const additions = candidate.modules.filter((module) => !resolved.includes(module));
-      if (additions.length === 0 && (candidate.id !== "refresh-conventions" || !existing))
+      if (additions.length === 0 && (candidate.id !== "refresh-conventions" || !existing)) {
         return [];
+      }
       const requested = resolveRequestedModules(source.registry, [...selected, ...additions]);
       const snapshot = buildSnapshot(source.root, source.registry, requested);
       const consumer: ConsumerManifest = {
@@ -729,7 +815,9 @@ export function prepareConventionAdoption(
         beforeSha256: before[path] ?? null,
         afterSha256: after[path] ?? null,
       }));
-      if (changes.length === 0) return [];
+      if (changes.length === 0) {
+        return [];
+      }
       const preview = {
         id: candidate.id,
         additions,
@@ -773,7 +861,9 @@ export function prepareConventionAdoption(
               }
             }
             const result = materialize(root, snapshot);
-            if (additions.length > 0) writeJson(manifestPath, consumer);
+            if (additions.length > 0) {
+              writeJson(manifestPath, consumer);
+            }
             return materializationData(result);
           },
         },
@@ -932,16 +1022,21 @@ export function conventionRegistryCommand(
         ? hashDiff(desiredHashes, lock.files)
         : Object.keys(desiredHashes).sort();
       const lockMetadataDrift: string[] = [];
-      if (!lock) lockMetadataDrift.push("lock");
-      else {
-        if (lock.schemaVersion !== 2) lockMetadataDrift.push("schemaVersion");
+      if (!lock) {
+        lockMetadataDrift.push("lock");
+      } else {
+        if (lock.schemaVersion !== 2) {
+          lockMetadataDrift.push("schemaVersion");
+        }
         if (JSON.stringify(lock.requestedModules) !== JSON.stringify(snapshot.requestedModules)) {
           lockMetadataDrift.push("requestedModules");
         }
         if (JSON.stringify(lock.resolvedModules) !== JSON.stringify(snapshot.resolvedModules)) {
           lockMetadataDrift.push("resolvedModules");
         }
-        if (cacheMetadataDrift.length > 0) lockMetadataDrift.push("files");
+        if (cacheMetadataDrift.length > 0) {
+          lockMetadataDrift.push("files");
+        }
       }
       return envelope("conventions-diff", "passed", started, {
         root,

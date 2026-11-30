@@ -49,8 +49,9 @@ function repositoryDirectories(root: string): string[] {
 function gitLocation(path: string, cwd: string, runner: Runner): GitLocation | null {
   const rootResult = runner("git", ["-C", path, "rev-parse", "--show-toplevel"], cwd);
   const prefixResult = runner("git", ["-C", path, "rev-parse", "--show-prefix"], cwd);
-  if (rootResult.status !== 0 || prefixResult.status !== 0 || !rootResult.stdout.trim())
+  if (rootResult.status !== 0 || prefixResult.status !== 0 || !rootResult.stdout.trim()) {
     return null;
+  }
   return {
     repositoryIdentity: posix(rootResult.stdout.trim()).toLowerCase(),
     prefix: posix(prefixResult.stdout.trim()).replace(/\/$/, ""),
@@ -67,7 +68,9 @@ function migrationConfig(
   loaded: LoadedSourceDependencyConfig,
   runner: Runner,
 ): { content?: string; reason?: string } {
-  if (loaded.schemaVersion >= 3) return {};
+  if (loaded.schemaVersion >= 3) {
+    return {};
+  }
   const byRepository = new Map<string, CargoSourcePatch[]>();
   for (const patch of loaded.patches) {
     const key = canonicalRepository(patch.git);
@@ -195,7 +198,9 @@ export function reconcileFleetSourceDependencies(
   const changes: Array<Record<string, unknown>> = [];
   if (options.apply && !blocking) {
     for (const repository of repositories) {
-      if (!repository.content) continue;
+      if (!repository.content) {
+        continue;
+      }
       const path = join(repository.root, defaultSourceDependencyConfigPath);
       const reconciliation = reconcileTextFile(path, repository.content);
       changes.push({

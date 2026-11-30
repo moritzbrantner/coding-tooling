@@ -15,7 +15,9 @@ const roots: string[] = [];
 
 function gitOutput(root: string, ...args: string[]): string {
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")} failed`);
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `git ${args.join(" ")} failed`);
+  }
   return result.stdout.trim();
 }
 
@@ -122,7 +124,9 @@ function report(root: string) {
 
 function getSurface(contract: PublicContractReport, id: string) {
   const surface = contract.surfaces.find((candidate) => candidate.id === id);
-  if (!surface) throw new Error(`Missing surface ${id}`);
+  if (!surface) {
+    throw new Error(`Missing surface ${id}`);
+  }
   return surface;
 }
 
@@ -146,7 +150,9 @@ function verification(
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("HTTP public contract case evidence", () => {

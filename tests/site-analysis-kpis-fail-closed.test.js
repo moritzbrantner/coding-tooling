@@ -47,7 +47,9 @@ describe("GitHub Pages KPI fail-closed evidence", () => {
       },
       {
         fetchImpl: async (url) => {
-          if (url.includes("history.json")) return fileResponse(scoreHistory);
+          if (url.includes("history.json")) {
+            return fileResponse(scoreHistory);
+          }
           return jsonResponse({}, 404);
         },
       },

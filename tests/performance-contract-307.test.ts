@@ -15,7 +15,9 @@ import { performanceContractValidationError } from "../src/performance-contract.
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const scenarios = [
@@ -116,7 +118,9 @@ describe("work-complexity applicability with several root components (#307)", ()
     expect(states.length).toBeGreaterThanOrEqual(2);
     expect(states).toContainEqual(["zz-web", "supported"]);
     for (const [name, state] of states) {
-      if (name !== "zz-web") expect(state, `${name}`).toBe("not-applicable");
+      if (name !== "zz-web") {
+        expect(state, `${name}`).toBe("not-applicable");
+      }
     }
     expect(basename(root)).toBeTruthy();
   });

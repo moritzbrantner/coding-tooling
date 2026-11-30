@@ -92,7 +92,9 @@ export function collectLocalProjectManifestEvidence(root: string): ProjectManife
     .map((file) => relativePosix(root, file));
 
   return discoverComponents(root).flatMap((component) => {
-    if (component.kind !== "rust" && component.kind !== "dotnet") return [];
+    if (component.kind !== "rust" && component.kind !== "dotnet") {
+      return [];
+    }
     const kind = component.kind;
     const ownedPaths = relativeManifestPaths.filter((manifestPath) =>
       manifestBelongsToComponent(manifestPath, component.path, kind),
@@ -118,8 +120,12 @@ function manifestBelongsToComponent(
   kind: "rust" | "dotnet",
 ): boolean {
   const manifestDirectory = dirname(manifestPath).replaceAll("\\", "/") || ".";
-  if (manifestDirectory !== componentPath) return false;
-  if (kind === "rust") return basename(manifestPath) === "Cargo.toml";
+  if (manifestDirectory !== componentPath) {
+    return false;
+  }
+  if (kind === "rust") {
+    return basename(manifestPath) === "Cargo.toml";
+  }
   return manifestPath.endsWith(".sln") || manifestPath.endsWith(".csproj");
 }
 
@@ -130,7 +136,9 @@ export function collectLocalProjectToolchainEvidence(root: string): ProjectToolc
       const absolutePath = join(root, path);
       try {
         const metadata = lstatSync(absolutePath, { throwIfNoEntry: false });
-        if (!metadata) continue;
+        if (!metadata) {
+          continue;
+        }
         files[path] = metadata.isFile() ? readFileSync(absolutePath, "utf8") : null;
       } catch {
         files[path] = null;

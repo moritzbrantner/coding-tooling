@@ -8,12 +8,16 @@ import { hotspotEvidence } from "../src/hotspots.ts";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function git(root: string, ...args: string[]): void {
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  if (result.status !== 0) throw new Error(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(result.stderr);
+  }
 }
 
 function repository(): string {
@@ -26,7 +30,9 @@ function repository(): string {
 }
 
 function commit(root: string, files: Record<string, string>): void {
-  for (const [path, content] of Object.entries(files)) writeFileSync(join(root, path), content);
+  for (const [path, content] of Object.entries(files)) {
+    writeFileSync(join(root, path), content);
+  }
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "change");
 }
@@ -37,12 +43,13 @@ const lines = (count: number, tag: string) =>
 describe("hotspots", () => {
   test("reports churn, large files and their intersection, excluding lock files", () => {
     const root = repository();
-    for (let round = 0; round < 3; round += 1)
+    for (let round = 0; round < 3; round += 1) {
       commit(root, {
         "hot.ts": lines(12, `hot-${round}`),
         "busy.ts": `round ${round}\n`,
         "bun.lock": lines(50, `lock-${round}`),
       });
+    }
     commit(root, { "big.ts": lines(20, "big") });
 
     const result = hotspotEvidence(root, { minCommits: 3, minLines: 10 });

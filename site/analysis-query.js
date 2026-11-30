@@ -34,13 +34,16 @@ const allowedParameters = new Set([
 
 export function parseAnalysisQuery(parameters) {
   for (const key of parameters.keys()) {
-    if (!allowedParameters.has(key))
+    if (!allowedParameters.has(key)) {
       throw new Error(`Unsupported analysis query parameter: ${key}`);
+    }
   }
 
   const ref = optionalValue(parameters.get("ref"));
   const view = parameters.get("view") ?? "full";
-  if (!views.has(view)) throw new Error("view must be full or agent");
+  if (!views.has(view)) {
+    throw new Error("view must be full or agent");
+  }
 
   const focus = uniqueValues(parameters.getAll("focus"));
   if (focus.some((value) => !focusKinds.has(value))) {
@@ -49,7 +52,9 @@ export function parseAnalysisQuery(parameters) {
 
   const scope = uniqueValues([...parameters.getAll("component"), ...parameters.getAll("scope")]);
   const minSeverity = parameters.get("min-severity") ?? "low";
-  if (!severities.has(minSeverity)) throw new Error("min-severity must be low, medium, or high");
+  if (!severities.has(minSeverity)) {
+    throw new Error("min-severity must be low, medium, or high");
+  }
 
   const defaultLimit = view === "agent" ? 12 : 100;
   const limitValue = parameters.get("limit");
@@ -93,7 +98,9 @@ export async function analysisQueryJson(value, parameters, options = {}) {
     await analysisJson(value, { ...options, ref: query.ref }),
     query,
   );
-  if (queryIsIdentity(query)) return analysis;
+  if (queryIsIdentity(query)) {
+    return analysis;
+  }
   const changeContext = queryNeedsChangeContext(query)
     ? await remoteChangeCommand(value, changeArgv(query), options)
     : null;
@@ -186,16 +193,26 @@ export function queryNeedsChangeContext(query) {
 
 function changeArgv(query) {
   const argv = ["affected"];
-  if (query.change.base) argv.push("--base", query.change.base);
-  if (query.change.head) argv.push("--head", query.change.head);
-  if (query.change.tier) argv.push("--tier", query.change.tier);
-  for (const path of query.change.changedFiles) argv.push("--changed-file", path);
+  if (query.change.base) {
+    argv.push("--base", query.change.base);
+  }
+  if (query.change.head) {
+    argv.push("--head", query.change.head);
+  }
+  if (query.change.tier) {
+    argv.push("--tier", query.change.tier);
+  }
+  for (const path of query.change.changedFiles) {
+    argv.push("--changed-file", path);
+  }
   argv.push("--json");
   return argv;
 }
 
 function selectComponents(components, scopes) {
-  if (scopes.length === 0) return components;
+  if (scopes.length === 0) {
+    return components;
+  }
   for (const scope of scopes) {
     if (!components.some((component) => component.name === scope || component.path === scope)) {
       throw new Error(`Unknown analysis scope: ${scope}`);
@@ -207,29 +224,49 @@ function selectComponents(components, scopes) {
 }
 
 function matchesFocus(finding, focus) {
-  if (focus.length === 0) return true;
+  if (focus.length === 0) {
+    return true;
+  }
   const categories = findingFocus(finding.id);
   return focus.some((value) => categories.includes(value));
 }
 
 function findingFocus(id) {
-  if (id.startsWith("REMOTE-REACT-")) return ["architecture", "performance"];
-  if (id.startsWith("REMOTE-TEST-") || id.startsWith("REMOTE-COVERAGE-")) return ["testing"];
-  if (id.startsWith("REMOTE-PERFORMANCE-") || id.startsWith("REMOTE-BENCH-"))
+  if (id.startsWith("REMOTE-REACT-")) {
+    return ["architecture", "performance"];
+  }
+  if (id.startsWith("REMOTE-TEST-") || id.startsWith("REMOTE-COVERAGE-")) {
+    return ["testing"];
+  }
+  if (id.startsWith("REMOTE-PERFORMANCE-") || id.startsWith("REMOTE-BENCH-")) {
     return ["performance"];
-  if (id.startsWith("REMOTE-MOBILE-")) return ["mobile"];
-  if (id.startsWith("REMOTE-DEPLOY-")) return ["browser", "automation"];
-  if (id.startsWith("REMOTE-GOVERNANCE-")) return ["governance", "automation"];
-  if (id.startsWith("REMOTE-CI-") || id.startsWith("REMOTE-EXECUTION-")) return ["automation"];
-  if (id.startsWith("REMOTE-ENV-")) return ["environment", "dependencies"];
-  if (id.startsWith("REMOTE-DEPENDENCY-") || id.startsWith("REMOTE-LOCK-")) return ["dependencies"];
+  }
+  if (id.startsWith("REMOTE-MOBILE-")) {
+    return ["mobile"];
+  }
+  if (id.startsWith("REMOTE-DEPLOY-")) {
+    return ["browser", "automation"];
+  }
+  if (id.startsWith("REMOTE-GOVERNANCE-")) {
+    return ["governance", "automation"];
+  }
+  if (id.startsWith("REMOTE-CI-") || id.startsWith("REMOTE-EXECUTION-")) {
+    return ["automation"];
+  }
+  if (id.startsWith("REMOTE-ENV-")) {
+    return ["environment", "dependencies"];
+  }
+  if (id.startsWith("REMOTE-DEPENDENCY-") || id.startsWith("REMOTE-LOCK-")) {
+    return ["dependencies"];
+  }
   if (
     id.startsWith("REMOTE-FOUNDATION-") ||
     id.startsWith("REMOTE-AGENT-") ||
     id.startsWith("REMOTE-CAPABILITY-") ||
     id.startsWith("REMOTE-SOURCE-")
-  )
+  ) {
     return ["architecture"];
+  }
   return [];
 }
 
@@ -255,7 +292,9 @@ function compactComponent(component) {
 }
 
 function compactChangeContext(context) {
-  if (!context) return null;
+  if (!context) {
+    return null;
+  }
   const data = context.data ?? {};
   const scope = data.scope ?? {};
   const validationPlan = data.validationPlan ?? {};
@@ -336,28 +375,52 @@ function drillDown(repository, query, findings, changeContext) {
 function analysisUrl(repository, query) {
   const parameters = new URLSearchParams();
   parameters.set("repo", repository);
-  if (query.ref) parameters.set("ref", query.ref);
+  if (query.ref) {
+    parameters.set("ref", query.ref);
+  }
   parameters.set("view", query.view);
-  for (const value of query.focus) parameters.append("focus", value);
-  for (const value of query.scope) parameters.append("component", value);
-  if (query.minSeverity !== "low") parameters.set("min-severity", query.minSeverity);
+  for (const value of query.focus) {
+    parameters.append("focus", value);
+  }
+  for (const value of query.scope) {
+    parameters.append("component", value);
+  }
+  if (query.minSeverity !== "low") {
+    parameters.set("min-severity", query.minSeverity);
+  }
   if (query.limit !== (query.view === "agent" ? 12 : 100)) {
     parameters.set("limit", String(query.limit));
   }
-  if (query.finding) parameters.set("finding", query.finding);
-  if (query.change.base) parameters.set("base", query.change.base);
-  if (query.change.head) parameters.set("head", query.change.head);
-  for (const path of query.change.changedFiles) parameters.append("changed-file", path);
-  if (query.change.tier !== "fast") parameters.set("tier", query.change.tier);
+  if (query.finding) {
+    parameters.set("finding", query.finding);
+  }
+  if (query.change.base) {
+    parameters.set("base", query.change.base);
+  }
+  if (query.change.head) {
+    parameters.set("head", query.change.head);
+  }
+  for (const path of query.change.changedFiles) {
+    parameters.append("changed-file", path);
+  }
+  if (query.change.tier !== "fast") {
+    parameters.set("tier", query.change.tier);
+  }
   return `./analysis.json/?${parameters.toString()}`;
 }
 
 function affectedUrl(repository, query) {
   const parameters = new URLSearchParams();
   parameters.set("repo", repository);
-  if (query.change.base) parameters.set("base", query.change.base);
-  if (query.change.head) parameters.set("head", query.change.head);
-  for (const path of query.change.changedFiles) parameters.append("changed-file", path);
+  if (query.change.base) {
+    parameters.set("base", query.change.base);
+  }
+  if (query.change.head) {
+    parameters.set("head", query.change.head);
+  }
+  for (const path of query.change.changedFiles) {
+    parameters.append("changed-file", path);
+  }
   parameters.set("tier", query.change.tier);
   return `./affected.json/?${parameters.toString()}`;
 }

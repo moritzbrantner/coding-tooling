@@ -77,7 +77,9 @@ function product(revision = sha): ProductAcceptance {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("preserves v1 task packets and treats independence as an unverified claim", () => {
@@ -362,10 +364,16 @@ test("post-check checkout is verified independently of the injected source SHA",
     expect(result.diagnostics.map((item) => item.code)).toContain("verification-head-moved");
     expect(git(root, "rev-parse", "HEAD")).toBe(baseline);
   } finally {
-    if (oldSha === undefined) delete process.env[SOURCE_REVISION_ENV];
-    else process.env[SOURCE_REVISION_ENV] = oldSha;
-    if (oldRoot === undefined) delete process.env[SOURCE_ROOT_ENV];
-    else process.env[SOURCE_ROOT_ENV] = oldRoot;
+    if (oldSha === undefined) {
+      delete process.env[SOURCE_REVISION_ENV];
+    } else {
+      process.env[SOURCE_REVISION_ENV] = oldSha;
+    }
+    if (oldRoot === undefined) {
+      delete process.env[SOURCE_ROOT_ENV];
+    } else {
+      process.env[SOURCE_ROOT_ENV] = oldRoot;
+    }
   }
 });
 
@@ -455,10 +463,16 @@ test("does not verify or hand off product evidence bound to a different checkout
     expect(handoff.status).toBe("unavailable");
     expect(handoff.diagnostics[0]?.code).toBe("handoff-source-revision-mismatch");
   } finally {
-    if (priorSha === undefined) delete process.env[SOURCE_REVISION_ENV];
-    else process.env[SOURCE_REVISION_ENV] = priorSha;
-    if (priorRoot === undefined) delete process.env[SOURCE_ROOT_ENV];
-    else process.env[SOURCE_ROOT_ENV] = priorRoot;
+    if (priorSha === undefined) {
+      delete process.env[SOURCE_REVISION_ENV];
+    } else {
+      process.env[SOURCE_REVISION_ENV] = priorSha;
+    }
+    if (priorRoot === undefined) {
+      delete process.env[SOURCE_ROOT_ENV];
+    } else {
+      process.env[SOURCE_ROOT_ENV] = priorRoot;
+    }
   }
 });
 

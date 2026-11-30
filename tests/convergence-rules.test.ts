@@ -93,7 +93,9 @@ function localBarrelGenerator(root: string): void {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("lists generators, scaffolders, refactors, and normalizers as first-class convergence rules", () => {

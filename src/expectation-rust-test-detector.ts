@@ -95,7 +95,9 @@ function rustComponentContexts(root: string): RustComponentTestContext[] {
       const crateName = cargoPackageName(manifestPath);
       const binaryRoots = new Map<string, string>();
       for (const target of componentTargets.filter((target) => target.kind === "bin")) {
-        if (target.name) binaryRoots.set(target.name, join(root, target.resolvedPath));
+        if (target.name) {
+          binaryRoots.set(target.name, join(root, target.resolvedPath));
+        }
       }
       const defaultMain = join(component.directory, "src", "main.rs");
       if (
@@ -149,7 +151,9 @@ function moduleDeclarations(content: string): ModuleDeclaration[] {
   for (const match of content.matchAll(moduleDeclarationPattern)) {
     const attributes = match[1] ?? "";
     const name = match[2];
-    if (!name || cfgAttributePattern.test(attributes)) continue;
+    if (!name || cfgAttributePattern.test(attributes)) {
+      continue;
+    }
     declarations.push({
       name,
       pathOverride: pathAttributePattern.exec(attributes)?.[1],
@@ -159,7 +163,9 @@ function moduleDeclarations(content: string): ModuleDeclaration[] {
 }
 
 function moduleBase(parent: string, crateRoot: boolean): string {
-  if (crateRoot || basename(parent) === "mod.rs") return dirname(parent);
+  if (crateRoot || basename(parent) === "mod.rs") {
+    return dirname(parent);
+  }
   return join(dirname(parent), basename(parent, ".rs"));
 }
 
@@ -188,13 +194,19 @@ function graphReachability(
   const queue = seeds.filter((seed) => knownFiles.has(seed));
   while (queue.length > 0) {
     const source = queue.shift()!;
-    if (reachable.has(source)) continue;
+    if (reachable.has(source)) {
+      continue;
+    }
     reachable.add(source);
     const content = readSource(source);
-    if (content === undefined) continue;
+    if (content === undefined) {
+      continue;
+    }
     for (const declaration of moduleDeclarations(content)) {
       const child = resolveModule(source, declaration, knownFiles, crateRoots.has(source));
-      if (child && !reachable.has(child)) queue.push(child);
+      if (child && !reachable.has(child)) {
+        queue.push(child);
+      }
     }
   }
   return reachable;
@@ -215,7 +227,9 @@ function integrationTestSources(component: RustComponentTestContext): Set<string
 }
 
 function libraryPattern(component: RustComponentTestContext): RegExp | undefined {
-  if (!component.crateName) return undefined;
+  if (!component.crateName) {
+    return undefined;
+  }
   const identifier = escapeRegex(rustCrateIdentifier(component.crateName));
   return new RegExp(`\\b(?:extern\\s+crate\\s+${identifier}\\b|${identifier}\\s*::)`);
 }
@@ -224,7 +238,9 @@ function libraryPattern(component: RustComponentTestContext): RegExp | undefined
 function binarySeeds(component: RustComponentTestContext, binary: string): string[] {
   const seeds = [resolve(binary)];
   const pattern = libraryPattern(component);
-  if (!pattern || !component.libRoot) return seeds;
+  if (!pattern || !component.libRoot) {
+    return seeds;
+  }
   const known = new Set(component.sourceFiles.map((path) => resolve(path)));
   const usesLibrary = [...graphReachability(seeds, known, new Set(seeds))].some((source) =>
     pattern.test(readSource(source) ?? ""),
@@ -240,19 +256,31 @@ function externalSeeds(component: RustComponentTestContext, ciRuns: readonly Car
 
   for (const testFile of tests) {
     const content = readSource(testFile);
-    if (content === undefined) continue;
-    if (cratePattern?.test(content)) referencesLibrary = true;
+    if (content === undefined) {
+      continue;
+    }
+    if (cratePattern?.test(content)) {
+      referencesLibrary = true;
+    }
     for (const [name, source] of component.binaryRoots) {
       if (content.includes(`CARGO_BIN_EXE_${name}`)) {
-        for (const seed of binarySeeds(component, source)) seeds.add(seed);
+        for (const seed of binarySeeds(component, source)) {
+          seeds.add(seed);
+        }
       }
     }
   }
   for (const run of ciRuns) {
     const binary = ciRunBinary(component, run);
-    if (binary) for (const seed of binarySeeds(component, binary)) seeds.add(seed);
+    if (binary) {
+      for (const seed of binarySeeds(component, binary)) {
+        seeds.add(seed);
+      }
+    }
   }
-  if (referencesLibrary && component.libRoot) seeds.add(resolve(component.libRoot));
+  if (referencesLibrary && component.libRoot) {
+    seeds.add(resolve(component.libRoot));
+  }
   return [...seeds].sort();
 }
 
@@ -269,12 +297,18 @@ function cargoRuns(text: string): CargoRun[] {
     const run: CargoRun = {};
     for (let index = 0; index < tokens.length; index += 1) {
       const token = tokens[index]!.replace(/^["']|["']$/g, "");
-      if (token === "--") break;
+      if (token === "--") {
+        break;
+      }
       const [flag, inline] = token.includes("=") ? token.split("=", 2) : [token, undefined];
       const value = () => inline ?? tokens[++index]?.replace(/^["']|["']$/g, "");
-      if (flag === "-p" || flag === "--package") run.package = value();
-      else if (flag === "--bin") run.bin = value();
-      else if (flag === "--manifest-path") run.manifestPath = value();
+      if (flag === "-p" || flag === "--package") {
+        run.package = value();
+      } else if (flag === "--bin") {
+        run.bin = value();
+      } else if (flag === "--manifest-path") {
+        run.manifestPath = value();
+      }
     }
     runs.push(run);
   }
@@ -284,7 +318,9 @@ function cargoRuns(text: string): CargoRun[] {
 function readJsonScripts(path: string): string[] {
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as { scripts?: unknown };
-    if (!parsed.scripts || typeof parsed.scripts !== "object") return [];
+    if (!parsed.scripts || typeof parsed.scripts !== "object") {
+      return [];
+    }
     return Object.values(parsed.scripts).filter(
       (value): value is string => typeof value === "string",
     );
@@ -313,7 +349,9 @@ function ciCargoRuns(root: string): CargoRun[] {
   for (const text of texts) {
     for (const match of text.matchAll(referencedScriptPattern)) {
       const path = resolve(root, match[1]!);
-      if (isWithin(root, path) && existsSync(path)) referenced.add(path);
+      if (isWithin(root, path) && existsSync(path)) {
+        referenced.add(path);
+      }
     }
   }
   return [...texts, ...[...referenced].map((path) => readSource(path) ?? "")].flatMap(cargoRuns);
@@ -325,10 +363,16 @@ function ciRunBinary(component: RustComponentTestContext, run: CargoRun): string
     : run.manifestPath
       ? posix.normalize(run.manifestPath) === component.manifestRelative
       : component.manifestRelative === "Cargo.toml";
-  if (!selected) return undefined;
-  if (run.bin) return component.binaryRoots.get(run.bin);
+  if (!selected) {
+    return undefined;
+  }
+  if (run.bin) {
+    return component.binaryRoots.get(run.bin);
+  }
   const defaultRun = cargoPackageString(component.manifestPath, "default-run");
-  if (defaultRun) return component.binaryRoots.get(defaultRun);
+  if (defaultRun) {
+    return component.binaryRoots.get(defaultRun);
+  }
   return component.binaryRoots.size === 1 ? [...component.binaryRoots.values()][0] : undefined;
 }
 
@@ -367,7 +411,9 @@ export function missingRustTestFindings({ root }: DetectorContext): RawFinding[]
     const tested = graphReachability(seeds, known, roots);
 
     for (const source of [...surfaces].sort()) {
-      if (tested.has(source)) continue;
+      if (tested.has(source)) {
+        continue;
+      }
       const sourcePath = relativePosix(root, source);
       findings.push({
         subject: {

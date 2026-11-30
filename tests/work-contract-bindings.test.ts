@@ -97,7 +97,9 @@ async function bindings(root: string): Promise<BindingsEnvelope> {
 const router = resolve(import.meta.dir, "../src/router.ts");
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const USERS_GET_SURFACE = "http-operation:GET:%2Fusers%2F%7Bid%7D";
@@ -158,7 +160,9 @@ function repo(files: Record<string, unknown>, declared?: unknown): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-work-bindings-"));
   roots.push(root);
   const all: Record<string, unknown> = { ...files };
-  if (declared !== undefined) all[".performance/contract.json"] = declared;
+  if (declared !== undefined) {
+    all[".performance/contract.json"] = declared;
+  }
   for (const [path, content] of Object.entries(all)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(
@@ -171,14 +175,19 @@ function repo(files: Record<string, unknown>, declared?: unknown): string {
 
 function lineOf(content: string, needle: string, occurrence = 1): number {
   let seen = 0;
-  for (const [index, line] of content.split("\n").entries())
-    if (line.includes(needle) && ++seen === occurrence) return index + 1;
+  for (const [index, line] of content.split("\n").entries()) {
+    if (line.includes(needle) && ++seen === occurrence) {
+      return index + 1;
+    }
+  }
   throw new Error(`fixture does not contain ${needle}`);
 }
 
 function op(report: BindingsEnvelope, id: string): BindingOperation {
   const found = report.data.operations.find((value) => value.id === id);
-  if (!found) throw new Error(`operation ${id} is missing from the binding report`);
+  if (!found) {
+    throw new Error(`operation ${id} is missing from the binding report`);
+  }
   return found;
 }
 
@@ -405,8 +414,9 @@ describe("public-surface bindings without source markers", () => {
     expect(op(report, "users-get").bindings).toContainEqual(
       expect.objectContaining({ source: "public-contract", surface: USERS_GET_SURFACE }),
     );
-    for (const binding of op(report, "users-get").bindings)
+    for (const binding of op(report, "users-get").bindings) {
       expect(binding.surface === undefined || binding.surface === USERS_GET_SURFACE).toBe(true);
+    }
   });
 });
 
@@ -586,11 +596,14 @@ describe("exact binding diagnostics", () => {
     expect(report.status).toBe("failed");
     const malformed = diagnostic(report, "work-binding-malformed");
     expect(malformed).toHaveLength(3);
-    for (const value of malformed) expect(value.path).toBe("src/markers.ts");
-    for (const line of [1, 3, 5])
+    for (const value of malformed) {
+      expect(value.path).toBe("src/markers.ts");
+    }
+    for (const line of [1, 3, 5]) {
       expect(malformed.some((value) => value.message.includes(`src/markers.ts:${line}`))).toBe(
         true,
       );
+    }
     // A malformed or detached marker binds nothing; the budget stays single-sourced in the contract.
     expect(op(report, "users-list")).toMatchObject({ state: "unbound", bindings: [] });
   });
@@ -628,10 +641,13 @@ describe("provenance is not execution evidence", () => {
     expect(report.status).toBe("passed");
     expect(existsSync(join(root, "collector-ran"))).toBe(false);
     expect(report.data.limitations.some((value) => /execut/i.test(value))).toBe(true);
-    for (const operation of report.data.operations)
-      for (const binding of operation.bindings)
-        for (const key of ["executed", "verified", "outcome", "evidence", "samples"])
+    for (const operation of report.data.operations) {
+      for (const binding of operation.bindings) {
+        for (const key of ["executed", "verified", "outcome", "evidence", "samples"]) {
           expect(binding).not.toHaveProperty(key);
+        }
+      }
+    }
     // Budgets live only in the contract; the binding report does not restate them.
     expect(JSON.stringify(report.data)).not.toContain('"budget"');
   });

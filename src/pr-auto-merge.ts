@@ -62,7 +62,9 @@ function envelope(
 }
 
 function eligibilityReceipt(value: unknown): EligibilityReceipt | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
   const receipt = value as Record<string, unknown>;
   if (
     typeof receipt.repository !== "string" ||
@@ -76,8 +78,9 @@ function eligibilityReceipt(value: unknown): EligibilityReceipt | undefined {
     !commitShaPattern.test(receipt.baseSha) ||
     !Array.isArray(receipt.requiredChecks) ||
     !receipt.requiredChecks.every((entry) => typeof entry === "string" && entry.length > 0)
-  )
+  ) {
     return undefined;
+  }
   return {
     repository: receipt.repository,
     prNumber: receipt.prNumber as number,
@@ -111,12 +114,13 @@ export function activatePullRequestAutoMerge(
     activationRequested: false,
   };
 
-  if (!Number.isInteger(prNumber) || prNumber <= 0)
+  if (!Number.isInteger(prNumber) || prNumber <= 0) {
     return envelope("error", started, data, [
       { code: "invalid-pr-number", message: "Pull request number must be a positive integer" },
     ]);
+  }
 
-  if (!expectedHeadSha || !commitShaPattern.test(expectedHeadSha))
+  if (!expectedHeadSha || !commitShaPattern.test(expectedHeadSha)) {
     return envelope("error", started, data, [
       {
         code: "expected-head-required",
@@ -124,8 +128,9 @@ export function activatePullRequestAutoMerge(
           "Guarded auto-merge requires the exact 40-character head SHA from an eligibility receipt",
       },
     ]);
+  }
 
-  if (!expectedBaseSha || !commitShaPattern.test(expectedBaseSha))
+  if (!expectedBaseSha || !commitShaPattern.test(expectedBaseSha)) {
     return envelope("error", started, data, [
       {
         code: "expected-base-required",
@@ -133,6 +138,7 @@ export function activatePullRequestAutoMerge(
           "Guarded auto-merge requires the exact 40-character base SHA from an eligibility receipt",
       },
     ]);
+  }
 
   const eligibility = collectEligibility(
     root,
@@ -167,7 +173,9 @@ export function activatePullRequestAutoMerge(
   }
   data.receipt = receipt;
 
-  if (options.dryRun) return envelope("passed", started, data);
+  if (options.dryRun) {
+    return envelope("passed", started, data);
+  }
 
   const mutation = runner(
     "gh",
@@ -182,7 +190,7 @@ export function activatePullRequestAutoMerge(
     ],
     root,
   );
-  if (mutation.status !== 0)
+  if (mutation.status !== 0) {
     return envelope("failed", started, data, [
       commandDiagnostic(
         "auto-merge-activation-failed",
@@ -190,6 +198,7 @@ export function activatePullRequestAutoMerge(
         mutation,
       ),
     ]);
+  }
 
   data.activationRequested = true;
   data.githubOutput = mutation.stdout.trim() || null;

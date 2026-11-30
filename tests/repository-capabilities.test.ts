@@ -24,7 +24,9 @@ function repository(configPath = ".coding-tooling.json", exitCode = 0): string {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("explicit repository capabilities", () => {

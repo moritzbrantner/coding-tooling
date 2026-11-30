@@ -50,19 +50,23 @@ function invalid(message: string): never {
 }
 
 export function validateTaskKnowledge(value: unknown): asserts value is TaskKnowledge | undefined {
-  if (value === undefined) return;
+  if (value === undefined) {
+    return;
+  }
   if (
     !record(value) ||
     value.schemaVersion !== 1 ||
     !keys(value, ["schemaVersion", "scopes", "alwaysInstructions", "completion", "exceptions"]) ||
     !Array.isArray(value.scopes)
-  )
+  ) {
     invalid("must declare schemaVersion 1 and a scopes array");
+  }
   if (
     value.alwaysInstructions !== undefined &&
     (!strings(value.alwaysInstructions) || !value.alwaysInstructions.every(portableTaskPath))
-  )
+  ) {
     invalid("alwaysInstructions must contain repository paths");
+  }
   const ids = new Set<string>();
   for (const scope of value.scopes) {
     if (
@@ -85,8 +89,9 @@ export function validateTaskKnowledge(value: unknown): asserts value is TaskKnow
         "examples",
         "generators",
       ])
-    )
+    ) {
       invalid("each scope needs a unique stable id and portable path selectors");
+    }
     ids.add(scope.id);
     for (const field of [
       "taskKinds",
@@ -97,18 +102,23 @@ export function validateTaskKnowledge(value: unknown): asserts value is TaskKnow
       "capabilities",
       "generators",
     ]) {
-      if (scope[field] !== undefined && !strings(scope[field]))
+      if (scope[field] !== undefined && !strings(scope[field])) {
         invalid(`${scope.id}.${field} must be a string array`);
+      }
     }
-    if (strings(scope.instructions) && !scope.instructions.every(portableTaskPath))
+    if (strings(scope.instructions) && !scope.instructions.every(portableTaskPath)) {
       invalid(`${scope.id}.instructions must use repository paths`);
+    }
     if (
       strings(scope.capabilities) &&
       scope.capabilities.some((item) => !capabilities.some((capability) => capability === item))
-    )
+    ) {
       invalid(`${scope.id} references an unsupported capability`);
+    }
     if (scope.examples !== undefined) {
-      if (!Array.isArray(scope.examples)) invalid(`${scope.id}.examples must be an array`);
+      if (!Array.isArray(scope.examples)) {
+        invalid(`${scope.id}.examples must be an array`);
+      }
       for (const example of scope.examples) {
         if (
           !record(example) ||
@@ -117,21 +127,25 @@ export function validateTaskKnowledge(value: unknown): asserts value is TaskKnow
           !portableTaskPath(example.path) ||
           (example.entrypoint !== undefined &&
             (typeof example.entrypoint !== "string" || !example.entrypoint.trim()))
-        )
+        ) {
           invalid(`${scope.id} has an invalid example pointer`);
+        }
       }
     }
   }
   if (value.completion !== undefined) {
     const completion = value.completion;
-    if (!record(completion)) invalid("completion must declare a tier or a command with its source");
+    if (!record(completion)) {
+      invalid("completion must declare a tier or a command with its source");
+    }
     if ("tier" in completion) {
       if (
         !keys(completion, ["tier"]) ||
         typeof completion.tier !== "string" ||
         !completion.tier.trim()
-      )
+      ) {
         invalid("completion tier must be nonempty and exclusive");
+      }
     } else if (
       !keys(completion, ["command", "source"]) ||
       !strings(completion.command) ||
@@ -139,11 +153,14 @@ export function validateTaskKnowledge(value: unknown): asserts value is TaskKnow
       completion.command.some((part) => part.includes("\0")) ||
       typeof completion.source !== "string" ||
       !portableTaskPath(completion.source)
-    )
+    ) {
       invalid("completion command must be a nonempty argument array with a repository source");
+    }
   }
   if (value.exceptions !== undefined) {
-    if (!Array.isArray(value.exceptions)) invalid("exceptions must be an array");
+    if (!Array.isArray(value.exceptions)) {
+      invalid("exceptions must be an array");
+    }
     for (const exception of value.exceptions) {
       if (
         !record(exception) ||
@@ -152,8 +169,9 @@ export function validateTaskKnowledge(value: unknown): asserts value is TaskKnow
         !/^[A-Z][A-Z0-9-]*-\d+$/.test(exception.ruleId) ||
         typeof exception.source !== "string" ||
         !portableTaskPath(exception.source)
-      )
+      ) {
         invalid("exceptions must reference a stable rule and repository source");
+      }
     }
   }
 }

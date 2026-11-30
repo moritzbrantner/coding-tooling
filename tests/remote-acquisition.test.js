@@ -67,11 +67,15 @@ describe("bounded remote manifest acquisition", () => {
       return value * 2;
     });
 
-    while (release.length < 3) await Promise.resolve();
+    while (release.length < 3) {
+      await Promise.resolve();
+    }
     expect(maximumActive).toBe(3);
     release.splice(0, 3).forEach((resolve) => resolve());
 
-    while (release.length < 3) await Promise.resolve();
+    while (release.length < 3) {
+      await Promise.resolve();
+    }
     expect(maximumActive).toBe(3);
     release.splice(0, 3).forEach((resolve) => resolve());
 

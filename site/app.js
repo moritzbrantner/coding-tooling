@@ -168,11 +168,14 @@ function workCandidate(candidate, suggested) {
 
 function candidateEvidence(candidate) {
   const parts = [];
-  if (candidate.language) parts.push(candidate.language);
-  if (candidate.lastActivityAt)
+  if (candidate.language) {
+    parts.push(candidate.language);
+  }
+  if (candidate.lastActivityAt) {
     parts.push(
       `last repository activity ${new Date(candidate.lastActivityAt).toLocaleDateString()}`,
     );
+  }
   parts.push(
     `${candidate.openItemCount} open GitHub ${candidate.openItemCount === 1 ? "item" : "items"} (issues and pull requests combined)`,
   );
@@ -182,20 +185,30 @@ function candidateEvidence(candidate) {
 function workEvidence(candidate) {
   const kind = candidate.kind === "pull-request" ? "Pull request" : "Issue";
   const parts = [kind, workAction(candidate.action)];
-  if (candidate.updatedAt)
+  if (candidate.updatedAt) {
     parts.push(`updated ${new Date(candidate.updatedAt).toLocaleDateString()}`);
-  if (candidate.author) parts.push(`by ${candidate.author}`);
-  if (candidate.ci) parts.push(`observed CI ${candidate.ci.status}`);
-  if (candidate.nextStep?.kind === "checklist-item" && candidate.nextStep.text)
+  }
+  if (candidate.author) {
+    parts.push(`by ${candidate.author}`);
+  }
+  if (candidate.ci) {
+    parts.push(`observed CI ${candidate.ci.status}`);
+  }
+  if (candidate.nextStep?.kind === "checklist-item" && candidate.nextStep.text) {
     parts.push(`next checklist item: ${candidate.nextStep.text}`);
-  else if (candidate.nextStep?.kind === "reconcile-completed-checklist")
+  } else if (candidate.nextStep?.kind === "reconcile-completed-checklist") {
     parts.push("checklist complete; reconcile issue state");
+  }
   return parts.join(" · ");
 }
 
 function workAction(action) {
-  if (action === "continue-or-review-pull-request") return "continue or review";
-  if (action === "continue-pull-request") return "continue implementation";
+  if (action === "continue-or-review-pull-request") {
+    return "continue or review";
+  }
+  if (action === "continue-pull-request") {
+    return "continue implementation";
+  }
   return "implementation candidate";
 }
 
@@ -210,13 +223,17 @@ async function run(value, ref = null) {
     const nextUrl = new URL(location.href);
     nextUrl.search = "";
     nextUrl.searchParams.set("repo", analysis.repository.fullName);
-    if (analysis.repository.revision) nextUrl.searchParams.set("ref", analysis.repository.revision);
+    if (analysis.repository.revision) {
+      nextUrl.searchParams.set("ref", analysis.repository.revision);
+    }
     history.replaceState(null, "", nextUrl);
     input.value = analysis.repository.fullName;
     render(analysis);
     setStatus(`Analyzed ${analysis.repository.fullName}.`);
   } catch (error) {
-    if (error?.name === "AbortError") return;
+    if (error?.name === "AbortError") {
+      return;
+    }
     setStatus(error instanceof Error ? error.message : String(error), true);
   }
 }
@@ -250,8 +267,9 @@ function render(analysis) {
     download(`${analysis.repository.name}-coding-tooling-preflight.json`, json);
   const machineUrl = new URL("./analysis.json/", location.href);
   machineUrl.searchParams.set("repo", analysis.repository.fullName);
-  if (analysis.repository.revision)
+  if (analysis.repository.revision) {
     machineUrl.searchParams.set("ref", analysis.repository.revision);
+  }
   document.querySelector("#analysis-json-link").href = machineUrl.href;
 }
 
@@ -330,24 +348,36 @@ function renderKpis(kpis) {
 }
 
 function checklistValue(checklist) {
-  if (!checklist || checklist.remaining == null || checklist.total == null) return "Unavailable";
-  if (checklist.total === 0) return "No checklist items in inspected issues";
+  if (!checklist || checklist.remaining == null || checklist.total == null) {
+    return "Unavailable";
+  }
+  if (checklist.total === 0) {
+    return "No checklist items in inspected issues";
+  }
   return `${checklist.remaining} remaining · ${checklist.completed}/${checklist.total} complete`;
 }
 
 function coverageValue(metric) {
-  if (!metric) return "Unavailable";
+  if (!metric) {
+    return "Unavailable";
+  }
   return `${metric.covered}/${metric.total} · ${formatPercent(metric.percent)}`;
 }
 
 function ratioValue(numerator, denominator) {
-  if (numerator == null || denominator == null) return "Unavailable";
-  if (denominator === 0) return "0 discovered";
+  if (numerator == null || denominator == null) {
+    return "Unavailable";
+  }
+  if (denominator === 0) {
+    return "0 discovered";
+  }
   return `${numerator}/${denominator} · ${formatPercent((numerator / denominator) * 100)}`;
 }
 
 function formatPercent(value) {
-  if (!Number.isFinite(Number(value))) return "n/a";
+  if (!Number.isFinite(Number(value))) {
+    return "n/a";
+  }
   return `${Number(value).toFixed(2).replace(/\.00$/, "")}%`;
 }
 
@@ -359,8 +389,9 @@ function kpiState(kpi) {
 
 function renderComponents(components) {
   const target = document.querySelector("#components");
-  if (!components.length)
+  if (!components.length) {
     return target.replaceChildren(empty("No supported package, Rust, or .NET component detected."));
+  }
   target.replaceChildren(
     ...components.map((component) => {
       const article = document.createElement("article");
@@ -389,10 +420,11 @@ function renderComponents(components) {
 
 function renderFindings(findings) {
   const target = document.querySelector("#findings");
-  if (!findings.length)
+  if (!findings.length) {
     return target.replaceChildren(
       empty("No remote preflight findings. Local checks are still authoritative."),
     );
+  }
   target.replaceChildren(
     ...findings.map((finding) => {
       const article = document.createElement("article");

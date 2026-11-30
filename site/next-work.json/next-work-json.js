@@ -8,7 +8,9 @@ const repository = parameters.get("repo");
 const useEnvelope = envelopeRequested(parameters);
 
 try {
-  if (!repository) throw new Error("Missing repo query parameter.");
+  if (!repository) {
+    throw new Error("Missing repo query parameter.");
+  }
   const work = await nextWorkJson(repository);
   const result = useEnvelope ? nextWorkApiEnvelope(work, Date.now() - started) : work;
   target.textContent = `${JSON.stringify(result, null, 2)}\n`;

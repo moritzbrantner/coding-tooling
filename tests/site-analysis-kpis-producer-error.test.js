@@ -52,7 +52,9 @@ describe("public-contract producer error evidence", () => {
       { repository: { fullName: "example/repo", openIssues: 0, revision } },
       {
         fetchImpl: async (url) => {
-          if (url.includes("public-contract.json")) return fileResponse(snapshot);
+          if (url.includes("public-contract.json")) {
+            return fileResponse(snapshot);
+          }
           return jsonResponse({}, 404);
         },
       },

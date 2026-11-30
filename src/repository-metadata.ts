@@ -79,7 +79,9 @@ function stringField(
   diagnostics: Diagnostic[],
 ): string | undefined {
   const value = source[name];
-  if (value === undefined || typeof value === "string") return value;
+  if (value === undefined || typeof value === "string") {
+    return value;
+  }
   diagnostics.push({
     code: "repository-metadata-field-type-invalid",
     message: `${name} must be a string`,
@@ -98,9 +100,12 @@ function stringArrayField(
   diagnostics: Diagnostic[],
 ): string[] {
   const value = source[name];
-  if (value === undefined) return [];
-  if (Array.isArray(value) && value.every((entry): entry is string => typeof entry === "string"))
+  if (value === undefined) {
+    return [];
+  }
+  if (Array.isArray(value) && value.every((entry): entry is string => typeof entry === "string")) {
     return value;
+  }
   diagnostics.push({
     code: "repository-metadata-field-type-invalid",
     message: `${name} must be an array of strings`,
@@ -115,7 +120,9 @@ function validRepositoryId(value: string): boolean {
 
 function validateRelations(name: string, values: string[], diagnostics: Diagnostic[]): void {
   for (const value of values) {
-    if (validRepositoryId(value)) continue;
+    if (validRepositoryId(value)) {
+      continue;
+    }
     diagnostics.push({
       code: "repository-metadata-relation-invalid",
       message: `${name} entry ${JSON.stringify(value)} must use owner/repository form`,
@@ -144,7 +151,9 @@ export function readRepositoryMetadata(root: string): MetadataRead {
   let document: Record<string, unknown>;
   try {
     const parsed: unknown = Bun.TOML.parse(source);
-    if (!record(parsed)) return { diagnostics };
+    if (!record(parsed)) {
+      return { diagnostics };
+    }
     document = parsed;
   } catch {
     return { diagnostics };
@@ -192,7 +201,9 @@ export function readRepositoryMetadata(root: string): MetadataRead {
   validateRelations("supersedes", supersedes, diagnostics);
   validateRelations("replaced_by", replacedBy, diagnostics);
 
-  if (diagnostics.length > 0 || !id || !kind || !status) return { diagnostics };
+  if (diagnostics.length > 0 || !id || !kind || !status) {
+    return { diagnostics };
+  }
   return {
     metadata: {
       ...contracts,
@@ -229,7 +240,9 @@ export function repositoryMetadataCommand(root: string): ResultEnvelope<Record<s
 
 function workflowNames(root: string): string[] {
   const directory = join(root, ".github", "workflows");
-  if (!existsSync(directory)) return [];
+  if (!existsSync(directory)) {
+    return [];
+  }
   try {
     return readdirSync(directory)
       .filter((name) => /\.ya?ml$/i.test(name))
@@ -241,7 +254,9 @@ function workflowNames(root: string): string[] {
 
 function hasPagesWorkflow(root: string, workflows: string[]): boolean {
   return workflows.some((name) => {
-    if (/pages/i.test(name)) return true;
+    if (/pages/i.test(name)) {
+      return true;
+    }
     try {
       const source = readFileSync(join(root, ".github", "workflows", name), "utf8");
       return /deploy-pages|github-pages|pages:\s*write/i.test(source);
@@ -266,7 +281,9 @@ function repositoryDirectories(fleetRoot: string): string[] {
 function staleAgentPolicyFindings(root: string): StaleAgentPolicyFinding[] {
   const findings: StaleAgentPolicyFinding[] = [];
   for (const path of legacyAgentLoopPaths) {
-    if (!existsSync(join(root, path))) continue;
+    if (!existsSync(join(root, path))) {
+      continue;
+    }
     findings.push({
       code: "legacy-agent-loop-config",
       path,
@@ -276,14 +293,18 @@ function staleAgentPolicyFindings(root: string): StaleAgentPolicyFinding[] {
   }
   for (const path of agentPolicyPaths) {
     const absolutePath = join(root, path);
-    if (!existsSync(absolutePath)) continue;
+    if (!existsSync(absolutePath)) {
+      continue;
+    }
     let source: string;
     try {
       source = readFileSync(absolutePath, "utf8");
     } catch {
       continue;
     }
-    if (!legacyAgentLoopPolicy.test(source)) continue;
+    if (!legacyAgentLoopPolicy.test(source)) {
+      continue;
+    }
     findings.push({
       code: "legacy-agent-loop-policy",
       path,
@@ -299,7 +320,9 @@ function foundationRequired(status: RepositoryStatus | undefined): boolean {
 }
 
 function lifecycleBlockers(metadata: RepositoryMetadata | undefined): Diagnostic[] {
-  if (!metadata) return [];
+  if (!metadata) {
+    return [];
+  }
   const blockers: Diagnostic[] = [];
   if (metadata.status === "retiring" && metadata.replacedBy.length === 0) {
     blockers.push({
@@ -363,12 +386,15 @@ export function fleetAudit(fleetRoot: string): ResultEnvelope<Record<string, unk
     if (authoritativeBlockers.length > 0) {
       remediation.add(`coding-tooling foundation audit --root ${repositoryRoot} --json`);
     }
-    if (!foundation.metadata)
+    if (!foundation.metadata) {
       remediation.add(`classify ${basename(repositoryRoot)} and add .repository.toml`);
-    if (lifecycleDiagnostics.length > 0)
+    }
+    if (lifecycleDiagnostics.length > 0) {
       remediation.add(`resolve lifecycle metadata in ${join(repositoryRoot, ".repository.toml")}`);
-    if (staleAgentPolicy.length > 0)
+    }
+    if (staleAgentPolicy.length > 0) {
       remediation.add(`remove stale Agent Loop policy from ${basename(repositoryRoot)}`);
+    }
 
     return {
       name: basename(repositoryRoot),

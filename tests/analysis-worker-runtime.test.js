@@ -38,8 +38,9 @@ test("the deployed Worker bundle analyzes React source and rejects private repos
       outboundService: async (request) => {
         const path = new URL(request.url).pathname;
         let body;
-        if (path === "/repos/example/private") body = { private: true };
-        else if (path === "/repos/example/repo")
+        if (path === "/repos/example/private") {
+          body = { private: true };
+        } else if (path === "/repos/example/repo") {
           body = {
             private: false,
             owner: { login: "example" },
@@ -48,9 +49,9 @@ test("the deployed Worker bundle analyzes React source and rejects private repos
             default_branch: "main",
             allow_merge_commit: true,
           };
-        else if (path.endsWith("/branches/main"))
+        } else if (path.endsWith("/branches/main")) {
           body = { commit: { sha: revision }, protected: false };
-        else if (path.includes("/git/trees/"))
+        } else if (path.includes("/git/trees/")) {
           body = {
             tree: Object.entries(files).map(([sourcePath, content]) => ({
               type: "blob",
@@ -60,12 +61,14 @@ test("the deployed Worker bundle analyzes React source and rejects private repos
             })),
             truncated: false,
           };
-        else if (path.includes("/git/blobs/"))
+        } else if (path.includes("/git/blobs/")) {
           body = {
             encoding: "base64",
             content: Buffer.from(files[path.split("/git/blobs/")[1]]).toString("base64"),
           };
-        else return new Response("{}", { status: 404 });
+        } else {
+          return new Response("{}", { status: 404 });
+        }
         return new Response(JSON.stringify(body), {
           headers: { "content-type": "application/json" },
         });

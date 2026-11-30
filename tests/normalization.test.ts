@@ -14,7 +14,9 @@ import type { CommandResult } from "../src/shared.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(prefix = "coding-tooling-normalization-"): string {
@@ -115,7 +117,9 @@ test("accepts normalization only after a second pass is a content no-op", () => 
   const result = normalizeRepository(root, {
     execute: (_root, normalizer) => {
       executions += 1;
-      if (executions === 1) writeFileSync(source, "export const value = 1;\n");
+      if (executions === 1) {
+        writeFileSync(source, "export const value = 1;\n");
+      }
       return success(normalizer);
     },
   });
@@ -202,7 +206,9 @@ test("reports verification-pass mutations when a later normalization command fai
   const result = normalizeRepository(root, {
     execute: (_root, normalizer) => {
       executions += 1;
-      if (executions <= 2) return success(normalizer);
+      if (executions <= 2) {
+        return success(normalizer);
+      }
       if (executions === 3) {
         writeFileSync(source, "changed-on-verification\n");
         return success(normalizer);

@@ -15,7 +15,9 @@ function repository(scripts: Record<string, string> = {}): string {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("native test execution evidence", () => {

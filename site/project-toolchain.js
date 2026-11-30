@@ -3,22 +3,27 @@ import { NORMALIZED_EVIDENCE_SCHEMA_VERSION } from "./evidence-model.js";
 const declarations = { rust: ["rust-toolchain", "rust-toolchain.toml"], dotnet: ["global.json"] };
 
 export function projectToolchainPaths(path, kind) {
-  if (!Object.hasOwn(declarations, kind)) throw new Error(`Unsupported project kind: ${kind}`);
+  if (!Object.hasOwn(declarations, kind)) {
+    throw new Error(`Unsupported project kind: ${kind}`);
+  }
   if (
     typeof path !== "string" ||
     !path ||
     path.startsWith("/") ||
     path.includes("\\") ||
     path.split("/").some((part) => part === ".." || !part)
-  )
+  ) {
     throw new Error("Project path must stay repository-relative");
+  }
   const paths = [];
   let directory = path;
   while (true) {
     paths.push(
       ...declarations[kind].map((name) => (directory === "." ? name : `${directory}/${name}`)),
     );
-    if (directory === ".") break;
+    if (directory === ".") {
+      break;
+    }
     const slash = directory.lastIndexOf("/");
     directory = slash < 0 ? "." : directory.slice(0, slash);
   }
@@ -30,10 +35,11 @@ export function createProjectToolchainEvidence(input) {
     !["filesystem", "github"].includes(input.collector) ||
     typeof input.name !== "string" ||
     !input.name
-  )
+  ) {
     throw new Error(
       "Project toolchain evidence requires a supported collector and component identity",
     );
+  }
   const candidates = projectToolchainPaths(input.path, input.kind);
   const values = candidates
     .filter((path) => Object.hasOwn(input.files, path))
@@ -89,7 +95,9 @@ export function collectGithubProjectToolchainEvidence(snapshot, components) {
 // literal string arrays. Escapes, inline/dotted tables and unknown keys remain unsupported.
 function rustDeclaration(content, legacy) {
   const text = content.trim();
-  if (legacy && /^[A-Za-z0-9._+-]+$/.test(text)) return { channel: text };
+  if (legacy && /^[A-Za-z0-9._+-]+$/.test(text)) {
+    return { channel: text };
+  }
   const literal = '(?:"[^"\\\\\\n]*"|\x27[^\x27\\n]*\x27)';
   const array = `\\[\\s*(?:${literal}\\s*(?:,\\s*${literal}\\s*)*,?)?\\s*\\]`;
   const assignment = new RegExp(
@@ -98,14 +106,20 @@ function rustDeclaration(content, legacy) {
   let source = text
     .replace(/"[^"\\\n]*"|'[^'\n]*'|#[^\n]*/g, (token) => (token.startsWith("#") ? "" : token))
     .trim();
-  if (!/^\[toolchain\](?:[ \t]*\n+|\s*$)/.test(source)) return null;
+  if (!/^\[toolchain\](?:[ \t]*\n+|\s*$)/.test(source)) {
+    return null;
+  }
   source = source.slice("[toolchain]".length).trim();
   const fields = {};
   while (source) {
     const match = source.match(assignment);
-    if (!match || Object.hasOwn(fields, match[1])) return null;
+    if (!match || Object.hasOwn(fields, match[1])) {
+      return null;
+    }
     const [whole, key, value] = match;
-    if ((key === "components" || key === "targets") !== value.startsWith("[")) return null;
+    if ((key === "components" || key === "targets") !== value.startsWith("[")) {
+      return null;
+    }
     fields[key] = value.startsWith("[") ? value : value.slice(1, -1);
     source = source.slice(whole.length).trim();
   }
@@ -133,20 +147,25 @@ export function projectToolchainOutcome(evidence) {
     base.declaration = selected.path;
     const slash = selected.path.lastIndexOf("/");
     const owner = slash < 0 ? "." : selected.path.slice(0, slash);
-    if (owner !== path) base.inheritedFrom = owner;
+    if (owner !== path) {
+      base.inheritedFrom = owner;
+    }
   }
   const outcome = (status, reason, details = {}) => ({ ...base, status, reason, ...details });
   if (facts.status !== "available" || (selected && typeof selected.content !== "string")) {
     return outcome("incomplete", "project-toolchain-evidence-incomplete");
   }
-  if (!selected) return outcome("finding", "project-toolchain-missing");
+  if (!selected) {
+    return outcome("finding", "project-toolchain-missing");
+  }
   if (kind === "rust") {
     const parsed = rustDeclaration(
       selected.content,
       selected.path.endsWith("/rust-toolchain") || selected.path === "rust-toolchain",
     );
-    if (!parsed || parsed.path || typeof parsed.channel !== "string")
+    if (!parsed || parsed.path || typeof parsed.channel !== "string") {
       return outcome("unsupported", "rust-toolchain-shape-unsupported");
+    }
     const version = parsed.channel;
     // Toolchains track the latest stable release: a channel or a version is a valid declaration.
     if (
@@ -164,8 +183,9 @@ export function projectToolchainOutcome(evidence) {
     return outcome("unsupported", "dotnet-global-json-shape-unsupported");
   }
   const sdk = parsed?.sdk;
-  if (!sdk || typeof sdk !== "object" || typeof sdk.version !== "string")
+  if (!sdk || typeof sdk !== "object" || typeof sdk.version !== "string") {
     return outcome("unsupported", "dotnet-sdk-declaration-unsupported");
+  }
   return outcome("satisfied", "project-toolchain-declared", {
     version: sdk.version,
     ...(typeof sdk.rollForward === "string" ? { rollForward: sdk.rollForward } : {}),

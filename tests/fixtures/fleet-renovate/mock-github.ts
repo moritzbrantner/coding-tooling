@@ -121,8 +121,12 @@ function parse(args: string[]): Parsed {
       } else if (valueFlags.has(arg)) {
         flags.set(arg, [...(flags.get(arg) ?? []), args[index + 1] ?? ""]);
         index += 1;
-      } else booleans.add(arg);
-    } else positionals.push(arg);
+      } else {
+        booleans.add(arg);
+      }
+    } else {
+      positionals.push(arg);
+    }
   }
   return { positionals, flags, booleans };
 }
@@ -130,13 +134,17 @@ function parse(args: string[]): Parsed {
 function flag(parsed: Parsed, ...names: string[]): string | undefined {
   for (const name of names) {
     const values = parsed.flags.get(name);
-    if (values?.length) return values[values.length - 1];
+    if (values?.length) {
+      return values[values.length - 1];
+    }
   }
   return undefined;
 }
 
 function project(value: Record<string, unknown>, fields: string | undefined): unknown {
-  if (!fields) return value;
+  if (!fields) {
+    return value;
+  }
   return Object.fromEntries(
     fields
       .split(",")
@@ -165,15 +173,21 @@ export function isReadOnlyCall(command: string[]): boolean {
       sub.includes("rev-parse")
     );
   }
-  if (program !== "gh") return false;
+  if (program !== "gh") {
+    return false;
+  }
   const parsed = parse(args);
   const [group, action] = parsed.positionals;
   if (group === "api") {
     const method = (flag(parsed, "-X", "--method") ?? "GET").toUpperCase();
-    if (method !== "GET") return false;
+    if (method !== "GET") {
+      return false;
+    }
     for (const arg of args) {
       const name = arg.includes("=") ? arg.slice(0, arg.indexOf("=")) : arg;
-      if (WRITE_API_FLAGS.has(name)) return false;
+      if (WRITE_API_FLAGS.has(name)) {
+        return false;
+      }
     }
     return true;
   }
@@ -207,16 +221,24 @@ function api(state: MockState, command: string[], parsed: Parsed): CommandResult
   const match = /^repos\/([^/]+\/[^/]+)\/(contents|branches|git\/matching-refs)(?:\/(.*))?$/.exec(
     endpoint,
   );
-  if (!match) return notFound(command);
+  if (!match) {
+    return notFound(command);
+  }
   const [, name, kind, rest] = match;
   const repository = repositoryState(state, name);
-  if (!repository) return notFound(command);
+  if (!repository) {
+    return notFound(command);
+  }
   if (kind === "contents") {
     const reason = failing(repository, "contents");
-    if (reason) return fail(command, reason);
+    if (reason) {
+      return fail(command, reason);
+    }
     const path = rest ?? "";
     const text = repository.files?.[path];
-    if (text === undefined) return notFound(command);
+    if (text === undefined) {
+      return notFound(command);
+    }
     const accept = (parsed.flags.get("-H") ?? [])
       .concat(parsed.flags.get("--header") ?? [])
       .join(" ");
@@ -234,7 +256,9 @@ function api(state: MockState, command: string[], parsed: Parsed): CommandResult
     });
   }
   const reason = failing(repository, "branches");
-  if (reason) return fail(command, reason);
+  if (reason) {
+    return fail(command, reason);
+  }
   const branches = [...(repository.branches ?? []), "main"];
   if (kind === "branches") {
     return ok(
@@ -256,14 +280,18 @@ function api(state: MockState, command: string[], parsed: Parsed): CommandResult
 }
 
 function issueAuthorMatches(author: MockAuthor, filter: string | undefined): boolean {
-  if (filter === undefined) return true;
+  if (filter === undefined) {
+    return true;
+  }
   // Real gh: `--author app/renovate` matches nothing for issues.
   const bot = author.login.startsWith("app/") ? `${author.login.slice(4)}[bot]` : author.login;
   return filter === bot;
 }
 
 function pullAuthorMatches(author: MockAuthor, filter: string | undefined): boolean {
-  if (filter === undefined) return true;
+  if (filter === undefined) {
+    return true;
+  }
   const bot = author.login.startsWith("app/") ? `${author.login.slice(4)}[bot]` : author.login;
   return filter === author.login || filter === bot;
 }
@@ -281,9 +309,13 @@ function listing(
   }
   const target = group === "issue" ? "issues" : "pulls";
   const reason = failing(repository, target) ?? failing(repository, "repo");
-  if (reason) return fail(command, reason);
+  if (reason) {
+    return fail(command, reason);
+  }
   const fields = flag(parsed, "--json");
-  if (!fields) return fail(command, "mock: only --json output is supported\n");
+  if (!fields) {
+    return fail(command, "mock: only --json output is supported\n");
+  }
   const action = parsed.positionals[1];
   const stateFilter = (flag(parsed, "-s", "--state") ?? "open").toLowerCase();
   const items: Array<Record<string, unknown>> = (
@@ -302,11 +334,17 @@ function listing(
   if (action === "view") {
     const number = Number(parsed.positionals[2]);
     const item = items.find((entry) => entry.number === number);
-    if (!item) return fail(command, `GraphQL: Could not resolve to an issue or pull request.\n`);
+    if (!item) {
+      return fail(command, `GraphQL: Could not resolve to an issue or pull request.\n`);
+    }
     return ok(command, project(item, fields));
   }
-  if (action !== "list") return fail(command, `mock: unsupported gh ${group} ${action}\n`);
-  if (stateFilter !== "open" && stateFilter !== "all") return ok(command, []);
+  if (action !== "list") {
+    return fail(command, `mock: unsupported gh ${group} ${action}\n`);
+  }
+  if (stateFilter !== "open" && stateFilter !== "all") {
+    return ok(command, []);
+  }
   const author = flag(parsed, "-A", "--author");
   const app = flag(parsed, "--app");
   const search = flag(parsed, "-S", "--search");
@@ -341,15 +379,25 @@ export function handleGh(state: MockState, args: string[]): CommandResult {
   const command = ["gh", ...args];
   const parsed = parse(args);
   const [group, action] = parsed.positionals;
-  if (!isReadOnlyCall(command)) return fail(command, "mock: write calls are forbidden\n");
-  if (group === "api") return api(state, command, parsed);
-  if (group === "issue" || group === "pr") return listing(state, command, parsed, group);
+  if (!isReadOnlyCall(command)) {
+    return fail(command, "mock: write calls are forbidden\n");
+  }
+  if (group === "api") {
+    return api(state, command, parsed);
+  }
+  if (group === "issue" || group === "pr") {
+    return listing(state, command, parsed, group);
+  }
   if (group === "repo" && action === "view") {
     const name = parsed.positionals[2] ?? flag(parsed, "-R", "--repo");
     const repository = repositoryState(state, name);
-    if (!repository) return fail(command, "GraphQL: Could not resolve to a Repository\n");
+    if (!repository) {
+      return fail(command, "GraphQL: Could not resolve to a Repository\n");
+    }
     const reason = failing(repository, "repo");
-    if (reason) return fail(command, reason);
+    if (reason) {
+      return fail(command, reason);
+    }
     return ok(
       command,
       project(
@@ -368,7 +416,9 @@ export function mockGithub(state: MockState): MockGithub {
     calls,
     run(command, args = [], cwd) {
       calls.push([command, ...args]);
-      if (command === "gh") return handleGh(state, args);
+      if (command === "gh") {
+        return handleGh(state, args);
+      }
       if (command === "git" && isReadOnlyCall([command, ...args])) {
         const result = spawnSync(command, args, { cwd, encoding: "utf8" });
         return {

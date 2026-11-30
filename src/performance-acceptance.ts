@@ -65,15 +65,18 @@ function statisticOf(
   const metric = (Array.isArray(metrics) ? metrics : [])
     .map(object)
     .find((value) => value?.id === latency.metric);
-  if (!metric) return { source, reason: `${where} has no metric ${latency.metric}` };
+  if (!metric) {
+    return { source, reason: `${where} has no metric ${latency.metric}` };
+  }
   const statistic = (Array.isArray(metric.statistics) ? metric.statistics : [])
     .map(object)
     .find((value) => value?.statistic === latency.statistic);
-  if (!statistic)
+  if (!statistic) {
     return {
       source,
       reason: `${where} metric ${latency.metric} has no ${latency.statistic} statistic`,
     };
+  }
   return { source, unit: metric.unit, statistic };
 }
 
@@ -82,9 +85,13 @@ function historyTiming(
   document: HistoryDocument,
   latency: LatencyDeadline,
 ): Timing {
-  if ("reason" in document) return { reason: document.reason };
+  if ("reason" in document) {
+    return { reason: document.reason };
+  }
   const entry = newestEntry(matchingEntries(declared, document.entries));
-  if (!entry) return { reason: `no history entry has scenario_id ${declared.scenario}` };
+  if (!entry) {
+    return { reason: `no history entry has scenario_id ${declared.scenario}` };
+  }
   const commit = typeof entry.commit === "string" ? entry.commit : null;
   const source: Source = {
     kind: "history",
@@ -95,33 +102,38 @@ function historyTiming(
   };
   const where = `the newest history entry (${commit ?? "unknown commit"})`;
   // Only the newest entry counts: an unscored newest entry never falls back to an older one.
-  if (entry.status !== "scored")
+  if (entry.status !== "scored") {
     return {
       source,
       reason: `${where} is ${JSON.stringify(entry.status ?? null)}, not scored${typeof entry.reason === "string" ? `: ${entry.reason}` : ""}`,
     };
+  }
   return statisticOf(entry.metrics, latency, source, where);
 }
 
 function scoreTiming(path: string, declared: ControlledHistory, latency: LatencyDeadline): Timing {
   const source: Source = { kind: "score", path };
-  if (!existsSync(path)) return { source, reason: `score file ${path} is missing` };
+  if (!existsSync(path)) {
+    return { source, reason: `score file ${path} is missing` };
+  }
   let document: Record<string, unknown> | undefined;
   try {
     document = object(JSON.parse(readFileSync(path, "utf8")));
   } catch (error) {
     return { source, reason: `score file ${path} is malformed JSON: ${message(error)}` };
   }
-  if (document?.schema_version !== scoreSchemaVersion)
+  if (document?.schema_version !== scoreSchemaVersion) {
     return {
       source,
       reason: `score file ${path} has unsupported schema_version ${JSON.stringify(document?.schema_version ?? null)} (expected ${scoreSchemaVersion})`,
     };
-  if (document.scenario_id !== declared.scenario)
+  }
+  if (document.scenario_id !== declared.scenario) {
     return {
       source,
       reason: `score file scenario_id ${JSON.stringify(document.scenario_id ?? null)} does not match ${declared.scenario}`,
     };
+  }
   return statisticOf(document.metrics, latency, source, `score file ${path}`);
 }
 
@@ -129,11 +141,12 @@ function latencyVerdicts(
   latency: LatencyDeadline | null,
   timing: Timing | undefined,
 ): Pick<Record<VerdictName, Verdict>, "latency_deadline" | "historical_ratchet"> {
-  if (latency === null || timing === undefined)
+  if (latency === null || timing === undefined) {
     return {
       latency_deadline: { state: "not-declared" },
       historical_ratchet: { state: "not-declared" },
     };
+  }
   const bound = { maxMs: latency.maxMs, metric: latency.metric, statistic: latency.statistic };
   const blocking = latency.ratchet === "blocking";
   if ("reason" in timing) {
@@ -150,29 +163,31 @@ function latencyVerdicts(
   const { source, unit, statistic } = timing;
   const value = finite(statistic.candidate);
   let deadline: Verdict;
-  if (unit !== "ms")
+  if (unit !== "ms") {
     deadline = {
       state: "unavailable",
       reason: `metric ${latency.metric} unit is ${JSON.stringify(unit ?? null)}, not ms`,
     };
-  else if (value === null)
+  } else if (value === null) {
     deadline = {
       state: "unavailable",
       reason: `statistic ${latency.statistic} of ${latency.metric} records no absolute candidate value`,
     };
-  else deadline = { state: value <= latency.maxMs ? "passed" : "failed", value };
+  } else {
+    deadline = { state: value <= latency.maxMs ? "passed" : "failed", value };
+  }
 
   // runtime-profiler convention: a negative change_percent (or a score below 100) is a regression.
   const changePercent = finite(statistic.change_percent);
   const score = finite(statistic.score);
   let ratchet: Verdict;
-  if (changePercent === null && score === null)
+  if (changePercent === null && score === null) {
     ratchet = {
       state: blocking ? "unavailable" : "informational",
       reason: `statistic ${latency.statistic} of ${latency.metric} records no change_percent or score`,
       changePercent: null,
     };
-  else {
+  } else {
     const regression = changePercent === null ? score! < 100 : changePercent < 0;
     ratchet = {
       state: blocking ? (regression ? "failed" : "passed") : "informational",
@@ -194,18 +209,22 @@ function workVerdict(
   const declared = operation.metrics.some((metric) =>
     kind === "growth" ? metric.growth.length > 0 : metric.budget !== null,
   );
-  if (!declared || work === undefined) return { state: "not-declared" };
-  if (work.status === "unavailable")
+  if (!declared || work === undefined) {
+    return { state: "not-declared" };
+  }
+  if (work.status === "unavailable") {
     return {
       state: "unavailable",
       reason:
         work.diagnostics.map((value) => value.message).join(" ") || "work evidence is unavailable",
     };
+  }
   const checks = (
     work.data.operations.find((value) => value.id === operation.id)?.checks ?? []
   ).filter((check) => check.kind === kind);
-  if (checks.length === 0)
+  if (checks.length === 0) {
     return { state: "unavailable", reason: `no ${kind} check was evaluated for ${operation.id}` };
+  }
   return {
     state: checks.some((check) => check.state === "failed") ? "failed" : "passed",
     checks,
@@ -272,7 +291,9 @@ export function performanceAcceptance(
         options.evidence === undefined ? {} : { evidence: options.evidence },
       )
     : undefined;
-  if (work) diagnostics.push(...work.diagnostics);
+  if (work) {
+    diagnostics.push(...work.diagnostics);
+  }
 
   const documents = new Map<string, HistoryDocument>();
   for (const operation of contract.operations) {
@@ -280,9 +301,9 @@ export function performanceAcceptance(
     let timing: Timing | undefined;
     if (latency !== null) {
       const declared = contract.controlled.find((value) => value.id === latency.scenario)!;
-      if (options.score !== undefined)
+      if (options.score !== undefined) {
         timing = scoreTiming(resolve(options.score), declared, latency);
-      else {
+      } else {
         const key = JSON.stringify([declared.branch, declared.path]);
         let document = documents.get(key);
         if (!document) {
@@ -298,12 +319,13 @@ export function performanceAcceptance(
       absolute_work: workVerdict(operation, "budget", work),
       ...latencyVerdicts(latency, timing),
     };
-    if (verdicts.latency_deadline.state === "unavailable")
+    if (verdicts.latency_deadline.state === "unavailable") {
       diagnostics.push({
         code: "latency-deadline-unavailable",
         message: `Latency deadline for operation ${operation.id} is unavailable: ${verdicts.latency_deadline.reason}.`,
         path: performanceContractPath,
       });
+    }
     data.operations.push({ id: operation.id, verdicts });
   }
 
@@ -311,7 +333,11 @@ export function performanceAcceptance(
   const states = data.operations.flatMap((operation) =>
     Object.values(operation.verdicts).map((verdict) => verdict.state),
   );
-  if (states.includes("failed")) return result("failed");
-  if (states.includes("unavailable")) return result("unavailable");
+  if (states.includes("failed")) {
+    return result("failed");
+  }
+  if (states.includes("unavailable")) {
+    return result("unavailable");
+  }
   return result("passed");
 }

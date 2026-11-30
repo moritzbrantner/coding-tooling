@@ -89,7 +89,9 @@ type RunnerOptions = {
 
 function runner(options: RunnerOptions = {}) {
   return (command: string, args: string[] = []): CommandResult => {
-    if (command !== "gh") return result(127, "", "unexpected command");
+    if (command !== "gh") {
+      return result(127, "", "unexpected command");
+    }
     if (options.failRemote) {
       return result(1, "", "remote evidence unavailable");
     }

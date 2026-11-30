@@ -38,7 +38,9 @@ function failedProvider(provider: AnalysisProvider, error: unknown): AnalysisPro
 
 export function analyzeProvider(root: string, id: string): AnalysisProviderResult | undefined {
   const provider = analysisProviders.find((candidate) => candidate.id === id);
-  if (!provider) return undefined;
+  if (!provider) {
+    return undefined;
+  }
   try {
     return provider.analyze(root);
   } catch (error) {

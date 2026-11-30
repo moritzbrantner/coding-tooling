@@ -32,7 +32,9 @@ function repository(testSource: string, testScript = "bun test tests/unit.test.t
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("test execution validation", () => {

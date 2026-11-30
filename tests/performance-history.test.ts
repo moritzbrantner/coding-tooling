@@ -85,7 +85,9 @@ const SCHEMA = "runtime-profiler/score-history/v1";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function tempDir(label: string): string {
@@ -96,7 +98,9 @@ function tempDir(label: string): string {
 
 function git(root: string, ...args: string[]): string {
   const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  }
   return result.stdout.trim();
 }
 
@@ -122,7 +126,9 @@ function write(root: string, path: string, content: unknown): void {
 function publishBranch(root: string, ref: string, files: Record<string, unknown>): void {
   const scratch = tempDir("branch");
   initRepo(scratch);
-  for (const [path, content] of Object.entries(files)) write(scratch, path, content);
+  for (const [path, content] of Object.entries(files)) {
+    write(scratch, path, content);
+  }
   git(scratch, "add", "-A");
   git(scratch, "commit", "--quiet", "-m", "history");
   git(root, "fetch", "--quiet", scratch, `+main:${ref}`);
@@ -214,7 +220,9 @@ function run(root: string) {
 
 function scenarioOf(report: HistoryEnvelope | undefined, id: string): HistoryScenario {
   const found = report?.data.scenarios.find((value) => value.id === id);
-  if (!found) throw new Error(`scenario ${id} missing from report: ${JSON.stringify(report)}`);
+  if (!found) {
+    throw new Error(`scenario ${id} missing from report: ${JSON.stringify(report)}`);
+  }
   return found;
 }
 
@@ -286,12 +294,13 @@ describe("contract: optional controlled block", () => {
     ["path is ..", controlledBlock({ branch: BRANCH, path: ".." })],
     ["scenario is not a string", controlledBlock({ branch: BRANCH, path: PATH, scenario: 42 })],
   ];
-  for (const [name, controlled] of invalid)
+  for (const [name, controlled] of invalid) {
     test(`fails closed when ${name}`, () => {
       const message = performanceContractValidationError(withControlled(controlled));
       expect(message).toBeString();
       expect(message).toContain("scenarios[0].controlled");
     });
+  }
 
   test("the failing scenario index is named", () => {
     const message = performanceContractValidationError(

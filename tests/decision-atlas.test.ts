@@ -274,8 +274,9 @@ test("local preview escapes authored text and supplies a useful hierarchy and so
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0))
+  for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("revision-bound CLI rejects a stale ref, a dirty source and the wrong repository", () => {

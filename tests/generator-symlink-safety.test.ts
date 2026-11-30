@@ -17,7 +17,9 @@ import type { GeneratorPlan } from "../src/generators.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function temporaryDirectory(label: string): string {
@@ -47,7 +49,9 @@ function createFilePlan(path: string): GeneratorPlan {
 
 describe("generator symlink safety", () => {
   test("rejects a symlinked parent before creating a file", () => {
-    if (process.platform === "win32") return;
+    if (process.platform === "win32") {
+      return;
+    }
     const root = temporaryDirectory("coding-tooling-generator-root-");
     const outside = temporaryDirectory("coding-tooling-generator-outside-");
     symlinkSync(outside, join(root, "tests"), "dir");
@@ -59,7 +63,9 @@ describe("generator symlink safety", () => {
   });
 
   test("rejects a symlinked structured-update target", () => {
-    if (process.platform === "win32") return;
+    if (process.platform === "win32") {
+      return;
+    }
     const root = temporaryDirectory("coding-tooling-generator-root-");
     const outside = temporaryDirectory("coding-tooling-generator-outside-");
     const outsideConfig = join(outside, "config.json");

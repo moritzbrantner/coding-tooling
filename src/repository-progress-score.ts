@@ -94,9 +94,15 @@ type ValidationReport = {
 };
 
 function rating(score: number | null): RepositoryScoreRating {
-  if (score === null) return "unavailable";
-  if (score >= 90) return "good";
-  if (score >= 50) return "needs-improvement";
+  if (score === null) {
+    return "unavailable";
+  }
+  if (score >= 90) {
+    return "good";
+  }
+  if (score >= 50) {
+    return "needs-improvement";
+  }
   return "poor";
 }
 
@@ -113,7 +119,9 @@ function validationScore(root: string, reportPath: string): RepositoryVerificati
     throw new Error(`${reportPath} is not a coding-tooling run report`);
   }
   const status = resultStatus(parsed.status);
-  if (!status) throw new Error(`${reportPath} has an invalid run status`);
+  if (!status) {
+    throw new Error(`${reportPath} has an invalid run status`);
+  }
   if (!parsed.data || typeof parsed.data.root !== "string") {
     throw new Error(`${reportPath} does not identify its repository root`);
   }

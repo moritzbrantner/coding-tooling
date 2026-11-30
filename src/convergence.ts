@@ -142,16 +142,22 @@ function handoffCandidates(
 }
 
 function readinessAllowsConvergence(readiness: RepositoryMergeReadiness): boolean {
-  if (readiness.readiness === "trusted-auto-merge") return true;
+  if (readiness.readiness === "trusted-auto-merge") {
+    return true;
+  }
   return readiness.readiness === "local-gated" && readiness.blockers.length === 0;
 }
 
 function verificationTiersThrough(target: string | null, sourceFixedPoint: boolean): string[] {
-  if (!target) return [];
+  if (!target) {
+    return [];
+  }
   const index = progressiveVerificationTiers.indexOf(
     target as (typeof progressiveVerificationTiers)[number],
   );
-  if (index < 0) return [target];
+  if (index < 0) {
+    return [target];
+  }
   const tiers = progressiveVerificationTiers.slice(0, index + 1);
   return sourceFixedPoint ? [...tiers] : tiers.slice(0, 1);
 }
@@ -159,11 +165,17 @@ function verificationTiersThrough(target: string | null, sourceFixedPoint: boole
 function verificationApplicability(
   verification: ResultEnvelope<Record<string, unknown>>,
 ): VerificationApplicability {
-  if (verification.status !== "passed") return "applicable";
+  if (verification.status !== "passed") {
+    return "applicable";
+  }
   const checks = verification.data.checks;
   const missing = verification.data.missing;
-  if (!Array.isArray(checks) || !Array.isArray(missing)) return "applicable";
-  if (checks.length > 0) return "applicable";
+  if (!Array.isArray(checks) || !Array.isArray(missing)) {
+    return "applicable";
+  }
+  if (checks.length > 0) {
+    return "applicable";
+  }
   const requiredMissing = missing.some(
     (item) =>
       typeof item === "object" &&
@@ -198,7 +210,9 @@ function finish(
     const applicability = verificationApplicability(current);
     verifications.push({ tier, applicability, result: current });
     verification = current;
-    if (applicability === "not-applicable") continue;
+    if (applicability === "not-applicable") {
+      continue;
+    }
     if (current.status !== "passed") {
       verificationPassed = false;
       break;
@@ -422,7 +436,9 @@ export function convergeRepository(
 
     let before = observed.findings;
     let beforeIds = before.map((finding) => finding.id);
-    if (round === 1) initialFindingIds = beforeIds;
+    if (round === 1) {
+      initialFindingIds = beforeIds;
+    }
 
     let beforeFingerprint = stateFingerprint(root, before);
     if (seen.has(beforeFingerprint)) {

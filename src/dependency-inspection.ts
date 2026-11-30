@@ -48,13 +48,18 @@ function record(value: unknown): value is RecordValue {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function object(value: unknown, label: string): RecordValue {
-  if (!record(value)) throw new Error(`${label} must be an object`);
+  if (!record(value)) {
+    throw new Error(`${label} must be an object`);
+  }
   return value;
 }
 function strings(value: unknown, label: string): string[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string"))
+  if (value === undefined) {
+    return [];
+  }
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
     throw new Error(`${label} must be a string array`);
+  }
   return sorted([...new Set(value)]);
 }
 function sorted<T>(values: readonly T[], compare?: (left: T, right: T) => number): T[] {
@@ -73,11 +78,21 @@ function dependencyOrder(left: Dependency, right: Dependency): number {
   );
 }
 function packageSource(version: string): Dependency["source"] {
-  if (version.startsWith("workspace:")) return "workspace";
-  if (/^(?:file:|link:)/.test(version)) return "path";
-  if (/^(?:git(?:\+|:)|github:|gitlab:|bitbucket:|ssh:)/.test(version)) return "git";
-  if (/^[^@/\s]+\/[^/\s]+(?:#.*)?$/.test(version)) return "git";
-  if (/^(?:https?:|\/|\.)/.test(version)) return "unknown";
+  if (version.startsWith("workspace:")) {
+    return "workspace";
+  }
+  if (/^(?:file:|link:)/.test(version)) {
+    return "path";
+  }
+  if (/^(?:git(?:\+|:)|github:|gitlab:|bitbucket:|ssh:)/.test(version)) {
+    return "git";
+  }
+  if (/^[^@/\s]+\/[^/\s]+(?:#.*)?$/.test(version)) {
+    return "git";
+  }
+  if (/^(?:https?:|\/|\.)/.test(version)) {
+    return "unknown";
+  }
   return /^(?:npm:|[~^<>=*\d]|[A-Za-z][\w.-]*$)/.test(version) ? "registry" : "unknown";
 }
 function packageEvidence(
@@ -95,12 +110,15 @@ function packageEvidence(
     ["peerDependencies", "peer"],
   ] as const;
   for (const [section, kind] of sections) {
-    if (manifest[section] === undefined) continue;
+    if (manifest[section] === undefined) {
+      continue;
+    }
     for (const [name, version] of Object.entries(
       object(manifest[section], `${declaration}:${section}`),
     )) {
-      if (typeof version !== "string")
+      if (typeof version !== "string") {
         throw new Error(`${declaration}:${section}.${name} must be a string`);
+      }
       dependencies.push({
         name,
         kind,
@@ -115,8 +133,9 @@ function packageEvidence(
     for (const [name, command] of Object.entries(
       object(manifest.scripts, `${declaration}:scripts`),
     )) {
-      if (typeof command !== "string")
+      if (typeof command !== "string") {
         throw new Error(`${declaration}:scripts.${name} must be a string`);
+      }
       boundaries.push({
         kind: "subprocess",
         name,
@@ -147,9 +166,13 @@ function workspaceDependency(
     ),
     (left, right) => right.path.length - left.path.length,
   )[0];
-  if (!workspace || !record(workspace.data.workspace)) return undefined;
+  if (!workspace || !record(workspace.data.workspace)) {
+    return undefined;
+  }
   const dependencies = workspace.data.workspace.dependencies;
-  if (!record(dependencies) || !(name in dependencies)) return undefined;
+  if (!record(dependencies) || !(name in dependencies)) {
+    return undefined;
+  }
   return { data: dependencies[name], declaration: workspace.file };
 }
 function cargoDependency(
@@ -246,18 +269,22 @@ function cargoEvidence(
     if (manifest.data.target !== undefined) {
       for (const [target, data] of Object.entries(
         object(manifest.data.target, `${manifest.file}:target`),
-      ))
+      )) {
         tables.push({ data: object(data, `${manifest.file}:target.${target}`), target });
+      }
     }
     for (const table of tables) {
       for (const [section, kind] of sections) {
-        if (table.data[section] === undefined) continue;
+        if (table.data[section] === undefined) {
+          continue;
+        }
         for (const [name, value] of Object.entries(
           object(table.data[section], `${manifest.file}:${section}`),
-        ))
+        )) {
           dependencies.push(
             cargoDependency(manifests, manifest, name, value, kind, table.target, diagnostics),
           );
+        }
       }
     }
   }
@@ -281,17 +308,20 @@ function composeEvidence(root: string, files: string[], boundaries: Boundary[]):
   const selected = sorted(
     files.filter((file) => dirname(file) === root && names.has(basename(file))),
   );
-  if (!selected.length)
+  if (!selected.length) {
     return {
       feature: "compose-services",
       status: "unavailable",
       reason: "No supported root Compose file was found",
     };
+  }
   let partial = false;
   for (const file of selected) {
     const declaration = relativePosix(root, file);
     const manifest = object(Bun.YAML.parse(readFileSync(file, "utf8")), declaration);
-    if (manifest.include !== undefined) partial = true;
+    if (manifest.include !== undefined) {
+      partial = true;
+    }
     if (manifest.services === undefined) {
       partial = true;
       continue;
@@ -300,14 +330,18 @@ function composeEvidence(root: string, files: string[], boundaries: Boundary[]):
       object(manifest.services, `${declaration}:services`),
     )) {
       const service = object(value, `${declaration}:services.${name}`);
-      if (service.extends !== undefined || name.includes("${")) partial = true;
+      if (service.extends !== undefined || name.includes("${")) {
+        partial = true;
+      }
       const dependsOn =
         service.depends_on === undefined
           ? []
           : Array.isArray(service.depends_on)
             ? strings(service.depends_on, `${name}:depends_on`)
             : sorted(Object.keys(object(service.depends_on, `${name}:depends_on`)));
-      if (dependsOn.some((dependency) => dependency.includes("${"))) partial = true;
+      if (dependsOn.some((dependency) => dependency.includes("${"))) {
+        partial = true;
+      }
       boundaries.push({
         kind: "docker-service",
         name,
@@ -347,16 +381,19 @@ function declaredBoundaryEvidence(
     if (
       !(typeof document.openapi === "string" && /^3\.\d+\.\d+$/.test(document.openapi)) &&
       document.swagger !== "2.0"
-    )
+    ) {
       continue;
+    }
     httpEvidence.push(declaration);
     if (document.servers !== undefined) {
-      if (!Array.isArray(document.servers))
+      if (!Array.isArray(document.servers)) {
         throw new Error(`${declaration}:servers must be an array`);
+      }
       for (const server of document.servers) {
         const value = object(server, `${declaration}:server`);
-        if (typeof value.url !== "string")
+        if (typeof value.url !== "string") {
           throw new Error(`${declaration}:server.url must be a string`);
+        }
         boundaries.push({ kind: "http", name: value.url, evidence: [declaration] });
       }
     }
@@ -364,15 +401,18 @@ function declaredBoundaryEvidence(
   const nativeEvidence: string[] = [];
   for (const manifest of manifests) {
     nativeEvidence.push(manifest.file);
-    if (record(manifest.data.package) && typeof manifest.data.package.links === "string")
+    if (record(manifest.data.package) && typeof manifest.data.package.links === "string") {
       boundaries.push({
         kind: "ffi",
         name: manifest.data.package.links,
         evidence: [manifest.file],
       });
+    }
     if (record(manifest.data.lib)) {
       for (const kind of strings(manifest.data.lib["crate-type"], `${manifest.file}:crate-type`)) {
-        if (kind !== "cdylib" && kind !== "staticlib") continue;
+        if (kind !== "cdylib" && kind !== "staticlib") {
+          continue;
+        }
         const name =
           record(manifest.data.package) && typeof manifest.data.package.name === "string"
             ? manifest.data.package.name
@@ -389,13 +429,16 @@ function declaredBoundaryEvidence(
     const declaration = relativePosix(root, file);
     const config = object(TOML.parse(readFileSync(file, "utf8")), declaration);
     nativeEvidence.push(declaration);
-    if (!record(config.build) || config.build.target === undefined) continue;
+    if (!record(config.build) || config.build.target === undefined) {
+      continue;
+    }
     const targets =
       typeof config.build.target === "string"
         ? [config.build.target]
         : strings(config.build.target, `${declaration}:build.target`);
-    for (const target of targets.filter((candidate) => /^wasm(?:32|64)-/.test(candidate)))
+    for (const target of targets.filter((candidate) => /^wasm(?:32|64)-/.test(candidate))) {
       boundaries.push({ kind: "wasm", name: target, evidence: [declaration] });
+    }
   }
   return [
     {
@@ -424,8 +467,9 @@ export function inspectDependencies(
   try {
     const config = loadConfig(root, options.configPath);
     const files = walkFiles(root, 4);
-    for (const file of files.filter((candidate) => basename(candidate) === "package.json"))
+    for (const file of files.filter((candidate) => basename(candidate) === "package.json")) {
       object(JSON.parse(readFileSync(file, "utf8")), relativePosix(root, file));
+    }
     const components = discoverComponents(root, config);
     const selected = components.filter(
       (component) =>
@@ -433,8 +477,9 @@ export function inspectDependencies(
         component.name === options.component ||
         component.path === options.component,
     );
-    if (options.component && !selected.length)
+    if (options.component && !selected.length) {
       throw new Error(`Unknown component: ${options.component}`);
+    }
     const manifests: CargoManifest[] = components.some((component) => component.kind === "rust")
       ? files
           .filter((file) => basename(file) === "Cargo.toml")
@@ -447,9 +492,12 @@ export function inspectDependencies(
     const diagnostics: Diagnostic[] = [];
     const boundaries: Boundary[] = [];
     const evidence = selected.map((component): ComponentEvidence => {
-      if (component.kind === "package") return packageEvidence(root, component, boundaries);
-      if (component.kind === "rust")
+      if (component.kind === "package") {
+        return packageEvidence(root, component, boundaries);
+      }
+      if (component.kind === "rust") {
         return cargoEvidence(component, components, manifests, diagnostics);
+      }
       return {
         id: `${component.kind}:${component.path}`,
         name: component.name,
@@ -465,7 +513,7 @@ export function inspectDependencies(
         ...config.capabilityCommands?.[component.name],
         ...config.capabilityCommands?.[component.path],
       };
-      for (const [name, command] of Object.entries(commands))
+      for (const [name, command] of Object.entries(commands)) {
         boundaries.push({
           kind: "subprocess",
           name,
@@ -473,6 +521,7 @@ export function inspectDependencies(
           component: `${component.kind}:${component.path}`,
           evidence: [options.configPath ?? ".coding-tooling.json"],
         });
+      }
     }
     const referenceScanned = evidence.filter(
       ({ ecosystem }) => ecosystem === "javascript" || ecosystem === "rust",

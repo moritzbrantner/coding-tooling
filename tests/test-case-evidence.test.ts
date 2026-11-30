@@ -13,7 +13,9 @@ function root(): string {
 }
 
 afterEach(() => {
-  for (const value of roots.splice(0)) rmSync(value, { recursive: true, force: true });
+  for (const value of roots.splice(0)) {
+    rmSync(value, { recursive: true, force: true });
+  }
 });
 
 describe("test case evidence protocol", () => {
@@ -42,7 +44,9 @@ describe("test case evidence protocol", () => {
 
     const result = readTestCaseEvidence(prepared);
     expect(result.status).toBe("available");
-    if (result.status !== "available") throw new Error("expected available evidence");
+    if (result.status !== "available") {
+      throw new Error("expected available evidence");
+    }
     expect(result.cases.get("success")).toBe("passed");
     expect(result.cases.get("deferred")).toBe("todo");
   });

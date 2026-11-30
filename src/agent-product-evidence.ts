@@ -152,7 +152,9 @@ export function normalizeProductAcceptance(value: unknown): {
       message: "product.independentAgentClaim must be a non-empty string",
     });
   }
-  if (diagnostics.length) return { diagnostics };
+  if (diagnostics.length) {
+    return { diagnostics };
+  }
   return {
     product: {
       specifications,
@@ -232,8 +234,12 @@ export function validateProductReferences(
 }
 
 function repositoryPath(root: string, path: string): string | null {
-  if (!validPath(path) || !containedTaskPath(root, path)) return null;
-  if (!lstatSync(resolve(root, path)).isFile()) return null;
+  if (!validPath(path) || !containedTaskPath(root, path)) {
+    return null;
+  }
+  if (!lstatSync(resolve(root, path)).isFile()) {
+    return null;
+  }
   return path;
 }
 
@@ -247,7 +253,9 @@ function specifiers(file: string, content: string): string[] | null {
   );
   const errors = (parsed as ts.SourceFile & { parseDiagnostics?: ts.Diagnostic[] })
     .parseDiagnostics;
-  if (errors?.length) return null;
+  if (errors?.length) {
+    return null;
+  }
   const imports: string[] = [];
   let unsupported = false;
   function add(node: ts.Node | undefined): void {
@@ -259,28 +267,39 @@ function specifiers(file: string, content: string): string[] | null {
   }
   function visit(node: ts.Node): void {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier) add(node.moduleSpecifier);
+      if (node.moduleSpecifier) {
+        add(node.moduleSpecifier);
+      }
     } else if (
       ts.isImportEqualsDeclaration(node) &&
       ts.isExternalModuleReference(node.moduleReference)
     ) {
       add(node.moduleReference.expression);
     } else if (ts.isImportTypeNode(node)) {
-      if (ts.isLiteralTypeNode(node.argument)) add(node.argument.literal);
-      else unsupported = true;
+      if (ts.isLiteralTypeNode(node.argument)) {
+        add(node.argument.literal);
+      } else {
+        unsupported = true;
+      }
     } else if (ts.isCallExpression(node)) {
-      if (unresolvedModuleLoaders.has(node.expression.getText(parsed))) unsupported = true;
+      if (unresolvedModuleLoaders.has(node.expression.getText(parsed))) {
+        unsupported = true;
+      }
       if (
         node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) && node.expression.text === "require")
       ) {
-        if (node.arguments.length !== 1) unsupported = true;
-        else add(node.arguments[0]);
+        if (node.arguments.length !== 1) {
+          unsupported = true;
+        } else {
+          add(node.arguments[0]);
+        }
       } else if (
         ts.isPropertyAccessExpression(node.expression) &&
         node.expression.expression.getText(parsed) === "import.meta"
-      )
+      ) {
         unsupported = true;
+      }
     } else if (ts.isIdentifier(node) && node.text === "eval") {
       unsupported = true;
     }
@@ -291,9 +310,12 @@ function specifiers(file: string, content: string): string[] | null {
 }
 
 function resolveRelativeImport(root: string, importer: string, specifier: string): string | null {
-  if (specifier === "bun:test" || specifier === "vitest" || specifier.startsWith("node:"))
+  if (specifier === "bun:test" || specifier === "vitest" || specifier.startsWith("node:")) {
     return "";
-  if (!specifier.startsWith(".")) return null;
+  }
+  if (!specifier.startsWith(".")) {
+    return null;
+  }
   const absolute = resolve(root, dirname(importer), specifier);
   const extension = extname(absolute);
   const withoutExtension = extension ? absolute.slice(0, -extension.length) : absolute;
@@ -323,15 +345,25 @@ function testDependencies(root: string, testPath: string): Set<string> | null {
   const queue = [testPath];
   while (queue.length) {
     const path = queue.shift()!;
-    if (reachable.has(path)) continue;
-    if (!modulePattern.test(path) || !repositoryPath(root, path)) return null;
+    if (reachable.has(path)) {
+      continue;
+    }
+    if (!modulePattern.test(path) || !repositoryPath(root, path)) {
+      return null;
+    }
     reachable.add(path);
     const imports = specifiers(path, readFileSync(resolve(root, path), "utf8"));
-    if (!imports) return null;
+    if (!imports) {
+      return null;
+    }
     for (const specifier of imports) {
       const resolved = resolveRelativeImport(root, path, specifier);
-      if (resolved === null) return null;
-      if (resolved && !reachable.has(resolved)) queue.push(resolved);
+      if (resolved === null) {
+        return null;
+      }
+      if (resolved && !reachable.has(resolved)) {
+        queue.push(resolved);
+      }
     }
   }
   return reachable;
@@ -384,13 +416,16 @@ export function selectMergeVerification(
           (!generic || JSON.stringify(command) !== JSON.stringify(generic)),
       );
     })
-  )
+  ) {
     return full("additional-test-capabilities-unmapped");
+  }
   const tests = new Set<string>();
   const paths = components.map((component) => component.path);
   for (const component of components) {
     const command = component.capabilities.test;
-    if (!command) continue;
+    if (!command) {
+      continue;
+    }
     const excludedSubtrees = paths
       .filter(
         (path) =>
@@ -411,37 +446,58 @@ export function selectMergeVerification(
       discovery.excludedFileCount !== 0 ||
       !discovery.discoveredFiles ||
       discovery.discoveredFileCount !== discovery.discoveredFiles.length
-    )
+    ) {
       return full("test-discovery-incomplete");
+    }
     for (const path of discovery.discoveredFiles) {
       const repoPath = relative(root, resolve(root, component.path, path)).replaceAll("\\", "/");
-      if (!repositoryPath(root, repoPath)) return full("test-inventory-unsafe");
+      if (!repositoryPath(root, repoPath)) {
+        return full("test-inventory-unsafe");
+      }
       tests.add(repoPath);
     }
   }
-  if (!tests.size) return full("test-inventory-unavailable");
+  if (!tests.size) {
+    return full("test-inventory-unavailable");
+  }
   const contracts = product.contracts.map((reference) => reference.path);
-  if (contracts.some((path) => !tests.has(path))) return full("acceptance-contract-not-discovered");
+  if (contracts.some((path) => !tests.has(path))) {
+    return full("acceptance-contract-not-discovered");
+  }
   const dependencies = new Map<string, Set<string>>();
   for (const test of [...tests].sort()) {
     const graph = testDependencies(root, test);
-    if (!graph) return full("dependency-graph-incomplete");
+    if (!graph) {
+      return full("dependency-graph-incomplete");
+    }
     dependencies.set(test, graph);
   }
   const selected = new Set(contracts);
   const specificationPaths = new Set(product.specifications.map((reference) => reference.path));
   for (const path of sorted(changedFiles)) {
-    if (specificationPaths.has(path)) return full("approved-specification-changed");
-    if (!repositoryPath(root, path)) return full("deleted-or-unsafe-change");
+    if (specificationPaths.has(path)) {
+      return full("approved-specification-changed");
+    }
+    if (!repositoryPath(root, path)) {
+      return full("deleted-or-unsafe-change");
+    }
     if (tests.has(path)) {
       selected.add(path);
       continue;
     }
-    if (testPattern.test(path)) return full("changed-test-not-discovered");
-    if (!modulePattern.test(path)) return full("shared-boundary-or-unknown-change");
+    if (testPattern.test(path)) {
+      return full("changed-test-not-discovered");
+    }
+    if (!modulePattern.test(path)) {
+      return full("shared-boundary-or-unknown-change");
+    }
     const affected = [...dependencies].filter(([, graph]) => graph.has(path)).map(([test]) => test);
-    if (!affected.length) return full("changed-source-without-proven-test-dependency");
-    for (const test of affected) selected.add(test);
+    if (!affected.length) {
+      return full("changed-source-without-proven-test-dependency");
+    }
+    for (const test of affected) {
+      selected.add(test);
+    }
   }
   return {
     mode: "affected",

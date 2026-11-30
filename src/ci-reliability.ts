@@ -221,8 +221,9 @@ function listClosedPulls(
       ) as ApiPull[];
       pulls.push(...listed);
       const oldest = listed.at(-1);
-      if (listed.length < 100 || (oldest && time(oldest.updated_at) < time(since)))
+      if (listed.length < 100 || (oldest && time(oldest.updated_at) < time(since))) {
         return { pulls, complete: true };
+      }
     }
     return { pulls, complete: false };
   } catch (error) {
@@ -242,7 +243,9 @@ function assignPullRequests(attempts: Attempt[], pulls: ApiPull[]): void {
       attempt.pullRequest = null;
       continue;
     }
-    if (attempt.pullRequest !== null) continue;
+    if (attempt.pullRequest !== null) {
+      continue;
+    }
     const pull = pulls.find(
       (candidate) =>
         candidate.head.ref === attempt.headBranch &&
@@ -250,7 +253,9 @@ function assignPullRequests(attempts: Attempt[], pulls: ApiPull[]): void {
         time(attempt.createdAt) >= time(candidate.created_at) &&
         time(attempt.createdAt) <= time(candidate.merged_at ?? candidate.closed_at ?? ""),
     );
-    if (pull) attempt.pullRequest = pull.number;
+    if (pull) {
+      attempt.pullRequest = pull.number;
+    }
   }
 }
 
@@ -279,7 +284,9 @@ function groupHeads(attempts: Attempt[]): HeadGroup[] {
     line.sort(
       (left, right) => time(left.attempts[0]!.runStartedAt) - time(right.attempts[0]!.runStartedAt),
     );
-    for (const group of line.slice(0, -1)) group.superseded = true;
+    for (const group of line.slice(0, -1)) {
+      group.superseded = true;
+    }
   }
   return [...groups.values()];
 }
@@ -304,14 +311,21 @@ function firstAttemptReport(groups: HeadGroup[]): FirstAttemptReport {
   const segments = new Map<string, FirstAttemptReport["segments"][number]>();
   for (const group of groups) {
     const first = group.attempts[0]!;
-    if (first.attempt !== 1) excluded.firstAttemptUnavailable += 1;
-    else if (first.state === "pending") excluded.pending += 1;
-    else if (first.state === "cancelled") {
-      if (group.superseded) excluded.cancelledSuperseded += 1;
-      else excluded.cancelled += 1;
-    } else if (first.state === "skipped") excluded.skipped += 1;
-    else if (first.state === "not-applicable") excluded.notApplicable += 1;
-    else {
+    if (first.attempt !== 1) {
+      excluded.firstAttemptUnavailable += 1;
+    } else if (first.state === "pending") {
+      excluded.pending += 1;
+    } else if (first.state === "cancelled") {
+      if (group.superseded) {
+        excluded.cancelledSuperseded += 1;
+      } else {
+        excluded.cancelled += 1;
+      }
+    } else if (first.state === "skipped") {
+      excluded.skipped += 1;
+    } else if (first.state === "not-applicable") {
+      excluded.notApplicable += 1;
+    } else {
       const passed = first.state === "success" ? 1 : 0;
       successes += passed;
       denominator += 1;
@@ -339,7 +353,9 @@ function firstAttemptReport(groups: HeadGroup[]): FirstAttemptReport {
 
 function redHead(group: HeadGroup): RedHead | undefined {
   const firstRedIndex = group.attempts.findIndex((attempt) => attempt.state === "failure");
-  if (firstRedIndex < 0) return undefined;
+  if (firstRedIndex < 0) {
+    return undefined;
+  }
   const red = group.attempts[firstRedIndex]!;
   const later = group.attempts.slice(firstRedIndex + 1);
   const green = later.find((attempt) => attempt.state === "success");
@@ -369,7 +385,9 @@ function redHead(group: HeadGroup): RedHead | undefined {
 function redPullRequests(groups: HeadGroup[]): RedPullRequest[] {
   const byLine = new Map<string, Attempt[]>();
   for (const attempt of groups.flatMap((group) => group.attempts)) {
-    if (attempt.pullRequest === null) continue;
+    if (attempt.pullRequest === null) {
+      continue;
+    }
     const key = `${attempt.workflowId}\0${attempt.pullRequest}`;
     byLine.set(key, [...(byLine.get(key) ?? []), attempt]);
   }
@@ -377,7 +395,9 @@ function redPullRequests(groups: HeadGroup[]): RedPullRequest[] {
   for (const attempts of byLine.values()) {
     attempts.sort((left, right) => time(left.completedAt) - time(right.completedAt));
     const redIndex = attempts.findIndex((attempt) => attempt.state === "failure");
-    if (redIndex < 0) continue;
+    if (redIndex < 0) {
+      continue;
+    }
     const red = attempts[redIndex]!;
     const green = attempts.slice(redIndex + 1).find((attempt) => attempt.state === "success");
     const crossed = attempts.slice(redIndex, green ? attempts.indexOf(green) + 1 : undefined);
@@ -403,8 +423,9 @@ function compareBase(
   baseAttempts: Attempt[],
   defaultBranch: string,
 ): BaseOutcome {
-  if (first.scope !== "pull-request")
+  if (first.scope !== "pull-request") {
     return { state: "unavailable", reason: `Only pull request heads compare to ${defaultBranch}.` };
+  }
   const base = baseAttempts
     .filter(
       (attempt) =>
@@ -413,19 +434,24 @@ function compareBase(
         time(attempt.completedAt) <= time(first.createdAt),
     )
     .sort((left, right) => time(right.completedAt) - time(left.completedAt))[0];
-  if (!base)
+  if (!base) {
     return {
       state: "unavailable",
       reason: `No completed ${defaultBranch} run of this workflow preceded this head in the window.`,
     };
-  if (base.state === "success") return { state: "green", runId: base.runId };
-  if (!base.failure)
+  }
+  if (base.state === "success") {
+    return { state: "green", runId: base.runId };
+  }
+  if (!base.failure) {
     return {
       state: "unavailable",
       reason: `Jobs for ${defaultBranch} run ${base.runId} are missing.`,
     };
-  if (base.failure.fingerprint.id !== fingerprint)
+  }
+  if (base.failure.fingerprint.id !== fingerprint) {
     return { state: "red-different", runId: base.runId };
+  }
   // A shared job and step name with no failure text does not show the same failure.
   return base.failure.signal
     ? { state: "red-same", runId: base.runId }
@@ -438,13 +464,15 @@ function compareBase(
 function retryOutcome(group: HeadGroup, incident: Attempt[]): RetryOutcome {
   const later = group.attempts.slice(group.attempts.indexOf(incident[0]!) + 1);
   const green = later.filter((attempt) => attempt.state === "success");
-  if (green.length > 0)
+  if (green.length > 0) {
     return { state: "green", runIds: [...new Set(green.map((attempt) => attempt.runId))] };
-  if (incident.length > 1)
+  }
+  if (incident.length > 1) {
     return {
       state: "reproduced",
       runIds: [...new Set(incident.slice(1).map((attempt) => attempt.runId))],
     };
+  }
   return { state: "none" };
 }
 
@@ -458,7 +486,9 @@ function failureIncidents(
   for (const group of groups) {
     const byFingerprint = new Map<string, Attempt[]>();
     for (const attempt of group.attempts) {
-      if (!attempt.failure) continue;
+      if (!attempt.failure) {
+        continue;
+      }
       const id = attempt.failure.fingerprint.id;
       byFingerprint.set(id, [...(byFingerprint.get(id) ?? []), attempt]);
     }
@@ -512,7 +542,9 @@ function rankConfirmedCauses(
 ): RecurringCause[] {
   const causes = new Map<string, RecurringCause>();
   for (const incident of incidents) {
-    if (incident.attribution.status !== "confirmed") continue;
+    if (incident.attribution.status !== "confirmed") {
+      continue;
+    }
     const key = `${incident.attribution.category}\0${incident.fingerprint.id}`;
     const cause = causes.get(key) ?? {
       category: incident.attribution.category,
@@ -527,7 +559,9 @@ function rankConfirmedCauses(
     cause.incidents += 1;
     for (const attempt of incident.attempts) {
       cause.wastedRunnerSeconds += attempt.runnerSeconds;
-      if (!cause.runIds.includes(attempt.runId)) cause.runIds.push(attempt.runId);
+      if (!cause.runIds.includes(attempt.runId)) {
+        cause.runIds.push(attempt.runId);
+      }
     }
     const first = incident.attempts[0]!;
     const head = heads.find(
@@ -563,31 +597,40 @@ function runnerTimeReport(
     excluded: { openedBeforeCoverage: 0, noRunsSampled: 0, missingJobs: 0 },
     pullRequests: [],
   };
-  if (!pulls) return report;
+  if (!pulls) {
+    return report;
+  }
   for (const pull of pulls) {
-    if (!pull.merged_at || time(pull.merged_at) < time(coveredFrom)) continue;
-    if (until && pull.merged_at.slice(0, 10) > until) continue;
+    if (!pull.merged_at || time(pull.merged_at) < time(coveredFrom)) {
+      continue;
+    }
+    if (until && pull.merged_at.slice(0, 10) > until) {
+      continue;
+    }
     if (time(pull.created_at) < time(coveredFrom)) {
       report.excluded.openedBeforeCoverage += 1;
       continue;
     }
     const attempts = scoped.filter((attempt) => attempt.pullRequest === pull.number);
-    if (attempts.length === 0) report.excluded.noRunsSampled += 1;
-    else if (attempts.some((attempt) => attempt.state !== "pending" && !attempt.jobsAvailable))
+    if (attempts.length === 0) {
+      report.excluded.noRunsSampled += 1;
+    } else if (attempts.some((attempt) => attempt.state !== "pending" && !attempt.jobsAvailable)) {
       report.excluded.missingJobs += 1;
-    else
+    } else {
       report.pullRequests.push({
         pullRequest: pull.number,
         mergedAt: pull.merged_at,
         runnerSeconds: attempts.reduce((sum, attempt) => sum + attempt.runnerSeconds, 0),
         attempts: attempts.length,
       });
+    }
   }
   report.pullRequests.sort((left, right) => left.pullRequest - right.pullRequest);
   report.mergedPullRequests = report.pullRequests.length;
   report.totalSeconds = report.pullRequests.reduce((sum, row) => sum + row.runnerSeconds, 0);
-  if (report.mergedPullRequests > 0)
+  if (report.mergedPullRequests > 0) {
     report.perMergedPullRequest = stats(report.pullRequests.map((row) => row.runnerSeconds));
+  }
   return report;
 }
 
@@ -686,11 +729,12 @@ export function ciReliability(
     );
   }
   const repo = options.repo ?? resolveRepo(root);
-  if (!repo)
+  if (!repo) {
     return unavailable(
       "ci-reliability-repo-unknown",
       "Could not resolve the GitHub repository; pass --repo owner/name.",
     );
+  }
   data.repo = repo;
   // A page of 100 full run objects exceeds the default spawn buffer `ghApi` uses.
   const api = options.api ?? ((path: string) => JSON.parse(ghText(path)) as unknown);
@@ -721,31 +765,34 @@ export function ciReliability(
   const scoped = attempts.filter((attempt) => attempt.inScope);
   const oldest = listed.runs.at(-1)?.created_at;
   const coveredFrom = listed.truncated && oldest ? oldest : since;
-  if (listed.truncated)
+  if (listed.truncated) {
     tally.add(
       "ci-reliability-history-truncated",
       "History was truncated before the window start; raise --max-runs or narrow the window",
       `oldest run read ${oldest ?? "none"}`,
     );
+  }
   const pulls = listClosedPulls(context, coveredFrom);
-  if (pulls && !pulls.complete)
+  if (pulls && !pulls.complete) {
     tally.add(
       "ci-reliability-pull-metadata-truncated",
       "Closed pull request history was truncated",
       `oldest read ${pulls.pulls.at(-1)?.updated_at ?? "none"}`,
     );
+  }
   assignPullRequests(attempts, pulls?.pulls ?? []);
   const groups = groupHeads(scoped);
   const baseAttempts = attempts.filter(
     (attempt) => attempt.scope === "default-branch" && attempt.event !== "workflow_dispatch",
   );
   data.firstAttempt = firstAttemptReport(groups);
-  if (data.firstAttempt.denominator === 0)
+  if (data.firstAttempt.denominator === 0) {
     tally.add(
       "ci-reliability-no-completed-attempts",
       "Heads with a completed, applicable first attempt",
       `window from ${since}`,
     );
+  }
   const heads = groups.flatMap((group) => redHead(group) ?? []);
   const recovered = heads.flatMap((head) => head.secondsToGreen ?? []);
   const pullRows = redPullRequests(groups);
@@ -771,10 +818,13 @@ export function ciReliability(
   data.failures = failureIncidents(groups, baseAttempts, annotations, defaultBranch);
   data.attribution.incidents = data.failures.length;
   for (const { attribution } of data.failures) {
-    if (attribution.status === "confirmed") data.attribution.confirmed[attribution.category] += 1;
-    else if (attribution.status === "hypothesis")
+    if (attribution.status === "confirmed") {
+      data.attribution.confirmed[attribution.category] += 1;
+    } else if (attribution.status === "hypothesis") {
       data.attribution.hypotheses[attribution.hypothesis!] += 1;
-    else data.attribution.unclassified += 1;
+    } else {
+      data.attribution.unclassified += 1;
+    }
   }
   data.recurringConfirmedCauses = rankConfirmedCauses(data.failures, heads, options.limit ?? 10);
   const failed = scoped.filter((attempt) => attempt.state === "failure");

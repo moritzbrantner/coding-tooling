@@ -66,7 +66,9 @@ function installOwnerAt(root: string, directory: string): InstallOwner | undefin
 
 function cargoSourceDevelopment(root: string): boolean {
   const configPath = join(root, ".coding-tooling.source-deps.json");
-  if (!existsSync(configPath)) return false;
+  if (!existsSync(configPath)) {
+    return false;
+  }
   try {
     const parsed = JSON.parse(readFileSync(configPath, "utf8")) as {
       cargo?: { localOnly?: unknown };
@@ -82,7 +84,9 @@ function cargoSourceDevelopment(root: string): boolean {
 // repositories (`cargo.localOnly`) resolve through the source-aware pipeline instead, and
 // crates without a lockfile have nothing to acquire hermetically.
 function cargoOwnerAt(root: string, directory: string): InstallOwner | undefined {
-  if (!existsSync(join(directory, "Cargo.lock"))) return undefined;
+  if (!existsSync(join(directory, "Cargo.lock"))) {
+    return undefined;
+  }
   return {
     path: relativePosix(root, directory),
     manager: "cargo",
@@ -178,7 +182,9 @@ export function dependencyInstallPlan(
       for (const component of conventionComponents) {
         const directory = component.path === "." ? root : join(root, component.path);
         const owner = cargoOwnerAt(root, directory);
-        if (!owner) continue;
+        if (!owner) {
+          continue;
+        }
         const key = `cargo:${owner.path}`;
         const existing = steps.get(key);
         if (existing) {
@@ -270,7 +276,9 @@ export function prepareDependencies(
       stderr: result.stderr,
       error: result.error,
     });
-    if (status !== "passed") break;
+    if (status !== "passed") {
+      break;
+    }
   }
 
   const status: ResultStatus = results.some((result) => result.status === "error")

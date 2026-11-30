@@ -12,7 +12,9 @@ import {
 
 const roots = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 function snapshot(files, treeTruncated = false) {
   return {

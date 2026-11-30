@@ -93,7 +93,9 @@ const reviewThreadsQuery = `query($owner: String!, $name: String!, $number: Int!
 }`;
 
 function parseJson<T>(result: CommandResult): T | undefined {
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   try {
     return JSON.parse(result.stdout) as T;
   } catch {
@@ -107,10 +109,14 @@ function commandBlocker(code: string, fallback: string, result: CommandResult): 
 }
 
 function changedFiles(value: unknown): string[] | undefined {
-  if (!Array.isArray(value)) return undefined;
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
   return value
     .map((entry) => {
-      if (!entry || typeof entry !== "object") return undefined;
+      if (!entry || typeof entry !== "object") {
+        return undefined;
+      }
       const path = (entry as PullRequestFile).path;
       return typeof path === "string" ? path : undefined;
     })
@@ -149,10 +155,14 @@ export function declaredPullRequestDependencies(body: string): number[] {
     const declaration = line.match(
       /^(?:depends(?:[- ]on)?|stacked(?:[- ]on)?|after)\s*:?\s*(.+)$/i,
     );
-    if (!declaration) continue;
+    if (!declaration) {
+      continue;
+    }
     for (const match of declaration[1]!.matchAll(/#(\d+)/g)) {
       const number = Number(match[1]);
-      if (Number.isInteger(number) && number > 0) dependencies.add(number);
+      if (Number.isInteger(number) && number > 0) {
+        dependencies.add(number);
+      }
     }
   }
   return [...dependencies].sort((left, right) => left - right);
@@ -232,7 +242,9 @@ function reviewThreadEvidence(
   );
   const response = parseJson<ReviewThreadsResponse>(command);
   const threads = response?.data?.repository?.pullRequest?.reviewThreads;
-  if (!threads || !Array.isArray(threads.nodes)) return { command };
+  if (!threads || !Array.isArray(threads.nodes)) {
+    return { command };
+  }
   const unresolved = threads.nodes.filter(
     (entry) => entry && typeof entry === "object" && (entry as ReviewThread).isResolved !== true,
   ).length;
@@ -294,7 +306,9 @@ function dependencyEvidence(
 }
 
 function checkEvidence(value: unknown): PullRequestCheckEvidence[] | undefined {
-  if (!Array.isArray(value)) return undefined;
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
   const summary = summarizeChecks(value as Array<Record<string, unknown>>);
   return [
     ...summary.passed.map((name) => ({ name, state: "passed" as const })),
@@ -304,7 +318,9 @@ function checkEvidence(value: unknown): PullRequestCheckEvidence[] | undefined {
 }
 
 function reviewDecision(value: unknown): PullRequestMergeEvidence["reviewDecision"] | undefined {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   if (value === "APPROVED" || value === "CHANGES_REQUESTED" || value === "REVIEW_REQUIRED") {
     return value;
   }
@@ -400,9 +416,15 @@ export function pullRequestMergeEligibility(
   const sensitiveFiles = fileEvidenceComplete ? files.filter(policySensitivePath) : [];
 
   const collectorBlockers: string[] = [...dependency.blockers];
-  if (pr.state !== "OPEN") collectorBlockers.push("pull-request-not-open");
-  if (pr.isDraft !== false) collectorBlockers.push("pull-request-draft-or-unknown");
-  if (!baseRef) collectorBlockers.push("base-ref-evidence-missing");
+  if (pr.state !== "OPEN") {
+    collectorBlockers.push("pull-request-not-open");
+  }
+  if (pr.isDraft !== false) {
+    collectorBlockers.push("pull-request-draft-or-unknown");
+  }
+  if (!baseRef) {
+    collectorBlockers.push("base-ref-evidence-missing");
+  }
   if (base && !baseSha) {
     collectorBlockers.push(
       commandBlocker(
@@ -413,8 +435,9 @@ export function pullRequestMergeEligibility(
     );
   }
   const trustedBranch = readiness.evidence.remote?.branch;
-  if (!trustedBranch) collectorBlockers.push("trusted-target-branch-evidence-missing");
-  else if (baseRef !== trustedBranch) {
+  if (!trustedBranch) {
+    collectorBlockers.push("trusted-target-branch-evidence-missing");
+  } else if (baseRef !== trustedBranch) {
     collectorBlockers.push(`target-branch-mismatch:${baseRef ?? "missing"}`);
   }
   if (pr.mergeStateStatus !== "CLEAN") {
@@ -424,7 +447,9 @@ export function pullRequestMergeEligibility(
         : "merge-state-evidence-missing",
     );
   }
-  if (!fileEvidenceComplete) collectorBlockers.push("changed-file-evidence-incomplete");
+  if (!fileEvidenceComplete) {
+    collectorBlockers.push("changed-file-evidence-incomplete");
+  }
   if (threads.unresolved === undefined || threads.complete === undefined) {
     collectorBlockers.push(
       commandBlocker(

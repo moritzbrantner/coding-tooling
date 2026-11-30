@@ -277,8 +277,10 @@ describe("GitHub Pages change-aware analysis", () => {
     const requests = [];
     const fetchImpl = async (url) => {
       requests.push(url);
-      if (url.endsWith("/repos/owner/fixture")) return jsonResponse(repositoryMetadata());
-      if (url.includes("/compare/main...feature"))
+      if (url.endsWith("/repos/owner/fixture")) {
+        return jsonResponse(repositoryMetadata());
+      }
+      if (url.includes("/compare/main...feature")) {
         return jsonResponse({
           status: "ahead",
           ahead_by: 1,
@@ -286,12 +288,15 @@ describe("GitHub Pages change-aware analysis", () => {
           total_commits: 1,
           files: [{ filename: "src/index.ts", status: "modified" }],
         });
-      if (url.includes("/git/trees/feature?recursive=1"))
+      }
+      if (url.includes("/git/trees/feature?recursive=1")) {
         return jsonResponse({ tree: repository().tree, truncated: false });
+      }
       const sha = url.split("/").at(-1);
       const contents = blobContents()[sha];
-      if (contents !== undefined)
+      if (contents !== undefined) {
         return jsonResponse({ encoding: "base64", content: btoa(contents) });
+      }
       return new Response("not found", { status: 404 });
     };
 
@@ -313,13 +318,17 @@ describe("GitHub Pages change-aware analysis", () => {
     const requests = [];
     const fetchImpl = async (url) => {
       requests.push(url);
-      if (url.endsWith("/repos/owner/fixture")) return jsonResponse(repositoryMetadata());
-      if (url.includes("/git/trees/main?recursive=1"))
+      if (url.endsWith("/repos/owner/fixture")) {
+        return jsonResponse(repositoryMetadata());
+      }
+      if (url.includes("/git/trees/main?recursive=1")) {
         return jsonResponse({ tree: repository().tree, truncated: false });
+      }
       const sha = url.split("/").at(-1);
       const contents = blobContents()[sha];
-      if (contents !== undefined)
+      if (contents !== undefined) {
         return jsonResponse({ encoding: "base64", content: btoa(contents) });
+      }
       return new Response("not found", { status: 404 });
     };
 

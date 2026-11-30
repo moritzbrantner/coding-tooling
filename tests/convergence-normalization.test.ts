@@ -167,7 +167,9 @@ test("re-enters deterministic scaffolding when normalization exposes new mechani
       };
     },
     normalize: () => {
-      if (state === 0) state = 1;
+      if (state === 0) {
+        state = 1;
+      }
       return normalizationEnvelope();
     },
     stateFingerprint: (_root, findings) => `${state}:${findings.map((item) => item.id).join(",")}`,

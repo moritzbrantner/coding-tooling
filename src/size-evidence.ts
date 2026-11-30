@@ -519,8 +519,11 @@ export function formatSizeEvidence(data: SizeData): string {
     const limit = target.maxIncreaseBytes === null ? "" : ` (<= +${target.maxIncreaseBytes})`;
     const comparable = comparison.state === "comparable";
     let state: string = comparison.state;
-    if (target.failures.length > 0) state = "FAILED";
-    else if (comparable) state = "ok";
+    if (target.failures.length > 0) {
+      state = "FAILED";
+    } else if (comparable) {
+      state = "ok";
+    }
     return [
       target.id,
       String(target.bytes),

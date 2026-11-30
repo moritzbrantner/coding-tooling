@@ -22,7 +22,9 @@ type ClassifiedCheck = {
 };
 
 function parseJson<T>(result: CommandResult): T | undefined {
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   try {
     return JSON.parse(result.stdout) as T;
   } catch {
@@ -36,7 +38,9 @@ function checkName(check: Record<string, unknown>): string {
 }
 
 export function classifyPullRequestChecks(value: unknown): ClassifiedCheck[] | undefined {
-  if (!Array.isArray(value)) return undefined;
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
   return value
     .filter(
       (entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object",
@@ -45,18 +49,28 @@ export function classifyPullRequestChecks(value: unknown): ClassifiedCheck[] | u
       const name = checkName(check);
       const status = typeof check.status === "string" ? check.status.toUpperCase() : "";
       const conclusion = typeof check.conclusion === "string" ? check.conclusion.toUpperCase() : "";
-      if (status && status !== "COMPLETED") return { name, state: "pending" as const };
-      if (conclusion === "SKIPPED") return { name, state: "skipped" as const };
+      if (status && status !== "COMPLETED") {
+        return { name, state: "pending" as const };
+      }
+      if (conclusion === "SKIPPED") {
+        return { name, state: "skipped" as const };
+      }
       if (conclusion === "SUCCESS" || conclusion === "NEUTRAL") {
         return { name, state: "passed" as const };
       }
-      if (conclusion) return { name, state: "failed" as const };
+      if (conclusion) {
+        return { name, state: "failed" as const };
+      }
       const state = typeof check.state === "string" ? check.state.toUpperCase() : "";
-      if (state === "SUCCESS") return { name, state: "passed" as const };
+      if (state === "SUCCESS") {
+        return { name, state: "passed" as const };
+      }
       if (state === "PENDING" || state === "EXPECTED") {
         return { name, state: "pending" as const };
       }
-      if (state) return { name, state: "failed" as const };
+      if (state) {
+        return { name, state: "failed" as const };
+      }
       return { name, state: "unavailable" as const };
     })
     .sort(
@@ -77,9 +91,13 @@ function requiredChecksFromEligibility(
   eligibility: ResultEnvelope<Record<string, unknown>>,
 ): string[] {
   const readiness = eligibility.data.repositoryReadiness;
-  if (!readiness || typeof readiness !== "object") return [];
+  if (!readiness || typeof readiness !== "object") {
+    return [];
+  }
   const evidence = (readiness as Record<string, unknown>).evidence;
-  if (!evidence || typeof evidence !== "object") return [];
+  if (!evidence || typeof evidence !== "object") {
+    return [];
+  }
   const required = (evidence as Record<string, unknown>).requiredChecks;
   return Array.isArray(required)
     ? [
@@ -151,11 +169,15 @@ export function pullRequestIntegrationReceipt(
   }
   for (const required of requiredChecks) {
     const check = checkByName.get(required);
-    if (!check) receiptBlockers.push(`required-check-unavailable:${required}`);
-    else if (check.state !== "passed")
+    if (!check) {
+      receiptBlockers.push(`required-check-unavailable:${required}`);
+    } else if (check.state !== "passed") {
       receiptBlockers.push(`required-check-${check.state}:${required}`);
+    }
   }
-  if (!checks) receiptBlockers.push("check-classification-unavailable");
+  if (!checks) {
+    receiptBlockers.push("check-classification-unavailable");
+  }
 
   const grouped = {
     passed: (checks ?? []).filter((check) => check.state === "passed").map((check) => check.name),

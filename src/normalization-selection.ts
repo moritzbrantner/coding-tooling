@@ -120,8 +120,11 @@ export function selectNormalizationFiles(
     candidates = [];
     for (const path of request.paths) {
       const local = relative(root, resolve(cwd, path));
-      if (local.startsWith("..") || isAbsolute(local)) ignored.push(path);
-      else candidates.push(toPosix(local));
+      if (local.startsWith("..") || isAbsolute(local)) {
+        ignored.push(path);
+      } else {
+        candidates.push(toPosix(local));
+      }
     }
   } else if (request.mode === "staged") {
     const staged = gitPaths(root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR"]);
@@ -137,8 +140,11 @@ export function selectNormalizationFiles(
 
   const files: string[] = [];
   for (const path of new Set(candidates)) {
-    if (isRegularFile(join(root, path))) files.push(path);
-    else if (request.mode === "paths") ignored.push(path);
+    if (isRegularFile(join(root, path))) {
+      files.push(path);
+    } else if (request.mode === "paths") {
+      ignored.push(path);
+    }
   }
 
   return {
@@ -151,7 +157,9 @@ export function selectNormalizationFiles(
 }
 
 function componentFiles(normalizer: Normalizer, files: string[]): string[] {
-  if (normalizer.path === ".") return files;
+  if (normalizer.path === ".") {
+    return files;
+  }
   const prefix = `${normalizer.path}/`;
   return files.filter((path) => path.startsWith(prefix)).map((path) => path.slice(prefix.length));
 }
@@ -167,7 +175,9 @@ function oxcArguments(tokens: string[]): { flags: string[]; targets: string[] } 
       continue;
     }
     flags.push(token);
-    if (oxcValueFlags.has(token) && index + 1 < tokens.length) flags.push(tokens[(index += 1)]!);
+    if (oxcValueFlags.has(token) && index + 1 < tokens.length) {
+      flags.push(tokens[(index += 1)]!);
+    }
   }
   return { flags, targets };
 }
@@ -177,11 +187,17 @@ function oxcArguments(tokens: string[]): { flags: string[]; targets: string[] } 
  * normalizer must never format or fix a file the repository's own check does not cover.
  */
 function coveredByTargets(path: string, targets: string[]): boolean {
-  if (!targets.length) return true;
+  if (!targets.length) {
+    return true;
+  }
   return targets.some((raw) => {
     const target = toPosix(raw).replace(/^\.\//, "").replace(/\/+$/, "");
-    if (target === "" || target === ".") return true;
-    if (/[*?[{]/.test(target)) return matchesGlob(path, target);
+    if (target === "" || target === ".") {
+      return true;
+    }
+    if (/[*?[{]/.test(target)) {
+      return matchesGlob(path, target);
+    }
     return path === target || path.startsWith(`${target}/`);
   });
 }
@@ -189,7 +205,9 @@ function coveredByTargets(path: string, targets: string[]): boolean {
 function packageBinary(root: string, cwd: string, tool: string): string | undefined {
   for (const directory of [cwd, root]) {
     const candidate = join(directory, "node_modules", ".bin", tool);
-    if (existsSync(candidate)) return candidate;
+    if (existsSync(candidate)) {
+      return candidate;
+    }
   }
   return undefined;
 }
@@ -210,10 +228,14 @@ function oxcInvocation(
     join(cwd, "package.json"),
   )?.scripts;
   const source = script ? scripts?.[script] : undefined;
-  if (!source) return `package script ${script ?? "?"} is not declared`;
+  if (!source) {
+    return `package script ${script ?? "?"} is not declared`;
+  }
   const extra = command.slice(runIndex + 2).filter((token, index) => index > 0 || token !== "--");
   const executable = packageBinary(root, cwd, tool);
-  if (!executable) return `${tool} is not installed in node_modules/.bin`;
+  if (!executable) {
+    return `${tool} is not installed in node_modules/.bin`;
+  }
   return { executable, ...oxcArguments([...source.trim().split(/\s+/).slice(1), ...extra]) };
 }
 
@@ -238,7 +260,9 @@ export function scopeNormalizers(
     const selected = componentFiles(normalizer, files).filter((path) =>
       extensions.has(extname(path)),
     );
-    if (!selected.length) continue;
+    if (!selected.length) {
+      continue;
+    }
 
     let command: string[];
     let covered = selected;
@@ -256,7 +280,9 @@ export function scopeNormalizers(
         continue;
       }
       covered = selected.filter((path) => coveredByTargets(path, invocation.targets));
-      if (!covered.length) continue;
+      if (!covered.length) {
+        continue;
+      }
       command = [invocation.executable, ...invocation.flags, ...covered];
     }
     scoped.push({ ...normalizer, command, files: covered });
@@ -266,7 +292,9 @@ export function scopeNormalizers(
 }
 
 export function restageNormalizedFiles(root: string, files: string[]): void {
-  if (!files.length) return;
+  if (!files.length) {
+    return;
+  }
   const result = runCommand("git", ["add", "--", ...files], root);
   if (result.error || result.status !== 0) {
     throw new Error(`git add failed: ${result.stderr.trim() || result.error}`);

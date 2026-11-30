@@ -12,7 +12,9 @@ import { analyzeSnapshot } from "../site/preflight.js";
 
 const roots = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 function snapshot(tree, files = {}) {
   return {

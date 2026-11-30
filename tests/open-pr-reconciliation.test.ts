@@ -9,7 +9,9 @@ import type { CommandResult } from "../src/shared.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(): string {
@@ -53,7 +55,9 @@ function runnerFor(
     if (command === "gh" && args[0] === "pr" && args[1] === "list") {
       const stateIndex = args.indexOf("--state");
       const state = stateIndex >= 0 ? args[stateIndex + 1] : undefined;
-      if (state === "open") return result(openPullRequests);
+      if (state === "open") {
+        return result(openPullRequests);
+      }
       if (state === "merged") {
         const headIndex = args.indexOf("--head");
         const head = headIndex >= 0 ? args[headIndex + 1] : undefined;

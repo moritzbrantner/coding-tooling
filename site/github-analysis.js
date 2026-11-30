@@ -21,8 +21,9 @@ const DEFAULT_REUSABLE_WORKFLOW_BYTE_BUDGET = 256 * 1024;
 
 export async function analysisJson(value, options = {}) {
   const reference = typeof value === "string" ? parseRepositoryReference(value) : value;
-  if (!reference?.owner || !reference?.name)
+  if (!reference?.owner || !reference?.name) {
     throw new Error("Enter owner/repository or a github.com repository URL.");
+  }
 
   const snapshot = await loadSnapshot(reference, options);
   const structuralAnalysis = analyzeSnapshot(snapshot, options.now ?? new Date());
@@ -138,13 +139,21 @@ export async function loadSnapshot(reference, options = {}) {
           fetchImpl,
           signal,
         );
-        if (blob.encoding !== "base64") throw new Error("Unsupported GitHub blob encoding");
+        if (blob.encoding !== "base64") {
+          throw new Error("Unsupported GitHub blob encoding");
+        }
         files[entry.path] = decodeBase64(blob.content);
       } catch (error) {
-        if (error?.name === "AbortError") throw error;
-        if (reactSourcePaths.has(entry.path)) unreadableReactSourcePaths.push(entry.path);
-        else if (rustSourcePaths.has(entry.path)) unreadableRustSourcePaths.push(entry.path);
-        else unreadablePaths.push(entry.path);
+        if (error?.name === "AbortError") {
+          throw error;
+        }
+        if (reactSourcePaths.has(entry.path)) {
+          unreadableReactSourcePaths.push(entry.path);
+        } else if (rustSourcePaths.has(entry.path)) {
+          unreadableRustSourcePaths.push(entry.path);
+        } else {
+          unreadablePaths.push(entry.path);
+        }
       }
     },
   );
@@ -327,14 +336,18 @@ async function githubOptionalTextFile(repository, path, ref, fetchImpl, signal) 
         },
       },
     );
-    if (!response.ok) return { status: "incomplete", reason: `github-http-${response.status}` };
+    if (!response.ok) {
+      return { status: "incomplete", reason: `github-http-${response.status}` };
+    }
     const file = await response.json();
     if (file.type !== "file" || file.encoding !== "base64" || typeof file.content !== "string") {
       return { status: "incomplete", reason: "reusable-workflow-content-unavailable" };
     }
     return { status: "resolved", content: decodeBase64(file.content) };
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    if (error?.name === "AbortError") {
+      throw error;
+    }
     return { status: "incomplete", reason: "request-failed" };
   }
 }
@@ -379,15 +392,19 @@ async function githubJson(path, fetchImpl, signal) {
       "X-GitHub-Api-Version": "2022-11-28",
     },
   });
-  if (response.ok) return response.json();
-  if (response.status === 404)
+  if (response.ok) {
+    return response.json();
+  }
+  if (response.status === 404) {
     throw new Error(
       "Repository not found. This zero-token Pages preflight supports public GitHub repositories only.",
     );
-  if (response.status === 403)
+  }
+  if (response.status === 403) {
     throw new Error(
       "GitHub rejected the anonymous request, usually because the public API rate limit was reached. Run coding-tooling locally for an unthrottled analysis.",
     );
+  }
   throw new Error(`GitHub API request failed (${response.status}).`);
 }
 
@@ -400,14 +417,18 @@ async function githubOptionalJson(path, fetchImpl, signal) {
         "X-GitHub-Api-Version": "2022-11-28",
       },
     });
-    if (!response.ok) return { status: "unavailable", reason: `github-http-${response.status}` };
+    if (!response.ok) {
+      return { status: "unavailable", reason: `github-http-${response.status}` };
+    }
     return {
       status: "observed",
       value: await response.json(),
       hasNextPage: hasNextPageLink(response),
     };
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    if (error?.name === "AbortError") {
+      throw error;
+    }
     return { status: "unavailable", reason: "request-failed" };
   }
 }
@@ -419,7 +440,9 @@ function hasNextPageLink(response) {
 
 function declaredMergeAuthorityFromSnapshot(snapshot) {
   const raw = snapshot.files[".coding-tooling.json"];
-  if (!raw) return declaredMergeAuthorityEvidence(null);
+  if (!raw) {
+    return declaredMergeAuthorityEvidence(null);
+  }
   try {
     return declaredMergeAuthorityEvidence(JSON.parse(raw));
   } catch {
@@ -440,20 +463,24 @@ function normalizeRequestedRef(value) {
 }
 
 function defaultBranchRevision(observation) {
-  if (observation?.status !== "observed") return null;
+  if (observation?.status !== "observed") {
+    return null;
+  }
   const revision = observation.value?.commit?.sha;
   return /^[0-9a-f]{40}$/i.test(revision ?? "") ? revision : null;
 }
 
 function defaultBranchProtectionEvidence(observation, rulesObservation) {
-  if (observation?.status !== "observed")
+  if (observation?.status !== "observed") {
     return unavailableBranchProtectionEvidence(
       observation?.reason ?? "branch-metadata-not-inspected",
     );
+  }
 
   const branch = observation.value;
-  if (typeof branch?.protected !== "boolean")
+  if (typeof branch?.protected !== "boolean") {
     return unavailableBranchProtectionEvidence("invalid-branch-metadata-shape");
+  }
 
   return {
     status: "observed",
@@ -475,9 +502,12 @@ function requiredStatusChecksEvidence(branch, rulesObservation) {
   const observed = sources.filter((source) => source.status === "observed");
   const unavailable = sources.find((source) => source.status !== "observed");
   const names = [...new Set(observed.flatMap((source) => source.names))].toSorted();
-  if (!unavailable) return { status: "observed", names, sources };
-  if (!observed.length)
+  if (!unavailable) {
+    return { status: "observed", names, sources };
+  }
+  if (!observed.length) {
     return { status: "unavailable", names: null, reason: unavailable.reason, sources };
+  }
   return { status: "partial", names, reason: unavailable.reason, sources };
 }
 
@@ -485,7 +515,9 @@ function legacyRequiredStatusChecksSource(branch) {
   const source = "branch-protection";
   const required = branch.protection?.required_status_checks;
   if (!required) {
-    if (!branch.protected) return { source, status: "observed", names: [] };
+    if (!branch.protected) {
+      return { source, status: "observed", names: [] };
+    }
     return {
       source,
       status: "unavailable",
@@ -506,7 +538,7 @@ function legacyRequiredStatusChecksSource(branch) {
 }
 
 function rulesetRequiredStatusChecksSources(observation) {
-  if (observation?.status !== "observed")
+  if (observation?.status !== "observed") {
     return [
       {
         source: "ruleset",
@@ -516,7 +548,8 @@ function rulesetRequiredStatusChecksSources(observation) {
         reason: `branch-rules-${observation?.reason ?? "not-inspected"}`,
       },
     ];
-  if (!Array.isArray(observation.value))
+  }
+  if (!Array.isArray(observation.value)) {
     return [
       {
         source: "ruleset",
@@ -526,10 +559,13 @@ function rulesetRequiredStatusChecksSources(observation) {
         reason: "branch-rules-invalid-shape",
       },
     ];
+  }
 
   const byRuleset = new Map();
   for (const rule of observation.value) {
-    if (rule?.type !== "required_status_checks") continue;
+    if (rule?.type !== "required_status_checks") {
+      continue;
+    }
     const rulesetId = Number.isSafeInteger(rule.ruleset_id) ? rule.ruleset_id : null;
     const entry = byRuleset.get(rulesetId) ?? {
       source: "ruleset",
@@ -541,9 +577,13 @@ function rulesetRequiredStatusChecksSources(observation) {
       names: [],
     };
     const checks = rule.parameters?.required_status_checks;
-    if (Array.isArray(checks))
-      for (const check of checks)
-        if (typeof check?.context === "string") entry.names.push(check.context);
+    if (Array.isArray(checks)) {
+      for (const check of checks) {
+        if (typeof check?.context === "string") {
+          entry.names.push(check.context);
+        }
+      }
+    }
     byRuleset.set(rulesetId, entry);
   }
   const sources = [...byRuleset.values()].map((entry) => ({
@@ -553,7 +593,7 @@ function rulesetRequiredStatusChecksSources(observation) {
   // GitHub paginates branch rules (30 per page by default). A truncated first
   // page cannot prove that a declared check is absent, so later pages are an
   // explicit unavailable source and the union is at most partial.
-  if (observation.hasNextPage === true)
+  if (observation.hasNextPage === true) {
     sources.push({
       source: "ruleset",
       status: "unavailable",
@@ -561,6 +601,7 @@ function rulesetRequiredStatusChecksSources(observation) {
       names: null,
       reason: "branch-rules-paginated",
     });
+  }
   return sources;
 }
 
@@ -585,7 +626,9 @@ function shouldInspectDefaultBranch(repository) {
 }
 
 function licenseEvidence(repository) {
-  if (!Object.hasOwn(repository, "license")) return unavailableMetadataEvidence();
+  if (!Object.hasOwn(repository, "license")) {
+    return unavailableMetadataEvidence();
+  }
   const license = repository.license;
   return {
     status: "observed",
@@ -596,9 +639,13 @@ function licenseEvidence(repository) {
 }
 
 function booleanMetadataEvidence(repository, field) {
-  if (!Object.hasOwn(repository, field)) return unavailableMetadataEvidence();
+  if (!Object.hasOwn(repository, field)) {
+    return unavailableMetadataEvidence();
+  }
   const value = repository[field];
-  if (typeof value !== "boolean") return unavailableMetadataEvidence("invalid-metadata-shape");
+  if (typeof value !== "boolean") {
+    return unavailableMetadataEvidence("invalid-metadata-shape");
+  }
   return { status: "observed", value };
 }
 

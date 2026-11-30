@@ -90,14 +90,21 @@ describe("GitHub Pages next-work discovery", () => {
       now,
       fetchImpl: async (url, options) => {
         requests.push({ url, options });
-        if (url.includes("/pulls?")) return jsonResponse([pullRequest({ number: 10 })]);
-        if (url.includes("/issues?")) return jsonResponse([issue({ number: 11 })]);
-        if (url.includes("/check-suites?"))
+        if (url.includes("/pulls?")) {
+          return jsonResponse([pullRequest({ number: 10 })]);
+        }
+        if (url.includes("/issues?")) {
+          return jsonResponse([issue({ number: 11 })]);
+        }
+        if (url.includes("/check-suites?")) {
           return jsonResponse({
             total_count: 1,
             check_suites: [{ status: "completed", conclusion: "success" }],
           });
-        if (url.includes("/status?")) return jsonResponse({ statuses: [{ state: "success" }] });
+        }
+        if (url.includes("/status?")) {
+          return jsonResponse({ statuses: [{ state: "success" }] });
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -123,16 +130,20 @@ describe("GitHub Pages next-work discovery", () => {
     await nextWorkJson("example/repo", {
       now,
       fetchImpl: async (url) => {
-        if (url.includes("/pulls?"))
+        if (url.includes("/pulls?")) {
           return jsonResponse([
             pullRequest({ number: 1 }),
             pullRequest({ number: 2 }),
             pullRequest({ number: 3 }),
           ]);
-        if (url.includes("/issues?")) return jsonResponse([]);
+        }
+        if (url.includes("/issues?")) {
+          return jsonResponse([]);
+        }
         ciRequests.push(url);
-        if (url.includes("/check-suites?"))
+        if (url.includes("/check-suites?")) {
           return jsonResponse({ total_count: 0, check_suites: [] });
+        }
         return jsonResponse({ statuses: [] });
       },
     });
@@ -184,8 +195,12 @@ describe("GitHub Pages next-work discovery", () => {
     const result = await nextWorkJson("example/repo", {
       now,
       fetchImpl: async (url) => {
-        if (url.includes("/pulls?")) return jsonResponse([pullRequest({ number: 10 })]);
-        if (url.includes("/issues?")) return jsonResponse([]);
+        if (url.includes("/pulls?")) {
+          return jsonResponse([pullRequest({ number: 10 })]);
+        }
+        if (url.includes("/issues?")) {
+          return jsonResponse([]);
+        }
         return jsonResponse({}, 403);
       },
     });

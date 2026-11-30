@@ -83,8 +83,13 @@ function decisionResolutions(
   return (decision.evidence ?? []).map((item) =>
     (item.anchors ?? []).map((authored) => {
       const candidate = queue[next];
-      if (!candidate || candidate.evidence !== item.text || !sameAnchor(candidate.anchor, authored))
+      if (
+        !candidate ||
+        candidate.evidence !== item.text ||
+        !sameAnchor(candidate.anchor, authored)
+      ) {
         return undefined;
+      }
       next++;
       return candidate;
     }),
@@ -96,7 +101,9 @@ export function renderAtlasPreview(index: AtlasIndex, options: AtlasPreviewOptio
   for (const decision of index.decisions) {
     let branch = root;
     for (const label of decision.path) {
-      if (!branch.children.has(label)) branch.children.set(label, makeBranch(label));
+      if (!branch.children.has(label)) {
+        branch.children.set(label, makeBranch(label));
+      }
       branch = branch.children.get(label)!;
     }
     branch.decisions.push(decision);

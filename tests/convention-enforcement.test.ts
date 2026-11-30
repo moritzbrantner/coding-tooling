@@ -246,7 +246,9 @@ describe("installed convention enforcement", () => {
     const caseVariants = readdirSync(join(root, "src")).filter(
       (name) => name.toLowerCase() === "user.ts",
     );
-    if (caseVariants.length < 2) return;
+    if (caseVariants.length < 2) {
+      return;
+    }
 
     const failed = runConventionChecks(root, discoverComponents(root));
     expect(failed.status).toBe("failed");
@@ -260,7 +262,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(root, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(root, "Foo", "a.ts"), "export {};\n");
@@ -279,7 +283,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(root, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(root, "Foo", "a.ts"), "export {};\n");
@@ -298,7 +304,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(dist, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(dist, "Foo", "a.ts"), "export {};\n");

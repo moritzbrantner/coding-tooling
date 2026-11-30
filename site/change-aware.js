@@ -79,15 +79,19 @@ const rustGlobalPaths = new Set([
 export function isChangeAwareArgv(argv) {
   const args = normalizeArgv(argv);
   const command = args.find((value) => value !== "--json") ?? "";
-  if (command === "affected") return true;
-  if (command !== "plan") return false;
+  if (command === "affected") {
+    return true;
+  }
+  if (command !== "plan") {
+    return false;
+  }
   return args.some((value) => ["--base", "--head", "--changed-file"].includes(value));
 }
 
 export async function remoteChangeCommand(value, argv, options = {}) {
   const started = Date.now();
   const reference = typeof value === "string" ? parseRepositoryReference(value) : value;
-  if (!reference?.owner || !reference?.name)
+  if (!reference?.owner || !reference?.name) {
     return timed(
       envelope("affected", "error", { requestedArgv: inputArgv(argv) }, [
         {
@@ -97,6 +101,7 @@ export async function remoteChangeCommand(value, argv, options = {}) {
       ]),
       started,
     );
+  }
 
   let request;
   try {
@@ -147,8 +152,9 @@ export function remoteChangeCommandFromSnapshot(snapshot, change, request, now =
     );
   }
   const selected = config.tiers?.[request.tier] ?? defaultTiers[request.tier];
-  if (!selected)
+  if (!selected) {
     return invalidEnvelope(request.operation, snapshot, `Unknown tier: ${request.tier}`);
+  }
 
   try {
     validateCapabilities(selected);
@@ -167,12 +173,13 @@ export function remoteChangeCommandFromSnapshot(snapshot, change, request, now =
     applyCapabilityCommands(componentView(component), config),
   );
   const selectedComponents = selectComponents(discoveredComponents, scope, request.component);
-  if (request.component && selectedComponents.length === 0)
+  if (request.component && selectedComponents.length === 0) {
     return invalidEnvelope(
       request.operation,
       snapshot,
       `Unknown or unaffected component: ${request.component}`,
     );
+  }
 
   const checks = buildChecks(selectedComponents, selected);
   const missing = missingCapabilities(checks, selected, config, selectedComponents);
@@ -215,40 +222,46 @@ export function remoteChangeCommandFromSnapshot(snapshot, change, request, now =
     code: item.optional ? "optional-capability-unavailable" : "capability-unavailable",
     message: `${item.capability} is unavailable for ${item.component}`,
   }));
-  if (sourceIncomplete)
+  if (sourceIncomplete) {
     diagnostics.push({
       code: "remote-change-source-incomplete",
       message:
         "The GitHub change or repository snapshot is incomplete; the plan was widened conservatively where possible.",
     });
-  if (scopeIncomplete)
+  }
+  if (scopeIncomplete) {
     diagnostics.push({
       code: "remote-change-scope-incomplete",
       message: `Could not safely map changed paths to repository components: ${scope.unresolvedChangedPaths.join(", ")}`,
     });
-  if (scope.mode === "conservative-all")
+  }
+  if (scope.mode === "conservative-all") {
     diagnostics.push({
       code: "remote-change-scope-widened",
       message:
         "At least one changed path has cross-component or unresolved impact, so validation was widened to all discovered components.",
     });
-  if (scope.mode === "documentation-only")
+  }
+  if (scope.mode === "documentation-only") {
     diagnostics.push({
       code: "remote-change-documentation-only",
       message:
         "Only documentation-like paths changed; no component validation commands were selected remotely.",
     });
-  if (scope.mode === "no-changes")
+  }
+  if (scope.mode === "no-changes") {
     diagnostics.push({
       code: "remote-change-empty",
       message: "The supplied compare range contains no changed paths.",
     });
-  if ((config.conventionRefs ?? []).length > 0)
+  }
+  if ((config.conventionRefs ?? []).length > 0) {
     diagnostics.push({
       code: "remote-convention-execution-not-evaluated",
       message:
         "Installed convention execution remains local-only; the change-aware plan routes repository-declared capabilities only.",
     });
+  }
 
   const common = {
     root: remoteRoot(snapshot, change.head),
@@ -275,7 +288,7 @@ export function remoteChangeCommandFromSnapshot(snapshot, change, request, now =
     },
   };
 
-  if (request.operation === "affected")
+  if (request.operation === "affected") {
     return envelope(
       "affected",
       evidenceIncomplete || blockingMissing ? "unavailable" : "passed",
@@ -291,14 +304,16 @@ export function remoteChangeCommandFromSnapshot(snapshot, change, request, now =
       },
       diagnostics,
     );
+  }
 
   let planStatus = "unavailable";
   if (
     !evidenceIncomplete &&
     !blockingMissing &&
     (checks.length > 0 || ["documentation-only", "no-changes"].includes(scope.mode))
-  )
+  ) {
     planStatus = "passed";
+  }
 
   return envelope(
     "plan",
@@ -322,8 +337,9 @@ export function remoteChangeCommandFromSnapshot(snapshot, change, request, now =
 function parseChangeCommand(argv) {
   const args = normalizeArgv(argv);
   const command = args[0];
-  if (!new Set(["affected", "plan"]).has(command))
+  if (!new Set(["affected", "plan"]).has(command)) {
     throw new Error("Change-aware Pages supports affected or plan commands only.");
+  }
 
   let base;
   let head;
@@ -332,27 +348,39 @@ function parseChangeCommand(argv) {
   const changedFiles = [];
   for (let index = 1; index < args.length; index += 1) {
     const value = args[index];
-    if (value === "--json") continue;
+    if (value === "--json") {
+      continue;
+    }
     if (["--base", "--head", "--tier", "--component", "--changed-file"].includes(value)) {
       const next = args[index + 1];
-      if (!next || next.startsWith("--")) throw new Error(`${value} requires a value.`);
-      if (value === "--base") base = next;
-      else if (value === "--head") head = next;
-      else if (value === "--tier") tier = next;
-      else if (value === "--component") component = next;
-      else changedFiles.push(next);
+      if (!next || next.startsWith("--")) {
+        throw new Error(`${value} requires a value.`);
+      }
+      if (value === "--base") {
+        base = next;
+      } else if (value === "--head") {
+        head = next;
+      } else if (value === "--tier") {
+        tier = next;
+      } else if (value === "--component") {
+        component = next;
+      } else {
+        changedFiles.push(next);
+      }
       index += 1;
       continue;
     }
     throw new Error(`Unsupported change-aware Pages argument: ${value}`);
   }
 
-  if (command === "plan" && !args.includes("--tier"))
+  if (command === "plan" && !args.includes("--tier")) {
     throw new Error("plan requires --tier <name>.");
-  if (!base && changedFiles.length === 0)
+  }
+  if (!base && changedFiles.length === 0) {
     throw new Error(
       "affected/change-aware plan requires --base <ref> or at least one --changed-file <path>.",
     );
+  }
 
   return {
     operation: command,
@@ -421,10 +449,14 @@ async function loadChangeSnapshot(reference, request, options) {
           fetchImpl,
           signal,
         );
-        if (blob.encoding !== "base64") throw new Error("Unsupported GitHub blob encoding");
+        if (blob.encoding !== "base64") {
+          throw new Error("Unsupported GitHub blob encoding");
+        }
         fileContents[entry.path] = decodeBase64(blob.content);
       } catch (error) {
-        if (error?.name === "AbortError") throw error;
+        if (error?.name === "AbortError") {
+          throw error;
+        }
         unreadablePaths.push(entry.path);
       }
     }),
@@ -481,26 +513,34 @@ function selectChangeRemoteFiles(entries, changedPaths) {
 }
 
 function remoteFileScore(path, changedPaths) {
-  if (path === ".coding-tooling.json" || path === "rust-toolchain.toml") return 100;
-  if (changedPaths.has(path)) return 95;
+  if (path === ".coding-tooling.json" || path === "rust-toolchain.toml") {
+    return 100;
+  }
+  if (changedPaths.has(path)) {
+    return 95;
+  }
   const directory = dirname(path);
   if (
     path.endsWith("package.json") &&
     [...changedPaths].some((changed) => isInside(directory, changed))
-  )
+  ) {
     return 90;
+  }
   if (
     path.endsWith(".node-version") &&
     [...changedPaths].some((changed) => isInside(directory, changed))
-  )
+  ) {
     return 85;
-  if (path === "package.json") return 80;
+  }
+  if (path === "package.json") {
+    return 80;
+  }
   return 10;
 }
 
 function deriveAffectedScope(snapshot, components, changedFiles) {
   const changedByComponent = new Map();
-  if (changedFiles.length === 0)
+  if (changedFiles.length === 0) {
     return {
       mode: "no-changes",
       reasons: ["no-changed-paths"],
@@ -508,6 +548,7 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
       documentationPaths: [],
       changedByComponent,
     };
+  }
   const unresolvedChangedPaths = [];
   const documentationPaths = [];
   const reasons = [];
@@ -516,7 +557,9 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
     snapshot.treeTruncated ||
     snapshot.manifestFetchTruncated ||
     snapshot.unreadablePaths.length > 0;
-  if (widenAll) reasons.push("repository-snapshot-incomplete");
+  if (widenAll) {
+    reasons.push("repository-snapshot-incomplete");
+  }
 
   for (const file of changedFiles) {
     const paths = [file.path, file.previousPath].filter(Boolean);
@@ -534,7 +577,9 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
           widenAll = true;
           reasons.push(`unresolved-global:${path}`);
         } else {
-          for (const component of matches) addChanged(changedByComponent, component, path);
+          for (const component of matches) {
+            addChanged(changedByComponent, component, path);
+          }
         }
         continue;
       }
@@ -546,7 +591,9 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
 
       const owners = mostSpecificOwners(allComponents, path);
       if (owners.length > 0) {
-        for (const owner of owners) addChanged(changedByComponent, owner, path);
+        for (const owner of owners) {
+          addChanged(changedByComponent, owner, path);
+        }
       } else {
         unresolvedChangedPaths.push(path);
         widenAll = true;
@@ -569,7 +616,7 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
     };
   }
 
-  if (changedByComponent.size === 0 && documentationPaths.length > 0)
+  if (changedByComponent.size === 0 && documentationPaths.length > 0) {
     return {
       mode: "documentation-only",
       reasons: ["documentation-only-change"],
@@ -577,6 +624,7 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
       documentationPaths: [...new Set(documentationPaths)].toSorted(),
       changedByComponent,
     };
+  }
 
   return {
     mode: "targeted",
@@ -588,15 +636,20 @@ function deriveAffectedScope(snapshot, components, changedFiles) {
 }
 
 function selectComponents(components, scope, requestedComponent) {
-  if (["documentation-only", "no-changes"].includes(scope.mode)) return [];
-  if (scope.mode === "conservative-all") return components;
+  if (["documentation-only", "no-changes"].includes(scope.mode)) {
+    return [];
+  }
+  if (scope.mode === "conservative-all") {
+    return components;
+  }
   let selected = components.filter((component) =>
     scope.changedByComponent.has(componentIdentity(component)),
   );
-  if (requestedComponent)
+  if (requestedComponent) {
     selected = selected.filter(
       (component) => component.name === requestedComponent || component.path === requestedComponent,
     );
+  }
   return selected;
 }
 
@@ -605,7 +658,9 @@ function buildChecks(components, selectedCapabilities) {
   for (const component of components) {
     for (const capability of new Set(selectedCapabilities)) {
       const command = component.capabilities[capability];
-      if (!command) continue;
+      if (!command) {
+        continue;
+      }
       checks.push({
         capability,
         component: component.name,
@@ -620,7 +675,9 @@ function buildChecks(components, selectedCapabilities) {
 }
 
 function missingCapabilities(checks, selected, config, components) {
-  if (components.length === 0) return [];
+  if (components.length === 0) {
+    return [];
+  }
   const required = new Set(config.requiredCapabilities ?? []);
   const optional = new Set(config.optionalCapabilities ?? []);
   const present = new Set(
@@ -629,11 +686,14 @@ function missingCapabilities(checks, selected, config, components) {
   const missing = [];
   for (const component of components) {
     for (const capability of new Set(selected)) {
-      if (present.has(`${componentIdentity(component)}:${capability}`)) continue;
-      if (required.has(capability))
+      if (present.has(`${componentIdentity(component)}:${capability}`)) {
+        continue;
+      }
+      if (required.has(capability)) {
         missing.push({ capability, component: component.name, optional: false });
-      else if (optional.has(capability))
+      } else if (optional.has(capability)) {
         missing.push({ capability, component: component.name, optional: true });
+      }
     }
   }
   return missing;
@@ -644,17 +704,25 @@ function governingContracts(snapshot, component, changedPaths) {
     snapshot.tree.filter((entry) => entry.type === "blob").map((entry) => entry.path),
   );
   const contracts = [];
-  if (paths.has(".coding-tooling.json")) contracts.push(".coding-tooling.json");
+  if (paths.has(".coding-tooling.json")) {
+    contracts.push(".coding-tooling.json");
+  }
   const manifest = componentManifest(component);
-  if (manifest && paths.has(manifest)) contracts.push(manifest);
+  if (manifest && paths.has(manifest)) {
+    contracts.push(manifest);
+  }
   const agentStarts =
     changedPaths.length > 0 ? changedPaths.map((changed) => dirname(changed)) : [component.path];
   for (const start of agentStarts) {
     const agent = nearestAncestorFile(paths, start, "AGENTS.md");
-    if (agent) contracts.push(agent);
+    if (agent) {
+      contracts.push(agent);
+    }
   }
   for (const changed of changedPaths) {
-    if (isContractLikePath(changed) && paths.has(changed)) contracts.push(changed);
+    if (isContractLikePath(changed) && paths.has(changed)) {
+      contracts.push(changed);
+    }
   }
   return [...new Set(contracts)];
 }
@@ -712,8 +780,9 @@ function componentProductionPaths(snapshot, component, components) {
         entry.type !== "blob" ||
         !isProductionSourcePath(entry.path) ||
         !componentSupportsSourceKind(component, entry.path)
-      )
+      ) {
         return false;
+      }
       const compatible = components.filter((owner) =>
         componentSupportsSourceKind(owner, entry.path),
       );
@@ -732,8 +801,9 @@ function componentTestPaths(snapshot, component, components) {
         entry.type !== "blob" ||
         !isTestPath(entry.path) ||
         !componentSupportsSourceKind(component, entry.path)
-      )
+      ) {
         return false;
+      }
       const compatible = components.filter((owner) =>
         componentSupportsSourceKind(owner, entry.path),
       );
@@ -746,7 +816,7 @@ function componentTestPaths(snapshot, component, components) {
 }
 
 function mergeAuthorityEvidence(config) {
-  if (!config.merge)
+  if (!config.merge) {
     return {
       state: "unavailable",
       authority: null,
@@ -755,6 +825,7 @@ function mergeAuthorityEvidence(config) {
       source: null,
       observedEnforcement: "not-evaluated",
     };
+  }
   return {
     state: "declared",
     authority: config.merge.authority,
@@ -767,50 +838,65 @@ function mergeAuthorityEvidence(config) {
 
 function readToolingConfig(snapshot) {
   const raw = snapshot.files[".coding-tooling.json"];
-  if (!raw) return { schemaVersion: 1 };
+  if (!raw) {
+    return { schemaVersion: 1 };
+  }
   const config = JSON.parse(raw);
-  if (config?.schemaVersion !== 1) throw new Error(".coding-tooling.json must use schemaVersion 1");
-  for (const values of Object.values(config.tiers ?? {})) validateCapabilities(values);
+  if (config?.schemaVersion !== 1) {
+    throw new Error(".coding-tooling.json must use schemaVersion 1");
+  }
+  for (const values of Object.values(config.tiers ?? {})) {
+    validateCapabilities(values);
+  }
   validateCapabilities(config.requiredCapabilities ?? []);
   validateCapabilities(config.optionalCapabilities ?? []);
   const required = new Set(config.requiredCapabilities ?? []);
   for (const capability of config.optionalCapabilities ?? []) {
-    if (required.has(capability))
+    if (required.has(capability)) {
       throw new Error(`${capability} cannot be both required and optional`);
+    }
   }
   if (config.merge !== undefined) {
-    if (!config.merge || typeof config.merge !== "object" || Array.isArray(config.merge))
+    if (!config.merge || typeof config.merge !== "object" || Array.isArray(config.merge)) {
       throw new Error("merge must be an object");
-    if (!new Set(["hosted", "local"]).has(config.merge.authority))
+    }
+    if (!new Set(["hosted", "local"]).has(config.merge.authority)) {
       throw new Error("merge.authority must be hosted or local");
+    }
     if (config.merge.authority === "hosted") {
       if (
         !Array.isArray(config.merge.requiredChecks) ||
         config.merge.requiredChecks.length === 0 ||
         config.merge.requiredChecks.some((check) => typeof check !== "string" || !check.trim())
-      )
+      ) {
         throw new Error("hosted merge authority requires non-empty requiredChecks");
+      }
     }
     if (
       config.merge.authority === "local" &&
       (typeof config.merge.reason !== "string" || !config.merge.reason.trim())
-    )
+    ) {
       throw new Error("local merge authority requires a non-empty reason");
+    }
   }
   for (const [selector, commands] of Object.entries(config.capabilityCommands ?? {})) {
-    if (!selector.trim()) throw new Error("capabilityCommands selectors must not be empty");
-    if (!commands || typeof commands !== "object" || Array.isArray(commands))
+    if (!selector.trim()) {
+      throw new Error("capabilityCommands selectors must not be empty");
+    }
+    if (!commands || typeof commands !== "object" || Array.isArray(commands)) {
       throw new Error(`capabilityCommands.${selector} must be a capability map`);
+    }
     for (const [capability, command] of Object.entries(commands)) {
       validateCapabilities([capability]);
       if (
         !Array.isArray(command) ||
         command.length === 0 ||
         command.some((part) => typeof part !== "string" || !part)
-      )
+      ) {
         throw new Error(
           `capabilityCommands.${selector}.${capability} must be a non-empty argv array`,
         );
+      }
     }
   }
   return config;
@@ -828,9 +914,13 @@ function applyCapabilityCommands(component, config) {
 }
 
 function validateCapabilities(values) {
-  if (!Array.isArray(values)) throw new Error("Capability lists must be arrays.");
+  if (!Array.isArray(values)) {
+    throw new Error("Capability lists must be arrays.");
+  }
   for (const value of values) {
-    if (!capabilities.includes(value)) throw new Error(`Unknown capability: ${value}`);
+    if (!capabilities.includes(value)) {
+      throw new Error(`Unknown capability: ${value}`);
+    }
   }
 }
 
@@ -839,21 +929,29 @@ function globalImpactKinds(path) {
     allComponentGlobalPaths.has(path) ||
     path.startsWith(".github/workflows/") ||
     path.startsWith(".conventions/")
-  )
+  ) {
     return "all";
-  if (packageGlobalPaths.has(path)) return ["package"];
-  if (rustGlobalPaths.has(path)) return ["rust"];
+  }
+  if (packageGlobalPaths.has(path)) {
+    return ["package"];
+  }
+  if (rustGlobalPaths.has(path)) {
+    return ["rust"];
+  }
   if (
     /^(Directory\.Build\.|Directory\.Packages\.|global\.json$)/.test(path) ||
     /\.(sln|slnx)$/.test(path)
-  )
+  ) {
     return ["dotnet"];
+  }
   return null;
 }
 
 function mostSpecificOwners(components, path) {
   const matches = components.filter((component) => componentContains(component, path));
-  if (matches.length === 0) return [];
+  if (matches.length === 0) {
+    return [];
+  }
   const maximumPathLength = matches.reduce(
     (maximum, component) => Math.max(maximum, normalizedComponentPath(component).length),
     -1,
@@ -872,14 +970,18 @@ function normalizedComponentPath(component) {
 }
 
 function isInside(directory, path) {
-  if (!directory) return true;
+  if (!directory) {
+    return true;
+  }
   return path === directory || path.startsWith(`${directory}/`);
 }
 
 function addChanged(map, component, path) {
   const id = componentIdentity(component);
   const existing = map.get(id) ?? [];
-  if (!existing.includes(path)) map.set(id, [...existing, path].toSorted());
+  if (!existing.includes(path)) {
+    map.set(id, [...existing, path].toSorted());
+  }
 }
 
 function componentIdentity(component) {
@@ -888,8 +990,12 @@ function componentIdentity(component) {
 
 function componentManifest(component) {
   const base = component.path === "." ? "" : `${component.path}/`;
-  if (component.kind === "package") return `${base}package.json`;
-  if (component.kind === "rust") return `${base}Cargo.toml`;
+  if (component.kind === "package") {
+    return `${base}package.json`;
+  }
+  if (component.kind === "rust") {
+    return `${base}Cargo.toml`;
+  }
   return null;
 }
 
@@ -897,8 +1003,12 @@ function nearestAncestorFile(paths, componentPath, filename) {
   let directory = componentPath === "." ? "" : componentPath;
   while (true) {
     const candidate = directory ? `${directory}/${filename}` : filename;
-    if (paths.has(candidate)) return candidate;
-    if (!directory) return null;
+    if (paths.has(candidate)) {
+      return candidate;
+    }
+    if (!directory) {
+      return null;
+    }
     directory = dirname(directory);
   }
 }
@@ -929,14 +1039,22 @@ function isTestPath(path) {
 
 function isProductionSourcePath(path) {
   const lower = path.toLowerCase();
-  if (isAuxiliaryTestPath(path) || isTestPath(path)) return false;
+  if (isAuxiliaryTestPath(path) || isTestPath(path)) {
+    return false;
+  }
   return !/\.stories\.[cm]?[jt]sx?$/.test(lower) && /\.(ts|tsx|js|jsx|mjs|cjs|rs|cs)$/.test(lower);
 }
 
 function componentSupportsSourceKind(component, path) {
-  if (component.kind === "package") return /\.(?:[cm]?[jt]sx?)$/i.test(path);
-  if (component.kind === "rust") return /\.rs$/i.test(path);
-  if (component.kind === "dotnet") return /\.cs$/i.test(path);
+  if (component.kind === "package") {
+    return /\.(?:[cm]?[jt]sx?)$/i.test(path);
+  }
+  if (component.kind === "rust") {
+    return /\.rs$/i.test(path);
+  }
+  if (component.kind === "dotnet") {
+    return /\.cs$/i.test(path);
+  }
   return false;
 }
 
@@ -970,13 +1088,17 @@ async function githubJson(path, fetchImpl, signal) {
       "X-GitHub-Api-Version": "2022-11-28",
     },
   });
-  if (response.ok) return response.json();
-  if (response.status === 404)
+  if (response.ok) {
+    return response.json();
+  }
+  if (response.status === 404) {
     throw new Error("Repository, ref, or compare range was not found on GitHub.");
-  if (response.status === 403)
+  }
+  if (response.status === 403) {
     throw new Error(
       "GitHub rejected the anonymous request, usually because the public API rate limit was reached.",
     );
+  }
   throw new Error(`GitHub API request failed (${response.status}).`);
 }
 
@@ -1017,12 +1139,16 @@ function timed(result, started) {
 
 function normalizeArgv(value) {
   const args = Array.isArray(value) ? [...value] : tokenize(value ?? "");
-  if (args[0] === "coding-tooling") args.shift();
+  if (args[0] === "coding-tooling") {
+    args.shift();
+  }
   return args;
 }
 
 function tokenize(input) {
-  if (typeof input !== "string") throw new Error("argv must be a string or an array of arguments.");
+  if (typeof input !== "string") {
+    throw new Error("argv must be a string or an array of arguments.");
+  }
   const args = [];
   let token = "";
   let quote = null;
@@ -1041,8 +1167,11 @@ function tokenize(input) {
       continue;
     }
     if (quote) {
-      if (character === quote) quote = null;
-      else token += character;
+      if (character === quote) {
+        quote = null;
+      } else {
+        token += character;
+      }
       active = true;
       continue;
     }
@@ -1062,9 +1191,15 @@ function tokenize(input) {
     token += character;
     active = true;
   }
-  if (escaped) token += "\\";
-  if (quote) throw new Error("Unterminated quote in argv.");
-  if (active) args.push(token);
+  if (escaped) {
+    token += "\\";
+  }
+  if (quote) {
+    throw new Error("Unterminated quote in argv.");
+  }
+  if (active) {
+    args.push(token);
+  }
   return args;
 }
 

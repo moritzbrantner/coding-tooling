@@ -105,7 +105,9 @@ const CORE = { package: "moenarch-text-core", path: "crates/core" };
 
 function section(content: string, header: string): string {
   const start = content.indexOf(header);
-  if (start < 0) return "";
+  if (start < 0) {
+    return "";
+  }
   const rest = content.slice(start + header.length);
   const next = rest.search(/^\[/m);
   return next < 0 ? rest : rest.slice(0, next);

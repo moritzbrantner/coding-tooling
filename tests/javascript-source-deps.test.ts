@@ -19,7 +19,9 @@ function writePackage(
 ): void {
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  for (const [path, content] of Object.entries(files)) writeFileSync(join(root, path), content);
+  for (const [path, content] of Object.entries(files)) {
+    writeFileSync(join(root, path), content);
+  }
 }
 
 function gitRepository(root: string): string {

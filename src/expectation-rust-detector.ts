@@ -38,7 +38,9 @@ function parseTomlString(value: string): string | undefined {
       return undefined;
     }
   }
-  if (value.startsWith("'") && value.endsWith("'")) return value.slice(1, -1);
+  if (value.startsWith("'") && value.endsWith("'")) {
+    return value.slice(1, -1);
+  }
   return undefined;
 }
 
@@ -57,7 +59,9 @@ export function cargoPackageName(manifestPath: string): string | undefined {
 /** A plain string value from a manifest's `[package]` table, such as `name` or `default-run`. */
 export function cargoPackageString(manifestPath: string, key: string): string | undefined {
   const content = readManifest(manifestPath);
-  if (content === undefined) return undefined;
+  if (content === undefined) {
+    return undefined;
+  }
   let inPackage = false;
   for (const line of content.split(/\r?\n/)) {
     if (packageTablePattern.test(line)) {
@@ -68,9 +72,13 @@ export function cargoPackageString(manifestPath: string, key: string): string | 
       inPackage = false;
       continue;
     }
-    if (!inPackage) continue;
+    if (!inPackage) {
+      continue;
+    }
     const assignment = packageStringAssignmentPattern.exec(line);
-    if (assignment?.[1] !== key || !assignment[2]) continue;
+    if (assignment?.[1] !== key || !assignment[2]) {
+      continue;
+    }
     return parseTomlString(assignment[2]);
   }
   return undefined;
@@ -84,7 +92,9 @@ function cargoManifestPaths(root: string): string[] {
 
 function parseExplicitTargets(root: string, manifestPath: string): ExplicitCargoTarget[] {
   const content = readManifest(manifestPath);
-  if (content === undefined) return [];
+  if (content === undefined) {
+    return [];
+  }
 
   const targets: MutableTarget[] = [];
   let current: MutableTarget | undefined;
@@ -104,20 +114,31 @@ function parseExplicitTargets(root: string, manifestPath: string): ExplicitCargo
       current = undefined;
       continue;
     }
-    if (!current) continue;
+    if (!current) {
+      continue;
+    }
 
     const assignment = stringAssignmentPattern.exec(line);
-    if (!assignment?.[1] || !assignment[2]) continue;
+    if (!assignment?.[1] || !assignment[2]) {
+      continue;
+    }
     const value = parseTomlString(assignment[2]);
-    if (value === undefined) continue;
-    if (assignment[1] === "name") current.name = value;
-    else current.declaredPath = value;
+    if (value === undefined) {
+      continue;
+    }
+    if (assignment[1] === "name") {
+      current.name = value;
+    } else {
+      current.declaredPath = value;
+    }
   }
 
   const directory = dirname(manifestPath);
   const relativeManifest = relativePosix(root, manifestPath);
   return targets.flatMap((target) => {
-    if (!target.declaredPath) return [];
+    if (!target.declaredPath) {
+      return [];
+    }
     const resolvedPath = join(directory, target.declaredPath);
     return [
       {
@@ -149,7 +170,9 @@ function targetLabel(target: ExplicitCargoTarget): string {
 
 export function missingCargoTargetPathFindings({ root }: DetectorContext): RawFinding[] {
   return explicitCargoTargets(root).flatMap((target) => {
-    if (existsSync(join(root, target.resolvedPath))) return [];
+    if (existsSync(join(root, target.resolvedPath))) {
+      return [];
+    }
     const label = targetLabel(target);
     const subjectKey = `${target.manifestPath}#${target.kind}:${target.name ?? target.declaredPath}`;
     return [

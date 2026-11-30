@@ -86,7 +86,9 @@ function git(root: string, ...args: string[]): void {
     "user.email=test@example.invalid",
     ...args,
   ]);
-  if (result.status !== 0) throw new Error(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(result.stderr);
+  }
 }
 
 function commitAll(root: string): void {

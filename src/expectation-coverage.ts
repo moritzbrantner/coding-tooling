@@ -138,10 +138,16 @@ function semanticProviderCoverage(
   providerId: string,
 ): { status: DetectorCoverageStatus; subjects: number } {
   const provider = context.analysisProvider(providerId);
-  if (!provider) return { status: "unavailable", subjects: 0 };
+  if (!provider) {
+    return { status: "unavailable", subjects: 0 };
+  }
   const subjects = provider.projects.length;
-  if (provider.status === "applied") return { status: "applied", subjects };
-  if (provider.status === "not-applicable") return { status: "not-applicable", subjects: 0 };
+  if (provider.status === "applied") {
+    return { status: "applied", subjects };
+  }
+  if (provider.status === "not-applicable") {
+    return { status: "not-applicable", subjects: 0 };
+  }
   return { status: "unavailable", subjects };
 }
 
@@ -158,7 +164,9 @@ function unsupportedTechnologies(
   return technologies
     .filter((technology) => {
       const detectorId = technologySourceDetectors[technology];
-      if (!detectorId) return false;
+      if (!detectorId) {
+        return false;
+      }
       return !detectors.some(
         (detector) => detector.id === detectorId && detector.status === "applied",
       );

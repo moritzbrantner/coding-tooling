@@ -119,16 +119,22 @@ function dependencyResolutionEvidence(snapshot, workflows) {
     for (const command of workflowCommands(content)) {
       for (const [lockfile, manager] of lockKinds) {
         const outcome = frozenResolutionOutcome(manager, command);
-        if (!outcome) continue;
+        if (!outcome) {
+          continue;
+        }
         const observation = { workflow, manager, lockfile, command, ...outcome };
         observations.push(observation);
-        if (outcome.status === "finding") violations.push(observation);
+        if (outcome.status === "finding") {
+          violations.push(observation);
+        }
       }
     }
   }
   observations.sort(commandObservationOrder);
   violations.sort(commandObservationOrder);
-  if (violations.length > 0) return { status: "finding", observations, violations };
+  if (violations.length > 0) {
+    return { status: "finding", observations, violations };
+  }
   if (lockKinds.length === 0 || observations.length === 0) {
     return {
       status: "unsupported",
@@ -144,32 +150,45 @@ function dependencyResolutionEvidence(snapshot, workflows) {
 function frozenResolutionOutcome(manager, command) {
   const value = normalizeCommand(command);
   if (manager === "npm") {
-    if (/^npm\s+(?:install|i)\s+(?:-g|--global)(?:\s|$)/.test(value)) return null;
-    if (/^npm\s+ci(?:\s|$)/.test(value)) return { status: "satisfied", reason: "npm-ci" };
-    if (/^npm\s+(?:install|i)(?:\s|$)/.test(value))
+    if (/^npm\s+(?:install|i)\s+(?:-g|--global)(?:\s|$)/.test(value)) {
+      return null;
+    }
+    if (/^npm\s+ci(?:\s|$)/.test(value)) {
+      return { status: "satisfied", reason: "npm-ci" };
+    }
+    if (/^npm\s+(?:install|i)(?:\s|$)/.test(value)) {
       return { status: "finding", reason: "npm-install-can-resolve" };
+    }
     return null;
   }
   if (manager === "bun") {
-    if (!/^bun\s+install(?:\s|$)/.test(value)) return null;
+    if (!/^bun\s+install(?:\s|$)/.test(value)) {
+      return null;
+    }
     return value.includes("--frozen-lockfile")
       ? { status: "satisfied", reason: "bun-frozen-lockfile" }
       : { status: "finding", reason: "bun-install-not-frozen" };
   }
   if (manager === "pnpm") {
-    if (!/^pnpm\s+install(?:\s|$)/.test(value)) return null;
+    if (!/^pnpm\s+install(?:\s|$)/.test(value)) {
+      return null;
+    }
     return value.includes("--frozen-lockfile")
       ? { status: "satisfied", reason: "pnpm-frozen-lockfile" }
       : { status: "finding", reason: "pnpm-install-not-frozen" };
   }
   if (manager === "yarn") {
-    if (!/^yarn\s+install(?:\s|$)/.test(value)) return null;
+    if (!/^yarn\s+install(?:\s|$)/.test(value)) {
+      return null;
+    }
     return value.includes("--immutable") || value.includes("--frozen-lockfile")
       ? { status: "satisfied", reason: "yarn-immutable" }
       : { status: "finding", reason: "yarn-install-not-frozen" };
   }
   if (manager === "cargo") {
-    if (!/^cargo\s+(?:build|check|clippy|test|bench|package)(?:\s|$)/.test(value)) return null;
+    if (!/^cargo\s+(?:build|check|clippy|test|bench|package)(?:\s|$)/.test(value)) {
+      return null;
+    }
     return value.split(/\s+/).includes("--locked")
       ? { status: "satisfied", reason: "cargo-locked" }
       : { status: "finding", reason: "cargo-command-not-locked" };
@@ -190,9 +209,13 @@ function failClosedValidationEvidence(validationEvidence, workflows) {
   const examined = [];
   const suppressed = [];
   for (const workflowEvidence of validationEvidence.workflowEvidence ?? []) {
-    if (!validating.has(workflowEvidence.path)) continue;
+    if (!validating.has(workflowEvidence.path)) {
+      continue;
+    }
     const content = workflows.get(workflowEvidence.path);
-    if (typeof content !== "string") continue;
+    if (typeof content !== "string") {
+      continue;
+    }
     const result = failClosedWorkflow(workflowEvidence, content);
     examined.push({ workflow: workflowEvidence.path, ...result });
     if (result.status === "finding") {
@@ -247,13 +270,19 @@ function failClosedWorkflow(workflowEvidence, content) {
       ),
     );
     const actionMatch = workflowEvidence.codingToolingAction && step.codingToolingAction;
-    if (!commandMatch && !wrapperMatch && !actionMatch) continue;
+    if (!commandMatch && !wrapperMatch && !actionMatch) {
+      continue;
+    }
     mapped = true;
-    if (step.continueOnError || step.commands.some(obviousShellSuppression))
+    if (step.continueOnError || step.commands.some(obviousShellSuppression)) {
       explicitlySuppressed = true;
-    else unsuppressed = true;
+    } else {
+      unsuppressed = true;
+    }
   }
-  if (unsuppressed) return { status: "satisfied", reason: "validation-fails-closed" };
+  if (unsuppressed) {
+    return { status: "satisfied", reason: "validation-fails-closed" };
+  }
   if (mapped && explicitlySuppressed) {
     return { status: "finding", reason: "validation-step-explicitly-suppresses-failure" };
   }
@@ -278,23 +307,37 @@ function workflowSteps(content) {
   const steps = [];
   for (let sectionIndex = 0; sectionIndex < lines.length; sectionIndex += 1) {
     const section = lines[sectionIndex].match(/^(\s*)steps\s*:\s*(?:#.*)?$/);
-    if (!section) continue;
+    if (!section) {
+      continue;
+    }
     const sectionIndent = section[1].length;
     let stepIndent = null;
     for (let index = sectionIndex + 1; index < lines.length; index += 1) {
       const raw = lines[index];
-      if (!raw.trim()) continue;
+      if (!raw.trim()) {
+        continue;
+      }
       const indent = raw.match(/^\s*/)?.[0].length ?? 0;
-      if (indent <= sectionIndent) break;
+      if (indent <= sectionIndent) {
+        break;
+      }
       const start = raw.match(/^(\s*)-\s+.+$/);
-      if (!start) continue;
-      if (stepIndent === null) stepIndent = indent;
-      if (indent !== stepIndent) continue;
+      if (!start) {
+        continue;
+      }
+      if (stepIndent === null) {
+        stepIndent = indent;
+      }
+      if (indent !== stepIndent) {
+        continue;
+      }
 
       let end = lines.length;
       for (let next = index + 1; next < lines.length; next += 1) {
         const nextRaw = lines[next];
-        if (!nextRaw.trim()) continue;
+        if (!nextRaw.trim()) {
+          continue;
+        }
         const nextIndent = nextRaw.match(/^\s*/)?.[0].length ?? 0;
         if (nextIndent <= sectionIndent) {
           end = next;
@@ -333,9 +376,13 @@ function workflowSteps(content) {
 function workflowStepWorkingDirectory(block) {
   for (const raw of block) {
     const match = stripYamlComment(raw).match(/^\s*working-directory\s*:\s*(.+)$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const value = literalScalar(match[1]);
-    if (!value) return null;
+    if (!value) {
+      return null;
+    }
     const normalized = value.replace(/^\.\//, "").replace(/\/$/, "");
     return normalized || ".";
   }
@@ -348,22 +395,34 @@ function workflowCommands(content) {
   for (let index = 0; index < lines.length; index += 1) {
     const raw = stripYamlComment(lines[index]);
     const match = raw.match(/^(\s*)(?:-\s*)?(run|[A-Za-z0-9_-]+_command)\s*:\s*(.*)$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const indent = match[1].length;
     const inline = match[3].trim();
     if (inline && !BLOCK_MARKERS.has(inline)) {
       const value = literalCommand(inline);
-      if (value) commands.push(value);
+      if (value) {
+        commands.push(value);
+      }
       continue;
     }
-    if (match[2] !== "run") continue;
+    if (match[2] !== "run") {
+      continue;
+    }
     for (let blockIndex = index + 1; blockIndex < lines.length; blockIndex += 1) {
       const blockRaw = lines[blockIndex];
-      if (!blockRaw.trim()) continue;
+      if (!blockRaw.trim()) {
+        continue;
+      }
       const blockIndent = blockRaw.match(/^\s*/)?.[0].length ?? 0;
-      if (blockIndent <= indent) break;
+      if (blockIndent <= indent) {
+        break;
+      }
       const value = stripYamlComment(blockRaw).trim();
-      if (value) commands.push(value);
+      if (value) {
+        commands.push(value);
+      }
     }
   }
   return [...new Set(commands)].toSorted();
@@ -371,13 +430,17 @@ function workflowCommands(content) {
 
 function literalCommand(value) {
   const scalar = literalScalar(value);
-  if (!scalar || scalar.includes("${{")) return null;
+  if (!scalar || scalar.includes("${{")) {
+    return null;
+  }
   return scalar;
 }
 
 function literalScalar(value) {
   let result = String(value ?? "").trim();
-  if (!result || result.includes("${{")) return null;
+  if (!result || result.includes("${{")) {
+    return null;
+  }
   if (
     (result.startsWith('"') && result.endsWith('"')) ||
     (result.startsWith("'") && result.endsWith("'"))
@@ -396,9 +459,12 @@ function stepRunsCommandInDirectory(
   if (
     step.workingDirectory === requiredWorkingDirectory &&
     step.commands.some((candidate) => matches(candidate, command))
-  )
+  ) {
     return true;
-  if (step.workingDirectory !== "." || requiredWorkingDirectory === ".") return false;
+  }
+  if (step.workingDirectory !== "." || requiredWorkingDirectory === ".") {
+    return false;
+  }
   const prefix = `cd ${requiredWorkingDirectory} && `;
   return step.commands.some((candidate) => {
     const normalized = normalizeCommand(candidate);
@@ -409,8 +475,12 @@ function stepRunsCommandInDirectory(
 function packageScriptInvocationMatches(value, command) {
   const normalized = normalizeCommand(value);
   const needle = normalizeCommand(command);
-  if (normalized === needle) return true;
-  if (!normalized.startsWith(`${needle} `)) return false;
+  if (normalized === needle) {
+    return true;
+  }
+  if (!normalized.startsWith(`${needle} `)) {
+    return false;
+  }
   const suffix = normalized.slice(needle.length).trimStart();
   return (
     suffix === "--" ||

@@ -183,8 +183,12 @@ function surfaceId(kind: PublicContractSurfaceKind, ...parts: string[]): string 
 }
 
 function packageExportKeys(value: unknown): string[] {
-  if (typeof value === "string" || Array.isArray(value)) return ["."];
-  if (!value || typeof value !== "object") return [];
+  if (typeof value === "string" || Array.isArray(value)) {
+    return ["."];
+  }
+  if (!value || typeof value !== "object") {
+    return [];
+  }
   const keys = Object.keys(value as Record<string, unknown>);
   const explicit = keys.filter((key) => key.startsWith("."));
   return explicit.length > 0 ? explicit.sort() : ["."];
@@ -194,12 +198,15 @@ function packageSurfaces(root: string): PublicContractSurface[] {
   const surfaces: PublicContractSurface[] = [];
   for (const file of walkFiles(root, 4).filter((path) => basename(path) === "package.json")) {
     const manifest = readJson<PackageManifest>(file);
-    if (!manifest) continue;
+    if (!manifest) {
+      continue;
+    }
     const component = relativePosix(root, dirname(file));
     const name = manifest.name ?? (component === "." ? basename(root) : basename(dirname(file)));
     const exports = packageExportKeys(manifest.exports);
-    if (exports.length === 0 && (manifest.main || manifest.module || manifest.types))
+    if (exports.length === 0 && (manifest.main || manifest.module || manifest.types)) {
       exports.push(".");
+    }
     for (const exported of exports) {
       surfaces.push({
         id: surfaceId("package-export", name, exported),
@@ -312,11 +319,15 @@ function openApiSurfaces(root: string): PublicContractSurface[] {
   });
   for (const file of files) {
     const document = readJson<OpenApiDocument>(file);
-    if (!document?.paths) continue;
+    if (!document?.paths) {
+      continue;
+    }
     const component = owningComponent(root, file);
     for (const path of Object.keys(document.paths).sort()) {
       const operations = document.paths[path];
-      if (!operations || typeof operations !== "object") continue;
+      if (!operations || typeof operations !== "object") {
+        continue;
+      }
       for (const method of Object.keys(operations)
         .filter((value) => httpMethods.has(value.toLowerCase()))
         .sort()) {
@@ -338,7 +349,9 @@ function openApiSurfaces(root: string): PublicContractSurface[] {
 function githubSurfaces(root: string): PublicContractSurface[] {
   const surfaces: PublicContractSurface[] = [];
   for (const action of ["action.yml", "action.yaml"]) {
-    if (!existsSync(join(root, action))) continue;
+    if (!existsSync(join(root, action))) {
+      continue;
+    }
     surfaces.push({
       id: surfaceId("github-action", "."),
       kind: "github-action",
@@ -362,7 +375,9 @@ function githubSurfaces(root: string): PublicContractSurface[] {
     } catch {
       continue;
     }
-    if (!/^\s*workflow_call\s*:/m.test(content)) continue;
+    if (!/^\s*workflow_call\s*:/m.test(content)) {
+      continue;
+    }
     const relative = relativePosix(root, file);
     surfaces.push({
       id: surfaceId("reusable-workflow", relative),
@@ -388,22 +403,28 @@ export function discoverPublicContract(root: string): PublicContractSurface[] {
     ...dotnetSurfaces(root),
     ...githubSurfaces(root),
   ]) {
-    if (!unique.has(surface.id)) unique.set(surface.id, surface);
+    if (!unique.has(surface.id)) {
+      unique.set(surface.id, surface);
+    }
   }
   return [...unique.values()].sort((left, right) => left.id.localeCompare(right.id));
 }
 
 function validateRepositoryPath(path: string): void {
-  if (!path || isAbsolute(path) || path.split(/[\\/]/).includes(".."))
+  if (!path || isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
     throw new Error(`Public contract manifest path must stay inside the repository: ${path}`);
+  }
 }
 
 function loadManifest(root: string, path: string): PublicContractManifest {
   validateRepositoryPath(path);
-  if (!existsSync(join(root, path))) return { schemaVersion: 1, verifications: [] };
+  if (!existsSync(join(root, path))) {
+    return { schemaVersion: 1, verifications: [] };
+  }
   const manifest = readJson<PublicContractManifest>(join(root, path));
-  if (!manifest || manifest.schemaVersion !== 1)
+  if (!manifest || manifest.schemaVersion !== 1) {
     throw new Error(`${path} must use schemaVersion 1`);
+  }
   return manifest;
 }
 
@@ -414,27 +435,35 @@ function validateVerifications(
   const surfaceById = new Map(surfaces.map((surface) => [surface.id, surface]));
   const ids = new Set<string>();
   for (const verification of verifications) {
-    if (!verification.id?.trim())
+    if (!verification.id?.trim()) {
       throw new Error("Public contract verification id must not be empty");
-    if (ids.has(verification.id))
+    }
+    if (ids.has(verification.id)) {
       throw new Error(`Duplicate public contract verification id: ${verification.id}`);
+    }
     ids.add(verification.id);
     const surface = surfaceById.get(verification.surface);
-    if (!surface) throw new Error(`Unknown public contract surface: ${verification.surface}`);
-    if (!evidenceKinds.includes(verification.kind))
+    if (!surface) {
+      throw new Error(`Unknown public contract surface: ${verification.surface}`);
+    }
+    if (!evidenceKinds.includes(verification.kind)) {
       throw new Error(`Unknown public contract evidence kind: ${verification.kind}`);
-    if (!capabilities.includes(verification.capability))
+    }
+    if (!capabilities.includes(verification.capability)) {
       throw new Error(`Unknown public contract capability: ${verification.capability}`);
+    }
     if (!evidenceCapabilities[verification.kind].includes(verification.capability)) {
       throw new Error(
         `Public contract evidence kind '${verification.kind}' cannot use capability '${verification.capability}'`,
       );
     }
     if (verification.case) {
-      if (surface.kind !== "http-operation")
+      if (surface.kind !== "http-operation") {
         throw new Error("Public contract case evidence is only supported for HTTP operations");
-      if (!verification.capability.startsWith("test"))
+      }
+      if (!verification.capability.startsWith("test")) {
         throw new Error("Public contract HTTP case evidence requires a test capability");
+      }
       validatePublicContractCaseReference(verification.case);
     }
   }
@@ -483,8 +512,9 @@ export function publicContractCommand(
   try {
     const config = loadConfig(root, configPath);
     const enforcement = config.contracts?.enforcement ?? "observe";
-    if (!["observe", "protect-new", "strict"].includes(enforcement))
+    if (!["observe", "protect-new", "strict"].includes(enforcement)) {
       throw new Error(`Unknown public contract enforcement mode: ${String(enforcement)}`);
+    }
     const manifestPath = config.contracts?.manifest ?? ".coding-tooling.contracts.json";
     const { surfaces, verifications } = publicContractDeclarations(root, manifestPath);
     const currentRevision = revision(root);
@@ -499,8 +529,9 @@ export function publicContractCommand(
         surface.kind === "http-operation" &&
         strongEvidence.has(verification.kind) &&
         verification.case
-      )
+      ) {
         caseEvidenceExecutions.add(key);
+      }
     }
 
     for (const verification of verifications) {

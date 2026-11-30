@@ -55,7 +55,9 @@ function unquote(value: string): string {
       return trimmed;
     }
   }
-  if (trimmed.startsWith("'") && trimmed.endsWith("'")) return trimmed.slice(1, -1);
+  if (trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1);
+  }
   return trimmed;
 }
 
@@ -72,7 +74,9 @@ function pagesWorkflows(root: string): PagesWorkflow[] {
     } catch {
       return [];
     }
-    if (!pagesDeploymentPattern.test(content)) return [];
+    if (!pagesDeploymentPattern.test(content)) {
+      return [];
+    }
     const workflowPath = relativePosix(root, path);
     return [{ path: workflowPath, name: workflowName(content, workflowPath) }];
   });
@@ -149,7 +153,9 @@ function analysisWorkflowPaths(root: string): Array<{ path: string; content: str
     } catch {
       return [];
     }
-    if (!mobileAnalysisCallPattern.test(content)) return [];
+    if (!mobileAnalysisCallPattern.test(content)) {
+      return [];
+    }
     return [{ path: relativePosix(root, path), content }];
   });
 }
@@ -198,14 +204,20 @@ function generatedWorkflow(page: PagesWorkflow, config: MobileAnalysisConfig): s
 }
 
 export function mobileAnalysisOrchestrationSubjects(root: string): string[] {
-  if (!existsSync(join(root, configName))) return [];
+  if (!existsSync(join(root, configName))) {
+    return [];
+  }
   return pagesWorkflows(root).length > 0 ? [configName] : [];
 }
 
 export function mobileAnalysisOrchestrationFindings({ root }: DetectorContext): RawFinding[] {
-  if (!existsSync(join(root, configName))) return [];
+  if (!existsSync(join(root, configName))) {
+    return [];
+  }
   const pages = pagesWorkflows(root);
-  if (pages.length === 0) return [];
+  if (pages.length === 0) {
+    return [];
+  }
 
   const parsed = parseConfig(root);
   const analyzerWorkflows = analysisWorkflowPaths(root);

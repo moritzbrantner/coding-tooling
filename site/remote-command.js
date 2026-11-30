@@ -56,7 +56,7 @@ const supportedCommands = new Set([
 export async function remoteCommand(value, argv, options = {}) {
   const started = Date.now();
   const reference = typeof value === "string" ? parseRepositoryReference(value) : value;
-  if (!reference?.owner || !reference?.name)
+  if (!reference?.owner || !reference?.name) {
     return timed(
       envelope("remote-command", "error", { requestedArgv: inputArgv(argv) }, [
         {
@@ -66,6 +66,7 @@ export async function remoteCommand(value, argv, options = {}) {
       ]),
       started,
     );
+  }
 
   let args;
   try {
@@ -80,8 +81,9 @@ export async function remoteCommand(value, argv, options = {}) {
   }
 
   const request = commandRequest(args);
-  if (!supportedCommands.has(request.key) || requiresLocalHandoff(request.key, args))
+  if (!supportedCommands.has(request.key) || requiresLocalHandoff(request.key, args)) {
     return timed(unavailableEnvelope(reference, args, request.key), started);
+  }
 
   try {
     const snapshot = await loadSnapshot(reference, options);
@@ -118,12 +120,13 @@ export function remoteCommandFromSnapshot(snapshot, argv, now = new Date()) {
   }
 
   const request = commandRequest(args);
-  if (!supportedCommands.has(request.key) || requiresLocalHandoff(request.key, args))
+  if (!supportedCommands.has(request.key) || requiresLocalHandoff(request.key, args)) {
     return unavailableEnvelope(
       { owner: snapshot.repository.owner, name: snapshot.repository.name },
       args,
       request.key,
     );
+  }
 
   const analysis = applyExecutionEvidence(analyzeSnapshot(snapshot, now), snapshot);
   const incompleteDiagnostic =
@@ -237,7 +240,9 @@ function remotePlan(snapshot, analysis, args) {
   const options = parsePlanOptions(args.slice(1));
   const config = readToolingConfig(snapshot);
   const selected = config.tiers?.[options.tier] ?? defaultTiers[options.tier];
-  if (!selected) throw new Error(`Unknown tier: ${options.tier}`);
+  if (!selected) {
+    throw new Error(`Unknown tier: ${options.tier}`);
+  }
   validateCapabilities(selected);
   validateCapabilities(config.requiredCapabilities ?? []);
   validateCapabilities(config.optionalCapabilities ?? []);
@@ -250,15 +255,17 @@ function remotePlan(snapshot, analysis, args) {
         component.name === options.component ||
         component.path === options.component,
     );
-  if (options.component && components.length === 0)
+  if (options.component && components.length === 0) {
     throw new Error(`Unknown component: ${options.component}`);
+  }
 
   const checks = [];
   for (const component of components) {
     for (const capability of new Set(selected)) {
       const command = component.capabilities[capability];
-      if (command)
+      if (command) {
         checks.push({ capability, component: component.name, path: component.path, command });
+      }
     }
   }
 
@@ -268,28 +275,34 @@ function remotePlan(snapshot, analysis, args) {
   const scope = components.length === 1 ? components[0].name : "selected components";
   const missing = [];
   for (const capability of new Set(selected)) {
-    if (available.has(capability)) continue;
-    if (required.has(capability)) missing.push({ capability, component: scope, optional: false });
-    else if (optional.has(capability))
+    if (available.has(capability)) {
+      continue;
+    }
+    if (required.has(capability)) {
+      missing.push({ capability, component: scope, optional: false });
+    } else if (optional.has(capability)) {
       missing.push({ capability, component: scope, optional: true });
+    }
   }
 
   const diagnostics = missing.map((item) => ({
     code: item.optional ? "optional-capability-unavailable" : "capability-unavailable",
     message: `${item.capability} is unavailable for ${item.component}`,
   }));
-  if (analysis.summary.status === "incomplete")
+  if (analysis.summary.status === "incomplete") {
     diagnostics.push({
       code: "remote-source-incomplete",
       message:
         "GitHub did not provide a complete repository snapshot; treat this plan as incomplete.",
     });
-  if ((config.conventionRefs ?? []).length > 0)
+  }
+  if ((config.conventionRefs ?? []).length > 0) {
     diagnostics.push({
       code: "remote-convention-execution-not-evaluated",
       message:
         "Installed convention execution is local-only; this Pages plan includes repository-declared capabilities but does not project executable convention configuration.",
     });
+  }
 
   return envelope(
     "plan",
@@ -312,31 +325,42 @@ function remotePlan(snapshot, analysis, args) {
 
 function readToolingConfig(snapshot) {
   const raw = snapshot.files[".coding-tooling.json"];
-  if (!raw) return { schemaVersion: 1 };
+  if (!raw) {
+    return { schemaVersion: 1 };
+  }
   const config = JSON.parse(raw);
-  if (config?.schemaVersion !== 1) throw new Error(".coding-tooling.json must use schemaVersion 1");
-  for (const values of Object.values(config.tiers ?? {})) validateCapabilities(values);
+  if (config?.schemaVersion !== 1) {
+    throw new Error(".coding-tooling.json must use schemaVersion 1");
+  }
+  for (const values of Object.values(config.tiers ?? {})) {
+    validateCapabilities(values);
+  }
   validateCapabilities(config.requiredCapabilities ?? []);
   validateCapabilities(config.optionalCapabilities ?? []);
   const requiredCapabilities = new Set(config.requiredCapabilities ?? []);
   for (const capability of config.optionalCapabilities ?? []) {
-    if (requiredCapabilities.has(capability))
+    if (requiredCapabilities.has(capability)) {
       throw new Error(`${capability} cannot be both required and optional`);
+    }
   }
   for (const [selector, commands] of Object.entries(config.capabilityCommands ?? {})) {
-    if (!selector.trim()) throw new Error("capabilityCommands selectors must not be empty");
-    if (!commands || typeof commands !== "object" || Array.isArray(commands))
+    if (!selector.trim()) {
+      throw new Error("capabilityCommands selectors must not be empty");
+    }
+    if (!commands || typeof commands !== "object" || Array.isArray(commands)) {
       throw new Error(`capabilityCommands.${selector} must be a capability map`);
+    }
     for (const [capability, command] of Object.entries(commands)) {
       validateCapabilities([capability]);
       if (
         !Array.isArray(command) ||
         command.length === 0 ||
         command.some((part) => typeof part !== "string" || !part)
-      )
+      ) {
         throw new Error(
           `capabilityCommands.${selector}.${capability} must be a non-empty argv array`,
         );
+      }
     }
   }
   return config;
@@ -354,9 +378,13 @@ function applyCapabilityCommands(component, config) {
 }
 
 function validateCapabilities(values) {
-  if (!Array.isArray(values)) throw new Error("Capability lists must be arrays.");
+  if (!Array.isArray(values)) {
+    throw new Error("Capability lists must be arrays.");
+  }
   for (const value of values) {
-    if (!capabilities.includes(value)) throw new Error(`Unknown capability: ${value}`);
+    if (!capabilities.includes(value)) {
+      throw new Error(`Unknown capability: ${value}`);
+    }
   }
 }
 
@@ -365,22 +393,32 @@ function parsePlanOptions(args) {
   let component;
   for (let index = 0; index < args.length; index += 1) {
     const value = args[index];
-    if (value === "--json") continue;
+    if (value === "--json") {
+      continue;
+    }
     if (value === "--tier" || value === "--component") {
       const next = args[index + 1];
-      if (!next || next.startsWith("--")) throw new Error(`${value} requires a value.`);
-      if (value === "--tier") tier = next;
-      else component = next;
+      if (!next || next.startsWith("--")) {
+        throw new Error(`${value} requires a value.`);
+      }
+      if (value === "--tier") {
+        tier = next;
+      } else {
+        component = next;
+      }
       index += 1;
       continue;
     }
-    if (value === "--config")
+    if (value === "--config") {
       throw new Error(
         "Pages supports the default .coding-tooling.json only; custom --config paths require the local CLI.",
       );
+    }
     throw new Error(`Unsupported Pages plan argument: ${value}`);
   }
-  if (!tier) throw new Error("plan requires --tier <name>.");
+  if (!tier) {
+    throw new Error("plan requires --tier <name>.");
+  }
   return { tier, component };
 }
 
@@ -397,32 +435,43 @@ function componentView(component) {
 function countFindings(findings) {
   const counts = { total: findings.length, high: 0, medium: 0, low: 0 };
   for (const finding of findings) {
-    if (finding.severity in counts) counts[finding.severity] += 1;
+    if (finding.severity in counts) {
+      counts[finding.severity] += 1;
+    }
   }
   return counts;
 }
 
 function assertOnlyJson(args) {
   const unknown = args.filter((value) => value !== "--json");
-  if (unknown.length > 0) throw new Error(`Unsupported Pages argument: ${unknown[0]}`);
+  if (unknown.length > 0) {
+    throw new Error(`Unsupported Pages argument: ${unknown[0]}`);
+  }
 }
 
 function commandRequest(args) {
   const clean = args.filter((value) => value !== "--json");
   const command = clean[0] ?? "";
   const action = clean[1] ?? "";
-  if (command === "bootstrap")
+  if (command === "bootstrap") {
     return { key: `${command} ${action}`.trim(), operation: "bootstrap" };
-  if (command === "repository")
+  }
+  if (command === "repository") {
     return { key: `${command} ${action}`.trim(), operation: "repository-metadata" };
+  }
   return { key: command, operation: command || "remote-command" };
 }
 
 function requiresLocalHandoff(key, args) {
-  if (key === "findings")
+  if (key === "findings") {
     return args.some((value) => value === "--new" || value === "--baseline" || value === "--all");
-  if (key === "plan") return args.includes("--config");
-  if (key === "repository metadata") return args.includes("--root");
+  }
+  if (key === "plan") {
+    return args.includes("--config");
+  }
+  if (key === "repository metadata") {
+    return args.includes("--root");
+  }
   return false;
 }
 
@@ -455,7 +504,9 @@ function unavailableEnvelope(reference, args, key) {
 }
 
 function shellQuote(value) {
-  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(value)) return value;
+  if (/^[A-Za-z0-9_./:@%+=,-]+$/.test(value)) {
+    return value;
+  }
   return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
 
@@ -473,12 +524,16 @@ function inputArgv(value) {
 
 export function normalizeArgv(value) {
   const args = Array.isArray(value) ? [...value] : tokenize(value ?? "");
-  if (args[0] === "coding-tooling") args.shift();
+  if (args[0] === "coding-tooling") {
+    args.shift();
+  }
   return args;
 }
 
 function tokenize(input) {
-  if (typeof input !== "string") throw new Error("argv must be a string or an array of arguments.");
+  if (typeof input !== "string") {
+    throw new Error("argv must be a string or an array of arguments.");
+  }
   const args = [];
   let token = "";
   let quote = null;
@@ -497,8 +552,11 @@ function tokenize(input) {
       continue;
     }
     if (quote) {
-      if (character === quote) quote = null;
-      else token += character;
+      if (character === quote) {
+        quote = null;
+      } else {
+        token += character;
+      }
       active = true;
       continue;
     }
@@ -518,8 +576,14 @@ function tokenize(input) {
     token += character;
     active = true;
   }
-  if (escaped) token += "\\";
-  if (quote) throw new Error("Unterminated quote in argv.");
-  if (active) args.push(token);
+  if (escaped) {
+    token += "\\";
+  }
+  if (quote) {
+    throw new Error("Unterminated quote in argv.");
+  }
+  if (active) {
+    args.push(token);
+  }
   return args;
 }

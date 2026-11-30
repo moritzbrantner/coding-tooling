@@ -88,7 +88,7 @@ describe("Pages React update-boundary evidence", () => {
       fetchImpl: async (url) => {
         requested.push(url);
         let value;
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           value = {
             owner: { login: "example" },
             name: "repo",
@@ -97,11 +97,15 @@ describe("Pages React update-boundary evidence", () => {
             allow_merge_commit: true,
             html_url: "https://github.com/example/repo",
           };
-        else if (url.endsWith("/branches/main")) value = { commit: { sha: revision } };
-        else if (url.includes(`/git/trees/${revision}?recursive=1`)) value = { tree: data.tree };
-        else if (url.includes("/git/blobs/"))
+        } else if (url.endsWith("/branches/main")) {
+          value = { commit: { sha: revision } };
+        } else if (url.includes(`/git/trees/${revision}?recursive=1`)) {
+          value = { tree: data.tree };
+        } else if (url.includes("/git/blobs/")) {
           value = { encoding: "base64", content: btoa(data.files[url.split("/git/blobs/")[1]]) };
-        else return new Response("{}", { status: 404 });
+        } else {
+          return new Response("{}", { status: 404 });
+        }
         return new Response(JSON.stringify(value), {
           headers: { "Content-Type": "application/json" },
         });

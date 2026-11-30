@@ -26,7 +26,9 @@ function values(text: string): string[] {
 
 export function parseAuthorityBoundaries(source: string): AuthorityBoundaries | undefined {
   const heading = /^## Authority boundaries\s*$/im.exec(source);
-  if (!heading) return undefined;
+  if (!heading) {
+    return undefined;
+  }
   const remainder = source.slice(heading.index + heading[0].length);
   const nextHeading = /^##\s+/m.exec(remainder);
   const section = nextHeading ? remainder.slice(0, nextHeading.index) : remainder;
@@ -41,13 +43,20 @@ export function parseAuthorityBoundaries(source: string): AuthorityBoundaries | 
     const match = line.match(
       /^[-*]\s+(Owns|Adapts|Non-authoritative|Prohibited write-back):\s*(.+?)\s*$/i,
     );
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const label = match[1]!.toLowerCase();
     const parsed = label === "prohibited write-back" ? [match[2]!.trim()] : values(match[2]!);
-    if (label === "owns") result.owns.push(...parsed);
-    else if (label === "adapts") result.adapts.push(...parsed);
-    else if (label === "non-authoritative") result.nonAuthoritative.push(...parsed);
-    else result.prohibitedWriteBack.push(...parsed);
+    if (label === "owns") {
+      result.owns.push(...parsed);
+    } else if (label === "adapts") {
+      result.adapts.push(...parsed);
+    } else if (label === "non-authoritative") {
+      result.nonAuthoritative.push(...parsed);
+    } else {
+      result.prohibitedWriteBack.push(...parsed);
+    }
   }
   result.owns = [...new Set(result.owns)].sort();
   result.adapts = [...new Set(result.adapts)].sort();

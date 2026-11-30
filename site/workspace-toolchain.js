@@ -5,24 +5,36 @@ export function resolveWorkspacePackages(components, rootManifest) {
     (component) => component.kind === "package" && component.path === ".",
   );
   const patterns = workspacePatterns(rootManifest);
-  if (!root || patterns.length === 0) return components;
+  if (!root || patterns.length === 0) {
+    return components;
+  }
 
   const rootManager = commandManagerFromComponent(root);
   return components.map((component) => {
-    if (component.kind !== "package" || component.path === ".") return component;
+    if (component.kind !== "package" || component.path === ".") {
+      return component;
+    }
     const membership = workspaceMembership(component.path, patterns);
-    if (membership.status !== "satisfied") return component;
+    if (membership.status !== "satisfied") {
+      return component;
+    }
 
     const resolved = {
       ...component,
       workspace: membership,
     };
-    if (component.evidence?.facts.manifest.status !== "available") return resolved;
-    if (root.toolchain?.status !== "satisfied") return resolved;
+    if (component.evidence?.facts.manifest.status !== "available") {
+      return resolved;
+    }
+    if (root.toolchain?.status !== "satisfied") {
+      return resolved;
+    }
 
     const local = component.toolchain;
     if (local?.status === "satisfied") {
-      if (sameToolchainIdentity(local, root.toolchain)) return resolved;
+      if (sameToolchainIdentity(local, root.toolchain)) {
+        return resolved;
+      }
       return {
         ...resolved,
         toolchain: {
@@ -38,10 +50,14 @@ export function resolveWorkspacePackages(components, rootManifest) {
       };
     }
 
-    if (local?.status === "finding" || local?.status === "unsupported") return resolved;
+    if (local?.status === "finding" || local?.status === "unsupported") {
+      return resolved;
+    }
 
     const localManager = explicitCommandManager(component.evidence);
-    if (localManager && rootManager && localManager !== rootManager) return resolved;
+    if (localManager && rootManager && localManager !== rootManager) {
+      return resolved;
+    }
 
     return {
       ...resolved,
@@ -64,7 +80,9 @@ export function workspaceToolchainConflict(components) {
         component.toolchain?.reason === "workspace-toolchain-conflict",
     )
     .toSorted((left, right) => left.path.localeCompare(right.path));
-  if (conflicting.length === 0) return null;
+  if (conflicting.length === 0) {
+    return null;
+  }
 
   const root = components.find(
     (component) => component.kind === "package" && component.path === ".",
@@ -103,7 +121,9 @@ function workspacePatterns(manifest) {
 function workspaceMembership(path, patterns) {
   for (const pattern of patterns) {
     const matcher = workspacePatternMatcher(pattern);
-    if (!matcher) continue;
+    if (!matcher) {
+      continue;
+    }
     if (matcher.test(path)) {
       return {
         status: "satisfied",
@@ -118,7 +138,9 @@ function workspaceMembership(path, patterns) {
 }
 
 function workspacePatternMatcher(pattern) {
-  if (!SIMPLE_WORKSPACE_PATTERN.test(pattern) || /[!{}[\]]/.test(pattern)) return null;
+  if (!SIMPLE_WORKSPACE_PATTERN.test(pattern) || /[!{}[\]]/.test(pattern)) {
+    return null;
+  }
   let expression = "";
   for (let index = 0; index < pattern.length; index += 1) {
     const character = pattern[index];
@@ -143,26 +165,40 @@ function commandManagerFromComponent(component) {
   const capability = Object.values(component.capabilities ?? {}).find(
     (command) => Array.isArray(command) && command.length > 0,
   );
-  if (capability?.[0] === "bun") return "bun";
-  if (capability?.[0] === "npm") return "npm";
+  if (capability?.[0] === "bun") {
+    return "bun";
+  }
+  if (capability?.[0] === "npm") {
+    return "npm";
+  }
   return explicitCommandManager(component.evidence);
 }
 
 function explicitCommandManager(evidence) {
   const declared = evidence?.facts?.packageManager?.value;
   if (typeof declared === "string") {
-    if (declared.startsWith("bun@")) return "bun";
-    if (declared.startsWith("npm@")) return "npm";
+    if (declared.startsWith("bun@")) {
+      return "bun";
+    }
+    if (declared.startsWith("npm@")) {
+      return "npm";
+    }
     return null;
   }
   const lockfiles = evidence?.facts?.lockfiles?.value ?? [];
-  if (lockfiles.includes("bun.lock") || lockfiles.includes("bun.lockb")) return "bun";
-  if (lockfiles.includes("package-lock.json")) return "npm";
+  if (lockfiles.includes("bun.lock") || lockfiles.includes("bun.lockb")) {
+    return "bun";
+  }
+  if (lockfiles.includes("package-lock.json")) {
+    return "npm";
+  }
   return null;
 }
 
 function packageCapabilities(declaredCapabilities, manager) {
-  if (!manager) return {};
+  if (!manager) {
+    return {};
+  }
   return Object.fromEntries(
     Object.entries(declaredCapabilities ?? {}).map(([capability, script]) => [
       capability,
@@ -176,7 +212,9 @@ function sameToolchainIdentity(left, right) {
 }
 
 function toolchainIdentity(toolchain) {
-  if (!toolchain) return null;
+  if (!toolchain) {
+    return null;
+  }
   return {
     manager: toolchain.manager ?? null,
     runtime: toolchain.runtime ?? null,

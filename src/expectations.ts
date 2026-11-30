@@ -126,9 +126,15 @@ function addRelationships(findings: Finding[]): Finding[] {
 }
 
 function suppressionMatchesFinding(suppression: ExpectationSuppression, finding: Finding): boolean {
-  if (suppression.id && suppression.id !== finding.id) return false;
-  if (suppression.expectation && suppression.expectation !== finding.expectationId) return false;
-  if (suppression.subject && suppression.subject !== finding.subject.key) return false;
+  if (suppression.id && suppression.id !== finding.id) {
+    return false;
+  }
+  if (suppression.expectation && suppression.expectation !== finding.expectationId) {
+    return false;
+  }
+  if (suppression.subject && suppression.subject !== finding.subject.key) {
+    return false;
+  }
   return true;
 }
 
@@ -143,7 +149,9 @@ function verificationMatchesFinding(
 }
 
 function packageOwnsSubject(packageInfo: PackageInfo, subjectPath: string): boolean {
-  if (packageInfo.path === ".") return true;
+  if (packageInfo.path === ".") {
+    return true;
+  }
   return subjectPath === packageInfo.path || subjectPath.startsWith(`${packageInfo.path}/`);
 }
 
@@ -168,7 +176,9 @@ function validateVerificationCommand(
     return "command must use bun/npm/pnpm/yarn run <script>";
   }
   const packageInfo = owningPackage(context, finding);
-  if (!packageInfo) return "finding subject is not owned by a discovered package";
+  if (!packageInfo) {
+    return "finding subject is not owned by a discovered package";
+  }
   const configured = packageInfo.manifest.scripts?.[script];
   if (typeof configured !== "string" || !configured.trim()) {
     return `package ${packageInfo.path} does not expose scripts.${script}`;
@@ -342,7 +352,9 @@ function reconcile(
   const knownExpectations = new Set(expectationDescriptors.map((descriptor) => descriptor.id));
   const unknownExpectations = new Set<string>(verificationResolution.unknownExpectations);
   for (const expectation of Object.keys(config.enforcement ?? {})) {
-    if (!knownExpectations.has(expectation)) unknownExpectations.add(expectation);
+    if (!knownExpectations.has(expectation)) {
+      unknownExpectations.add(expectation);
+    }
   }
   for (const suppression of config.suppressions ?? []) {
     if (suppression.expectation && !knownExpectations.has(suppression.expectation)) {
@@ -360,7 +372,9 @@ function reconcile(
   const duplicateSuppressions: number[] = [];
   for (const [index, suppression] of (config.suppressions ?? []).entries()) {
     const key = `${suppression.id ?? ""}\0${suppression.expectation ?? ""}\0${suppression.subject ?? ""}`;
-    if (seenSuppressions.has(key)) duplicateSuppressions.push(index);
+    if (seenSuppressions.has(key)) {
+      duplicateSuppressions.push(index);
+    }
     seenSuppressions.add(key);
   }
 
@@ -580,12 +594,18 @@ export function deferFinding(root: string, id: string, reason: string): Expectat
     const existing = analysis.config.deferrals ?? [];
     let replaced = false;
     const deferrals = existing.flatMap((item) => {
-      if (item.id !== id) return [item];
-      if (replaced) return [];
+      if (item.id !== id) {
+        return [item];
+      }
+      if (replaced) {
+        return [];
+      }
       replaced = true;
       return [deferral];
     });
-    if (!replaced) deferrals.push(deferral);
+    if (!replaced) {
+      deferrals.push(deferral);
+    }
     writeExpectationConfig(root, { ...analysis.config, deferrals });
 
     const updated = findingCommand(root, id);
@@ -732,7 +752,9 @@ export function baselineFindings(root: string): ExpectationEnvelope {
 }
 
 function scaffoldPlan(finding: Finding): GeneratorPlan {
-  if (!finding.scaffold) throw new Error(`Finding ${finding.id} has no deterministic scaffold`);
+  if (!finding.scaffold) {
+    throw new Error(`Finding ${finding.id} has no deterministic scaffold`);
+  }
   const generator = `finding:${finding.id}`;
   return {
     generator,

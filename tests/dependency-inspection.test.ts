@@ -17,7 +17,9 @@ function write(root: string, path: string, source: string): void {
   writeFileSync(target, source);
 }
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("dependency inspection", () => {

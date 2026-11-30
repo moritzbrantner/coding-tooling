@@ -70,7 +70,9 @@ describe("Pages merge authority with ruleset-enforced required checks (#325)", (
     const legacySources = required.sources.filter((entry) =>
       /branch-protection/.test(entry.source),
     );
-    for (const entry of legacySources) expect(entry.names ?? []).toEqual([]);
+    for (const entry of legacySources) {
+      expect(entry.names ?? []).toEqual([]);
+    }
   });
 
   test("legacy branch-protection and ruleset checks are unioned with provenance per source", async () => {
@@ -229,8 +231,10 @@ async function analyze({ legacyContexts = [], rules }) {
   const analysis = await analysisJson(`${OWNER}/${NAME}`, {
     fetchImpl: async (url) => {
       requests.push(url);
-      if (url === API) return jsonResponse(repositoryMetadata());
-      if (url === `${API}/branches/main`)
+      if (url === API) {
+        return jsonResponse(repositoryMetadata());
+      }
+      if (url === `${API}/branches/main`) {
         return jsonResponse({
           name: "main",
           commit: { sha: REVISION },
@@ -244,18 +248,25 @@ async function analyze({ legacyContexts = [], rules }) {
             },
           },
         });
+      }
       if (url === `${API}/rules/branches/main`) {
-        if (Array.isArray(rules)) return jsonResponse(rules);
-        if (rules.networkError) throw new TypeError("Failed to fetch");
+        if (Array.isArray(rules)) {
+          return jsonResponse(rules);
+        }
+        if (rules.networkError) {
+          throw new TypeError("Failed to fetch");
+        }
         return jsonResponse({ message: "denied" }, rules.status);
       }
-      if (url === `${API}/git/trees/${REVISION}?recursive=1`)
+      if (url === `${API}/git/trees/${REVISION}?recursive=1`) {
         return jsonResponse({
           tree: [{ path: ".coding-tooling.json", sha: "config", type: "blob" }],
           truncated: false,
         });
-      if (url === `${API}/git/blobs/config`)
+      }
+      if (url === `${API}/git/blobs/config`) {
         return jsonResponse({ encoding: "base64", content: btoa(config) });
+      }
       throw new Error(`Unexpected request: ${url}`);
     },
   });

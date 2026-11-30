@@ -88,11 +88,13 @@ describe("GitHub Pages repository governance evidence", () => {
     const analysis = await analysisJson("example/repo", {
       fetchImpl: async (url) => {
         requests.push(url);
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(repositoryMetadata());
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({ tree: [], truncated: false });
-        if (url === "https://api.github.com/repos/example/repo/branches/main")
+        }
+        if (url === "https://api.github.com/repos/example/repo/branches/main") {
           return jsonResponse({
             name: "main",
             protected: false,
@@ -101,8 +103,10 @@ describe("GitHub Pages repository governance evidence", () => {
               required_status_checks: { enforcement_level: "off", contexts: [], checks: [] },
             },
           });
-        if (url === "https://api.github.com/repos/example/repo/rules/branches/main")
+        }
+        if (url === "https://api.github.com/repos/example/repo/rules/branches/main") {
           return jsonResponse([]);
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -129,12 +133,15 @@ describe("GitHub Pages repository governance evidence", () => {
   test("keeps branch governance unavailable when the optional request is rejected", async () => {
     const analysis = await analysisJson("example/repo", {
       fetchImpl: async (url) => {
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(repositoryMetadata());
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({ tree: [], truncated: false });
-        if (url === "https://api.github.com/repos/example/repo/branches/main")
+        }
+        if (url === "https://api.github.com/repos/example/repo/branches/main") {
           return jsonResponse({}, 403);
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });

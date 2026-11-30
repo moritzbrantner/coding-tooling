@@ -9,7 +9,9 @@ import type { AnalysisAction } from "../src/analysis-model.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(files: Record<string, string>): string {
@@ -108,7 +110,9 @@ describe("deterministic analysis actions", () => {
     const result = applyAnalysisAction(root, candidate, {
       writeFile(path, content) {
         writes += 1;
-        if (writes === 2) throw new Error("injected write failure");
+        if (writes === 2) {
+          throw new Error("injected write failure");
+        }
         writeFileSync(path, content);
       },
     });

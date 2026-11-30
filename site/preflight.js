@@ -39,13 +39,19 @@ const IGNORED_ANALYSIS_SEGMENTS = new Set([
 export function parseRepositoryReference(value) {
   const input = value.trim();
   const short = input.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/);
-  if (short) return { owner: short[1], name: short[2] };
+  if (short) {
+    return { owner: short[1], name: short[2] };
+  }
 
   try {
     const url = new URL(input);
-    if (!["github.com", "www.github.com"].includes(url.hostname)) return null;
+    if (!["github.com", "www.github.com"].includes(url.hostname)) {
+      return null;
+    }
     const [owner, rawName] = url.pathname.split("/").filter(Boolean);
-    if (!owner || !rawName) return null;
+    if (!owner || !rawName) {
+      return null;
+    }
     return { owner, name: rawName.replace(/\.git$/, "") };
   } catch {
     return null;
@@ -300,8 +306,9 @@ function discoverComponents(snapshot, paths) {
   )) {
     const directory = dirname(entry.path);
     const path = directory || ".";
-    if (components.some((component) => component.kind === "dotnet" && component.path === path))
+    if (components.some((component) => component.kind === "dotnet" && component.path === path)) {
       continue;
+    }
     components.push({
       name: directory ? basename(directory) : snapshot.repository.name,
       path,
@@ -370,10 +377,14 @@ function discoverComponents(snapshot, paths) {
 }
 
 function applyConfiguredCapabilities(components, config) {
-  if (config?.schemaVersion !== 1) return components;
+  if (config?.schemaVersion !== 1) {
+    return components;
+  }
   return components.map((component) => {
     const configured = configuredCapabilities(config, component);
-    if (Object.keys(configured).length === 0) return component;
+    if (Object.keys(configured).length === 0) {
+      return component;
+    }
     return {
       ...component,
       configuredCapabilities: configured,
@@ -427,17 +438,26 @@ function indentation(line) {
 function workflowJobs(source) {
   const lines = source.split(/\r?\n/);
   const jobsIndex = lines.findIndex((line) => /^\s*jobs:\s*(?:#.*)?$/.test(line));
-  if (jobsIndex < 0) return [];
+  if (jobsIndex < 0) {
+    return [];
+  }
   const jobsIndent = indentation(lines[jobsIndex]);
   const starts = [];
   for (let index = jobsIndex + 1; index < lines.length; index += 1) {
     const line = lines[index];
-    if (!line.trim()) continue;
-    if (indentation(line) <= jobsIndent) break;
+    if (!line.trim()) {
+      continue;
+    }
+    if (indentation(line) <= jobsIndent) {
+      break;
+    }
     const match = line.match(/^(\s*)([A-Za-z0-9_.-]+):\s*(?:#.*)?$/);
-    if (!match) continue;
-    if (starts.length === 0 || match[1].length === starts[0].indent)
+    if (!match) {
+      continue;
+    }
+    if (starts.length === 0 || match[1].length === starts[0].indent) {
       starts.push({ index, indent: match[1].length, key: match[2] });
+    }
   }
   return starts.map((entry, position) => {
     const end = starts[position + 1]?.index ?? lines.length;
@@ -461,21 +481,32 @@ function workflowEnvKeys(source) {
 }
 
 function runtimeSignals(job, inheritedEnvKeys) {
-  if (!BUILD_INVOCATION_PATTERN.test(job.source)) return [];
+  if (!BUILD_INVOCATION_PATTERN.test(job.source)) {
+    return [];
+  }
   const signals = new Set(inheritedEnvKeys.map((key) => `production environment ${key}`));
-  for (const match of job.source.matchAll(PRODUCTION_ENVIRONMENT_PATTERN))
-    if (match[1]) signals.add(`production environment ${match[1]}`);
-  for (const match of job.source.matchAll(PUBLIC_ENVIRONMENT_KEY_PATTERN))
-    if (match[1]) signals.add(`production environment ${match[1]}`);
-  for (const match of job.source.matchAll(BASE_PATH_PATTERN))
+  for (const match of job.source.matchAll(PRODUCTION_ENVIRONMENT_PATTERN)) {
+    if (match[1]) {
+      signals.add(`production environment ${match[1]}`);
+    }
+  }
+  for (const match of job.source.matchAll(PUBLIC_ENVIRONMENT_KEY_PATTERN)) {
+    if (match[1]) {
+      signals.add(`production environment ${match[1]}`);
+    }
+  }
+  for (const match of job.source.matchAll(BASE_PATH_PATTERN)) {
     signals.add(`production ${match[0].trim()}`);
+  }
   return [...signals].toSorted();
 }
 
 function producerJobs(source) {
   const inherited = workflowEnvKeys(source);
   return workflowJobs(source).flatMap((job) => {
-    if (!ARTIFACT_PRODUCER_PATTERN.test(job.source)) return [];
+    if (!ARTIFACT_PRODUCER_PATTERN.test(job.source)) {
+      return [];
+    }
     const signals = runtimeSignals(job, inherited);
     return signals.length > 0 ? [{ job, signals }] : [];
   });
@@ -519,11 +550,15 @@ function deploymentRuntimeParityGaps(snapshot) {
   return Object.entries(snapshot.files)
     .filter(([filePath]) => /^\.github\/workflows\/.+\.ya?ml$/i.test(filePath))
     .flatMap(([filePath, source]) => {
-      if (typeof source !== "string" || !PAGES_DEPLOYMENT_PATTERN.test(source)) return [];
+      if (typeof source !== "string" || !PAGES_DEPLOYMENT_PATTERN.test(source)) {
+        return [];
+      }
       const signals = [
         ...new Set(producerJobs(source).flatMap((entry) => entry.signals)),
       ].toSorted();
-      if (signals.length === 0 || hasExactArtifactRuntimeVerification(source)) return [];
+      if (signals.length === 0 || hasExactArtifactRuntimeVerification(source)) {
+        return [];
+      }
       return [{ path: filePath, signals }];
     });
 }
@@ -541,7 +576,9 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
     });
   for (const entry of selectedReactSourceFiles(snapshot.tree, snapshot.tree.length)) {
     const content = snapshot.files[entry.path];
-    if (typeof content !== "string") continue;
+    if (typeof content !== "string") {
+      continue;
+    }
     for (const finding of analyzeReactUpdateBoundaries(entry.path, content)) {
       const concrete = finding.kind !== "broad-context-update-risk";
       findings.push({
@@ -563,7 +600,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
     }
   }
   const config = parseJson(snapshot.files[".coding-tooling.json"]);
-  if (!paths.has(".coding-tooling.json"))
+  if (!paths.has(".coding-tooling.json")) {
     add(
       "REMOTE-FOUNDATION-001",
       "high",
@@ -572,7 +609,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "Inspect the bootstrap plan before applying repository foundations.",
       "coding-tooling bootstrap plan --json",
     );
-  else if (config?.schemaVersion !== 1)
+  } else if (config?.schemaVersion !== 1) {
     add(
       "REMOTE-FOUNDATION-002",
       "high",
@@ -581,8 +618,9 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "Validate or repair the local repository configuration.",
       "coding-tooling conformance --json",
     );
+  }
 
-  if (validationEvidence.status === "finding" && validationEvidence.reason === "no-ci-config")
+  if (validationEvidence.status === "finding" && validationEvidence.reason === "no-ci-config") {
     add(
       "REMOTE-CI-001",
       "high",
@@ -590,10 +628,10 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "No supported GitHub Actions or external CI configuration was found.",
       "Add deterministic CI around repository-declared validation capabilities.",
     );
-  else if (
+  } else if (
     validationEvidence.status === "finding" &&
     validationEvidence.reason === "automation-without-validation-evidence"
-  )
+  ) {
     add(
       "REMOTE-CI-002",
       "high",
@@ -601,7 +639,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       `${validationEvidence.githubWorkflowPaths.length} GitHub Actions workflow file(s) exist, but none of the inspected workflows mechanically proves a relevant trigger plus a repository validation invocation.`,
       "Wire a repository-declared validation capability or coding-tooling action into pull-request or default-branch CI.",
     );
-  else if (validationEvidence.status === "incomplete")
+  } else if (validationEvidence.status === "incomplete") {
     add(
       "REMOTE-CI-003",
       "medium",
@@ -609,8 +647,9 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "Not every discovered GitHub Actions workflow could be inspected within the remote evidence boundary.",
       "Use local or hosted repository evidence before deciding whether validation is absent.",
     );
+  }
 
-  for (const gap of deploymentRuntimeParityGaps(snapshot))
+  for (const gap of deploymentRuntimeParityGaps(snapshot)) {
     add(
       `REMOTE-DEPLOY-${stableId(gap.path)}`,
       "medium",
@@ -618,12 +657,13 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       `${gap.path} contains ${gap.signals.join(", ")} without a proven producer → runtime-verifier → deploy chain for that artifact.`,
       "Validate the exact produced Pages artifact under its production runtime/base-path conditions before deployment.",
     );
+  }
 
   const renovate = [...paths].some((path) =>
     ["renovate.json", "renovate.json5", ".github/renovate.json"].includes(path),
   );
   const dependabot = paths.has(".github/dependabot.yml") || paths.has(".github/dependabot.yaml");
-  if (renovate && dependabot)
+  if (renovate && dependabot) {
     add(
       "REMOTE-UPDATER-001",
       "high",
@@ -631,7 +671,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "Both Renovate and Dependabot config are present.",
       "Keep one updater authoritative for overlapping ecosystems.",
     );
-  else if (!renovate && !dependabot)
+  } else if (!renovate && !dependabot) {
     add(
       "REMOTE-UPDATER-002",
       "medium",
@@ -640,6 +680,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "Adopt the shared Renovate foundation when appropriate.",
       "coding-tooling bootstrap plan --json",
     );
+  }
 
   const workspaceConflict = workspaceToolchainConflict(components);
   if (workspaceConflict) {
@@ -661,8 +702,12 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
 
   for (const component of components.filter((item) => item.kind === "package")) {
     const outcome = component.toolchain;
-    if (outcome.reason === "workspace-toolchain-conflict") continue;
-    if (outcome.status === "satisfied") continue;
+    if (outcome.reason === "workspace-toolchain-conflict") {
+      continue;
+    }
+    if (outcome.status === "satisfied") {
+      continue;
+    }
     const suffix = component.path === "." ? "" : `-${stableId(component.path)}`;
     const nestedPrefix = component.path === "." ? "" : `${component.name}: `;
     if (outcome.status === "unsupported") {
@@ -690,7 +735,9 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
     (item) => item.kind === "rust" || item.kind === "dotnet",
   )) {
     const outcome = component.toolchain;
-    if (outcome.status === "satisfied") continue;
+    if (outcome.status === "satisfied") {
+      continue;
+    }
     const suffix = component.path === "." ? "" : `-${stableId(component.path)}`;
     const prefix = component.path === "." ? "" : `${component.name}: `;
     const runtime = component.kind === "rust" ? "Rust" : ".NET SDK";
@@ -708,7 +755,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
     const outcome = component.testEvidence;
     const suffix = component.path === "." ? "" : `-${stableId(component.path)}`;
     const nestedPrefix = component.path === "." ? "" : `${component.name}: `;
-    if (outcome.status === "finding" && outcome.reason === "no-rust-test-evidence")
+    if (outcome.status === "finding" && outcome.reason === "no-rust-test-evidence") {
       add(
         `REMOTE-TEST-001${suffix}`,
         "high",
@@ -717,7 +764,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
         "Use local deterministic findings before scaffolding tests.",
         "coding-tooling findings --json",
       );
-    else if (outcome.status === "finding")
+    } else if (outcome.status === "finding") {
       add(
         `REMOTE-TEST-001${suffix}`,
         "high",
@@ -726,7 +773,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
         "Use local deterministic findings before scaffolding tests.",
         "coding-tooling findings --json",
       );
-    else if (outcome.reason === "rust-source-content-incomplete")
+    } else if (outcome.reason === "rust-source-content-incomplete") {
       add(
         `REMOTE-TEST-002${suffix}`,
         "low",
@@ -735,6 +782,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
         "Use local deterministic findings and test execution before deciding that Rust tests are missing.",
         "coding-tooling findings --json",
       );
+    }
   }
 
   const declaredRequiredCapabilities =
@@ -754,7 +802,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
     const missing = declaredRequiredCapabilities
       .filter((capability) => !available.has(capability))
       .toSorted();
-    if (missing.length)
+    if (missing.length) {
       add(
         "REMOTE-CAPABILITY-REQUIRED",
         "medium",
@@ -763,6 +811,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
         "Provide the capability through a discovered component command or .coding-tooling.json capabilityCommands.",
         "coding-tooling conformance --json",
       );
+    }
   } else {
     for (const component of components.filter((item) => item.kind === "package")) {
       const outcomes = canonicalPackageCapabilityOutcomes(component.evidence);
@@ -781,7 +830,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       const missing = outcomes
         .filter((outcome) => outcome.status === "finding")
         .map((outcome) => outcome.capability);
-      if (missing.length)
+      if (missing.length) {
         add(
           `REMOTE-CAPABILITY-${stableId(component.path)}`,
           "medium",
@@ -789,10 +838,11 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
           `Conventional package scripts absent: ${missing.join(", ")}.`,
           "Treat this as package-shape guidance; repository-declared capabilities remain authoritative when configured.",
         );
+      }
     }
   }
 
-  if (!paths.has("AGENTS.md"))
+  if (!paths.has("AGENTS.md")) {
     add(
       "REMOTE-AGENT-001",
       "low",
@@ -800,8 +850,9 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "AGENTS.md is absent at repository root.",
       "Keep repository-specific guidance and exceptions in AGENTS.md.",
     );
+  }
 
-  if (snapshot.revisionUnavailable)
+  if (snapshot.revisionUnavailable) {
     add(
       "REMOTE-SOURCE-004",
       "medium",
@@ -809,7 +860,8 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "Remote preflight could not establish an immutable default-branch revision before loading repository content.",
       "Treat the remote result as incomplete until exact revision provenance can be observed.",
     );
-  if (snapshot.treeTruncated)
+  }
+  if (snapshot.treeTruncated) {
     add(
       "REMOTE-SOURCE-001",
       "high",
@@ -817,7 +869,8 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "GitHub reported truncated=true for the recursive tree.",
       "Treat this result as incomplete and run coding-tooling locally.",
     );
-  if (snapshot.manifestFetchTruncated)
+  }
+  if (snapshot.manifestFetchTruncated) {
     add(
       "REMOTE-SOURCE-002",
       "high",
@@ -825,7 +878,8 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       "At least one package.json was not fetched.",
       "Clone the repository for complete component discovery.",
     );
-  if (snapshot.unreadablePaths.length)
+  }
+  if (snapshot.unreadablePaths.length) {
     add(
       "REMOTE-SOURCE-003",
       "high",
@@ -833,7 +887,8 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       snapshot.unreadablePaths.join(", "),
       "Treat this result as incomplete and use local analysis.",
     );
-  if ((snapshot.unreadableRustSourcePaths ?? []).length)
+  }
+  if ((snapshot.unreadableRustSourcePaths ?? []).length) {
     add(
       "REMOTE-SOURCE-005",
       "medium",
@@ -841,6 +896,7 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
       snapshot.unreadableRustSourcePaths.join(", "),
       "Treat Rust inline-test evidence as incomplete and use local analysis.",
     );
+  }
 
   const rank = { high: 0, medium: 1, low: 2, info: 3 };
   return findings.toSorted(
@@ -862,14 +918,20 @@ function validationEvidenceFor(snapshot, paths, components) {
       })),
   );
   const packageScripts = components.flatMap((component) => {
-    if (component.kind !== "package") return [];
+    if (component.kind !== "package") {
+      return [];
+    }
     const scripts = component.evidence?.facts?.scripts;
-    if (scripts?.status !== "available") return [];
+    if (scripts?.status !== "available") {
+      return [];
+    }
     const manager =
       component.toolchain?.manager === "bun" || component.toolchain?.manager === "npm"
         ? component.toolchain.manager
         : packageCommandManager(component.evidence);
-    if (manager !== "bun" && manager !== "npm") return [];
+    if (manager !== "bun" && manager !== "npm") {
+      return [];
+    }
     return [
       {
         workingDirectory: component.path,
@@ -967,7 +1029,9 @@ function rustCodeWithoutCommentsAndStrings(content) {
         const character = source[index];
         result += character === "\n" ? "\n" : " ";
         index += 1;
-        if (character === '"') break;
+        if (character === '"') {
+          break;
+        }
       }
       continue;
     }
@@ -979,13 +1043,17 @@ function rustCodeWithoutCommentsAndStrings(content) {
 }
 
 function rustRawStringStart(source, index) {
-  if (index > 0 && /[A-Za-z0-9_]/.test(source[index - 1])) return null;
+  if (index > 0 && /[A-Za-z0-9_]/.test(source[index - 1])) {
+    return null;
+  }
   const match = source.slice(index).match(/^(?:br|cr|r)(#{0,255})"/);
   return match ? { length: match[0].length, hashes: match[1] } : null;
 }
 
 function rustStringStart(source, index) {
-  if (source[index] === '"') return 1;
+  if (source[index] === '"') {
+    return 1;
+  }
   if (
     (source.startsWith('b"', index) || source.startsWith('c"', index)) &&
     (index === 0 || !/[A-Za-z0-9_]/.test(source[index - 1]))
@@ -1011,7 +1079,9 @@ function isExternalCiPath(path) {
 }
 
 function isCodingToolingAction(content) {
-  if (typeof content !== "string") return false;
+  if (typeof content !== "string") {
+    return false;
+  }
   return (
     /Run coding tooling/i.test(content) &&
     /src\/cli\.ts/.test(content) &&
@@ -1026,8 +1096,9 @@ function componentOwnedPaths(paths, components, component, predicate) {
         isIgnoredAnalysisPath(path) ||
         !predicate(path) ||
         !componentSupportsSourceKind(component, path)
-      )
+      ) {
         return false;
+      }
       return mostSpecificOwners(components, path).some(
         (owner) => componentIdentity(owner) === componentIdentity(component),
       );
@@ -1040,7 +1111,9 @@ function mostSpecificOwners(components, path) {
     (component) =>
       componentSupportsSourceKind(component, path) && componentContains(component, path),
   );
-  if (matches.length === 0) return [];
+  if (matches.length === 0) {
+    return [];
+  }
   const maximumPathLength = Math.max(
     ...matches.map((component) => normalizedComponentPath(component).length),
   );
@@ -1050,9 +1123,15 @@ function mostSpecificOwners(components, path) {
 }
 
 function componentSupportsSourceKind(component, path) {
-  if (component.kind === "package") return /\.(?:[cm]?[jt]sx?)$/i.test(path);
-  if (component.kind === "rust") return /\.rs$/i.test(path);
-  if (component.kind === "dotnet") return /\.cs$/i.test(path);
+  if (component.kind === "package") {
+    return /\.(?:[cm]?[jt]sx?)$/i.test(path);
+  }
+  if (component.kind === "rust") {
+    return /\.rs$/i.test(path);
+  }
+  if (component.kind === "dotnet") {
+    return /\.cs$/i.test(path);
+  }
   return false;
 }
 
@@ -1070,10 +1149,18 @@ function componentIdentity(component) {
 }
 
 function priority(path) {
-  if (path === ".coding-tooling.json") return 0;
-  if (CONTEXT_FILES.has(path)) return 1;
-  if (path === "package.json" || path === "Cargo.toml") return 2;
-  if (basename(path) === ".node-version") return 20 + path.split("/").length;
+  if (path === ".coding-tooling.json") {
+    return 0;
+  }
+  if (CONTEXT_FILES.has(path)) {
+    return 1;
+  }
+  if (path === "package.json" || path === "Cargo.toml") {
+    return 2;
+  }
+  if (basename(path) === ".node-version") {
+    return 20 + path.split("/").length;
+  }
   return 10 + path.split("/").length;
 }
 
@@ -1100,13 +1187,17 @@ function isIgnoredAnalysisPath(path) {
 
 function isProductionSource(path) {
   const lower = path.toLowerCase();
-  if (isIgnoredAnalysisPath(path) || isTestPath(path)) return false;
+  if (isIgnoredAnalysisPath(path) || isTestPath(path)) {
+    return false;
+  }
   return !/\.stories\.[cm]?[jt]sx?$/.test(lower) && /\.(ts|tsx|js|jsx|mjs|cjs|rs|cs)$/.test(lower);
 }
 
 function stableId(value) {
   let hash = 2166136261;
-  for (const character of value) hash = Math.imul((hash ^ character.charCodeAt(0)) >>> 0, 16777619);
+  for (const character of value) {
+    hash = Math.imul((hash ^ character.charCodeAt(0)) >>> 0, 16777619);
+  }
   return (hash >>> 0).toString(16).padStart(8, "0").toUpperCase();
 }
 

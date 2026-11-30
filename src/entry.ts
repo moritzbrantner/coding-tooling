@@ -45,7 +45,9 @@ function expectationExitCode(
 
 function option(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(`--${name}`);
-  if (index < 0) return undefined;
+  if (index < 0) {
+    return undefined;
+  }
   const value = argv[index + 1];
   return value && !value.startsWith("--") ? value : undefined;
 }
@@ -81,9 +83,13 @@ export function entryMain(argv = process.argv.slice(2)): number {
     const knownFlags = new Set(["--json", "--receipt"]);
     for (let index = 1; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--receipt") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -96,15 +102,24 @@ export function entryMain(argv = process.argv.slice(2)): number {
 
   if (command === "contract") {
     const action = argv[1] ?? "verify";
-    if (action !== "discover" && action !== "verify") return expectationUsage();
+    if (action !== "discover" && action !== "verify") {
+      return expectationUsage();
+    }
     const knownFlags = new Set(["--json", "--config", "--report"]);
     for (let index = 2; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--")) continue;
-      if (!knownFlags.has(value)) return expectationUsage();
-      if ((value === "--config" || value === "--report") && !argv[index + 1])
+      if (!value.startsWith("--")) {
+        continue;
+      }
+      if (!knownFlags.has(value)) {
         return expectationUsage();
-      if (value === "--config" || value === "--report") index += 1;
+      }
+      if ((value === "--config" || value === "--report") && !argv[index + 1]) {
+        return expectationUsage();
+      }
+      if (value === "--config" || value === "--report") {
+        index += 1;
+      }
     }
     const root = repositoryRoot();
     const result = publicContractCommand(root, {
@@ -112,13 +127,17 @@ export function entryMain(argv = process.argv.slice(2)): number {
       execute: action === "verify",
     });
     const report = option(argv, "report");
-    if (report) writeReport(result, resolve(root, report));
+    if (report) {
+      writeReport(result, resolve(root, report));
+    }
     console.log(JSON.stringify(result, null, argv.includes("--json") ? 0 : 2));
     return resultExitCode(result.status);
   }
 
   if (command === "analyze") {
-    if (argv.slice(1).some((value) => value !== "--json")) return expectationUsage();
+    if (argv.slice(1).some((value) => value !== "--json")) {
+      return expectationUsage();
+    }
     const result = analyzeRepository(repositoryRoot());
     console.log(JSON.stringify(result, null, argv.includes("--json") ? 0 : 2));
     return resultExitCode(result.status);
@@ -128,9 +147,13 @@ export function entryMain(argv = process.argv.slice(2)): number {
     const knownFlags = new Set(["--json", "--validation-report"]);
     for (let index = 1; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--validation-report") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -142,11 +165,15 @@ export function entryMain(argv = process.argv.slice(2)): number {
   }
 
   if (command === "remediation") {
-    if (argv[1] !== "plan") return expectationUsage();
+    if (argv[1] !== "plan") {
+      return expectationUsage();
+    }
     const unknown = argv
       .slice(2)
       .filter((value) => !["--include-baseline", "--json"].includes(value));
-    if (unknown.length > 0) return expectationUsage();
+    if (unknown.length > 0) {
+      return expectationUsage();
+    }
     const result = remediationPlanCommand(repositoryRoot(), {
       includeBaseline: argv.includes("--include-baseline"),
     });
@@ -155,13 +182,19 @@ export function entryMain(argv = process.argv.slice(2)): number {
   }
 
   if (command === "foundation") {
-    if (argv[1] !== "audit") return expectationUsage();
+    if (argv[1] !== "audit") {
+      return expectationUsage();
+    }
     const knownFlags = new Set(["--json", "--root"]);
     for (let index = 2; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--root") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -172,13 +205,19 @@ export function entryMain(argv = process.argv.slice(2)): number {
   }
 
   if (command === "workflow-profile") {
-    if (argv[1] !== "audit") return expectationUsage();
+    if (argv[1] !== "audit") {
+      return expectationUsage();
+    }
     const knownFlags = new Set(["--json", "--root"]);
     for (let index = 2; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--root") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -190,7 +229,9 @@ export function entryMain(argv = process.argv.slice(2)): number {
 
   if (command === "repository") {
     const action = argv[1];
-    if (action !== "metadata" && action !== "evidence") return expectationUsage();
+    if (action !== "metadata" && action !== "evidence") {
+      return expectationUsage();
+    }
     const knownFlags = new Set(
       action === "evidence"
         ? ["--json", "--root", "--validation-report", "--contract-report"]
@@ -198,9 +239,13 @@ export function entryMain(argv = process.argv.slice(2)): number {
     );
     for (let index = 2; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--root" || value === "--validation-report" || value === "--contract-report") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -218,13 +263,19 @@ export function entryMain(argv = process.argv.slice(2)): number {
 
   if (command === "fleet") {
     const action = argv[1];
-    if (action !== "audit" && action !== "readiness") return expectationUsage();
+    if (action !== "audit" && action !== "readiness") {
+      return expectationUsage();
+    }
     const knownFlags = new Set(["--json", "--root"]);
     for (let index = 2; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--root") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -236,7 +287,9 @@ export function entryMain(argv = process.argv.slice(2)): number {
 
   if (command === "pr" && argv[1] === "auto-merge") {
     const prNumber = Number(argv[2]);
-    if (!Number.isInteger(prNumber) || prNumber <= 0) return expectationUsage();
+    if (!Number.isInteger(prNumber) || prNumber <= 0) {
+      return expectationUsage();
+    }
     const knownFlags = new Set([
       "--json",
       "--expected-head",
@@ -246,19 +299,24 @@ export function entryMain(argv = process.argv.slice(2)): number {
     ]);
     for (let index = 3; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (
         value === "--expected-head" ||
         value === "--expected-base" ||
         value === "--merge-method"
       ) {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
     const mergeMethod = option(argv, "merge-method");
-    if (mergeMethod && !["squash", "merge", "rebase"].includes(mergeMethod))
+    if (mergeMethod && !["squash", "merge", "rebase"].includes(mergeMethod)) {
       return expectationUsage();
+    }
     const result = activatePullRequestAutoMerge(repositoryRoot(), prNumber, {
       expectedHeadSha: option(argv, "expected-head"),
       expectedBaseSha: option(argv, "expected-base"),
@@ -271,13 +329,19 @@ export function entryMain(argv = process.argv.slice(2)): number {
 
   if (command === "pr" && argv[1] === "eligibility") {
     const prNumber = Number(argv[2]);
-    if (!Number.isInteger(prNumber) || prNumber <= 0) return expectationUsage();
+    if (!Number.isInteger(prNumber) || prNumber <= 0) {
+      return expectationUsage();
+    }
     const knownFlags = new Set(["--json", "--expected-head", "--expected-base"]);
     for (let index = 3; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--expected-head" || value === "--expected-base") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
@@ -305,7 +369,9 @@ export function entryMain(argv = process.argv.slice(2)): number {
   const compact = argv.includes("--json");
   let result: ExpectationEnvelope | CalibrationEnvelope;
   if (command === "calibration") {
-    if (argv.slice(1).some((value) => value !== "--json")) return expectationUsage();
+    if (argv.slice(1).some((value) => value !== "--json")) {
+      return expectationUsage();
+    }
     result = calibrationCommand(root);
   } else if (command === "findings") {
     const onlyNew = argv.includes("--new");
@@ -314,17 +380,23 @@ export function entryMain(argv = process.argv.slice(2)): number {
     const unknown = argv
       .slice(1)
       .filter((value) => !["--new", "--baseline", "--all", "--json"].includes(value));
-    if (unknown.length > 0 || (onlyNew && onlyBaseline)) return expectationUsage();
+    if (unknown.length > 0 || (onlyNew && onlyBaseline)) {
+      return expectationUsage();
+    }
     const state: FindingState | undefined = onlyNew ? "new" : onlyBaseline ? "baseline" : undefined;
     result = findingsCommand(root, { state, includeSuppressed });
   } else if (command === "finding") {
     if (argv[1] === "verify") {
       const id = argv[2];
-      if (!id || argv.slice(3).some((value) => value !== "--json")) return expectationUsage();
+      if (!id || argv.slice(3).some((value) => value !== "--json")) {
+        return expectationUsage();
+      }
       result = verifyFinding(root, id);
     } else {
       const id = argv[1];
-      if (!id || argv.slice(2).some((value) => value !== "--json")) return expectationUsage();
+      if (!id || argv.slice(2).some((value) => value !== "--json")) {
+        return expectationUsage();
+      }
       result = findingCommand(root, id);
     }
   } else if (command === "defer") {
@@ -333,24 +405,36 @@ export function entryMain(argv = process.argv.slice(2)): number {
     const knownFlags = new Set(["--json", "--reason"]);
     for (let index = 2; index < argv.length; index += 1) {
       const value = argv[index]!;
-      if (!value.startsWith("--") || !knownFlags.has(value)) return expectationUsage();
+      if (!value.startsWith("--") || !knownFlags.has(value)) {
+        return expectationUsage();
+      }
       if (value === "--reason") {
-        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) return expectationUsage();
+        if (!argv[index + 1] || argv[index + 1]!.startsWith("--")) {
+          return expectationUsage();
+        }
         index += 1;
       }
     }
-    if (!id || !reason) return expectationUsage();
+    if (!id || !reason) {
+      return expectationUsage();
+    }
     result = deferFinding(root, id, reason);
   } else if (command === "resume") {
     const id = argv[1];
-    if (!id || argv.slice(2).some((value) => value !== "--json")) return expectationUsage();
+    if (!id || argv.slice(2).some((value) => value !== "--json")) {
+      return expectationUsage();
+    }
     result = resumeFinding(root, id);
   } else if (command === "baseline") {
-    if (argv.slice(1).some((value) => value !== "--json")) return expectationUsage();
+    if (argv.slice(1).some((value) => value !== "--json")) {
+      return expectationUsage();
+    }
     result = baselineFindings(root);
   } else {
     const id = argv[1];
-    if (!id || argv.slice(2).some((value) => value !== "--json")) return expectationUsage();
+    if (!id || argv.slice(2).some((value) => value !== "--json")) {
+      return expectationUsage();
+    }
     result = scaffoldFinding(root, id);
   }
 
@@ -359,4 +443,6 @@ export function entryMain(argv = process.argv.slice(2)): number {
 }
 
 const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
-if (import.meta.url === entry) process.exitCode = entryMain();
+if (import.meta.url === entry) {
+  process.exitCode = entryMain();
+}
