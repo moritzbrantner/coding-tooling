@@ -695,75 +695,81 @@ export function prepareConventionAdoption(
   if (manifestHash !== null) before[manifestName] = manifestHash;
   if (lockHash !== null) before[lockName] = lockHash;
 
-  const groups = [...candidates, { id: "refresh-conventions", modules: [] }].flatMap((candidate) => {
-    const additions = candidate.modules.filter((module) => !resolved.includes(module));
-    if (additions.length === 0 && (candidate.id !== "refresh-conventions" || !existing)) return [];
-    const requested = resolveRequestedModules(source.registry, [...selected, ...additions]);
-    const snapshot = buildSnapshot(source.root, source.registry, requested);
-    const consumer: ConsumerManifest = {
-      schemaVersion: 1,
-      registry: "coding-agent-conventions",
-      modules: requested,
-    };
-    const desiredLock: ConventionLock = {
-      schemaVersion: 2,
-      requestedModules: requested,
-      resolvedModules: snapshot.resolvedModules,
-      files: snapshotHashes(snapshot),
-    };
-    const after: Record<string, string> = Object.fromEntries(
-      Object.entries(desiredLock.files).map(([path, digest]) => [`${installDirectory}/${path}`, digest]),
-    );
-    after[manifestName] =
-      additions.length === 0 && manifestHash !== null
-        ? manifestHash
-        : hash(`${JSON.stringify(consumer, null, 2)}\n`);
-    after[lockName] = hash(`${JSON.stringify(desiredLock, null, 2)}\n`);
-    const changes: AdoptionFileChange[] = hashDiff(before, after).map((path) => ({
-      path,
-      beforeSha256: before[path] ?? null,
-      afterSha256: after[path] ?? null,
-    }));
-    if (changes.length === 0) return [];
-    const preview = {
-      id: candidate.id,
-      additions,
-      requestedModules: requested,
-      resolvedModules: snapshot.resolvedModules,
-      sourceRoot: source.root,
-      sourceRevision: snapshot.sourceRevision,
-      changes,
-    };
-    return [
-      {
-        preview,
-        apply: () => {
-          if (
-            adoptionFileHash(manifestPath) !== manifestHash ||
-            adoptionFileHash(lockPath) !== lockHash ||
-            hashDiff(current, adoptionCacheHashes(installRoot)).length > 0
-          ) {
-            throw new Error("Convention destinations changed after planning");
-          }
-          for (const path of snapshot.files.keys()) {
-            const destination = managedDestination(installRoot, path);
-            adoptionFileHash(destination);
-            let parent = dirname(destination);
-            while (parent !== installRoot) {
-              const entry = lstatSync(parent, { throwIfNoEntry: false });
-              if (entry && !entry.isDirectory()) {
-                throw new Error(`Unsafe convention destination: ${parent}`);
-              }
-              parent = dirname(parent);
+  const groups = [...candidates, { id: "refresh-conventions", modules: [] }].flatMap(
+    (candidate) => {
+      const additions = candidate.modules.filter((module) => !resolved.includes(module));
+      if (additions.length === 0 && (candidate.id !== "refresh-conventions" || !existing))
+        return [];
+      const requested = resolveRequestedModules(source.registry, [...selected, ...additions]);
+      const snapshot = buildSnapshot(source.root, source.registry, requested);
+      const consumer: ConsumerManifest = {
+        schemaVersion: 1,
+        registry: "coding-agent-conventions",
+        modules: requested,
+      };
+      const desiredLock: ConventionLock = {
+        schemaVersion: 2,
+        requestedModules: requested,
+        resolvedModules: snapshot.resolvedModules,
+        files: snapshotHashes(snapshot),
+      };
+      const after: Record<string, string> = Object.fromEntries(
+        Object.entries(desiredLock.files).map(([path, digest]) => [
+          `${installDirectory}/${path}`,
+          digest,
+        ]),
+      );
+      after[manifestName] =
+        additions.length === 0 && manifestHash !== null
+          ? manifestHash
+          : hash(`${JSON.stringify(consumer, null, 2)}\n`);
+      after[lockName] = hash(`${JSON.stringify(desiredLock, null, 2)}\n`);
+      const changes: AdoptionFileChange[] = hashDiff(before, after).map((path) => ({
+        path,
+        beforeSha256: before[path] ?? null,
+        afterSha256: after[path] ?? null,
+      }));
+      if (changes.length === 0) return [];
+      const preview = {
+        id: candidate.id,
+        additions,
+        requestedModules: requested,
+        resolvedModules: snapshot.resolvedModules,
+        sourceRoot: source.root,
+        sourceRevision: snapshot.sourceRevision,
+        changes,
+      };
+      return [
+        {
+          preview,
+          apply: () => {
+            if (
+              adoptionFileHash(manifestPath) !== manifestHash ||
+              adoptionFileHash(lockPath) !== lockHash ||
+              hashDiff(current, adoptionCacheHashes(installRoot)).length > 0
+            ) {
+              throw new Error("Convention destinations changed after planning");
             }
-          }
-          const result = materialize(root, snapshot);
-          if (additions.length > 0) writeJson(manifestPath, consumer);
-          return materializationData(result);
+            for (const path of snapshot.files.keys()) {
+              const destination = managedDestination(installRoot, path);
+              adoptionFileHash(destination);
+              let parent = dirname(destination);
+              while (parent !== installRoot) {
+                const entry = lstatSync(parent, { throwIfNoEntry: false });
+                if (entry && !entry.isDirectory()) {
+                  throw new Error(`Unsafe convention destination: ${parent}`);
+                }
+                parent = dirname(parent);
+              }
+            }
+            const result = materialize(root, snapshot);
+            if (additions.length > 0) writeJson(manifestPath, consumer);
+            return materializationData(result);
+          },
         },
-      },
-    ];
-  });
+      ];
+    },
+  );
   return {
     selected,
     installed: lock?.resolvedModules ?? [],

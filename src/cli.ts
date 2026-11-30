@@ -249,9 +249,8 @@ export function main(argv = process.argv.slice(2)): number {
     const valueFlags = new Set(["root", "conventions-root", "registry", "approval"]);
     if (
       (action !== "plan" && action !== "apply") ||
-      Object.entries(options).some(
-        ([key, value]) =>
-          key === "json" ? value !== true : !valueFlags.has(key) || typeof value !== "string",
+      Object.entries(options).some(([key, value]) =>
+        key === "json" ? value !== true : !valueFlags.has(key) || typeof value !== "string",
       ) ||
       (action === "plan" && (positional.length !== 1 || options.approval !== undefined)) ||
       (action === "apply" && (positional.length !== 2 || !stringOption(options, "approval")))

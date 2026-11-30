@@ -221,12 +221,17 @@ export function adoptionCommand(
       return result("failed", data, [
         {
           code: "adoption-approval-stale",
-          message: "Select a current migration group and its exact approval hash from adoption plan",
+          message:
+            "Select a current migration group and its exact approval hash from adoption plan",
         },
       ]);
     }
     const applied = group.apply();
-    return result("passed", { group: plan.id, applied, validation: "not-run" }, instructions.review);
+    return result(
+      "passed",
+      { group: plan.id, applied, validation: "not-run" },
+      instructions.review,
+    );
   } catch (error) {
     return result("error", {}, [
       {

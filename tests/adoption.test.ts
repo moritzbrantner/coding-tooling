@@ -153,7 +153,9 @@ describe("explicit repository adoption", () => {
       expect(result.diagnostics).toContainEqual(
         expect.objectContaining({ code: "adoption-agents-review", path: "AGENTS.md" }),
       );
-      expect(result.data.groups).not.toContainEqual(expect.objectContaining({ id: "instructions" }));
+      expect(result.data.groups).not.toContainEqual(
+        expect.objectContaining({ id: "instructions" }),
+      );
       expect(existsSync(join(root, "AGENTS.md"))).toBe(false);
     });
   });
