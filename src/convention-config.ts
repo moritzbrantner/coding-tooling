@@ -452,6 +452,32 @@ function assertPortableOxfmtRepositoryConfig(config: RepositoryToolConfig): void
   }
 }
 
+/**
+ * oxlint does not inherit `ignorePatterns` through `extends`, and they are relative to the config
+ * file, so the composed temp config cannot carry them. When the repository config lives in the
+ * component directory (the tool's working directory), pass them as `--ignore-pattern` flags, which
+ * keep the same base; elsewhere refuse rather than change their path semantics.
+ */
+function oxlintIgnoreFlags(
+  root: string,
+  component: Component,
+  config: RepositoryToolConfig,
+): string[] {
+  const patterns = config.value.ignorePatterns;
+  if (!config.path || patterns === undefined) {
+    return [];
+  }
+  if (!Array.isArray(patterns) || !patterns.every((item) => typeof item === "string")) {
+    throw new Error(`${config.path} ignorePatterns must be an array of strings`);
+  }
+  if (dirname(resolve(config.path)) !== resolve(componentDirectory(root, component))) {
+    throw new Error(
+      `Oxlint repository config ${config.path} uses path-sensitive field ignorePatterns outside the component directory; convention composition refuses to change its path semantics`,
+    );
+  }
+  return patterns.map((pattern) => `--ignore-pattern=${pattern}`);
+}
+
 function packageScriptName(command: string[]): string | undefined {
   const manager = basename(command[0] ?? "");
   if (manager !== "bun" && manager !== "npm" && manager !== "pnpm" && manager !== "yarn") {
@@ -602,8 +628,13 @@ function effectiveConfigPath(tool: SupportedTool, config: Record<string, unknown
   return path;
 }
 
-function commandWithConfig(command: string[], tool: SupportedTool, configPath: string): string[] {
-  const flags = ["--config", configPath, "--disable-nested-config"];
+function commandWithConfig(
+  command: string[],
+  tool: SupportedTool,
+  configPath: string,
+  extraFlags: string[] = [],
+): string[] {
+  const flags = ["--config", configPath, "--disable-nested-config", ...extraFlags];
   const toolIndex = command.findIndex((token) => tokenIsTool(token, tool));
   if (toolIndex >= 0) {
     if (command.slice(toolIndex + 1).some(tokenSelectsConfig)) {
@@ -678,6 +709,7 @@ export function applyConventionConfigurations(root: string, components: Componen
         original,
         tool,
         effectiveConfigPath(tool, effective),
+        tool === "oxlint" ? oxlintIgnoreFlags(root, component, repositoryConfig) : [],
       );
     }
     return { ...component, capabilities };
