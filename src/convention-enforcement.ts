@@ -324,6 +324,27 @@ function resultStatus(status: number, error?: string): ResultStatus {
   return error ? "error" : status === 0 ? "passed" : "failed";
 }
 
+/**
+ * Convention rules run with a generated config outside the repository, so oxlint would not see the
+ * component's own `.oxlintrc.json` ignore boundary (for example test fixtures). Its patterns are
+ * relative to the component root, which is also the oxlint working directory, so they carry over
+ * unchanged as `--ignore-pattern` arguments.
+ */
+function repositoryIgnoreArgs(componentRoot: string): string[] {
+  const path = join(componentRoot, ".oxlintrc.json");
+  if (!existsSync(path)) return [];
+  try {
+    const patterns = (JSON.parse(readFileSync(path, "utf8")) as { ignorePatterns?: unknown })
+      .ignorePatterns;
+    if (!Array.isArray(patterns)) return [];
+    return patterns
+      .filter((pattern): pattern is string => typeof pattern === "string" && pattern.length > 0)
+      .map((pattern) => `--ignore-pattern=${pattern}`);
+  } catch {
+    return [];
+  }
+}
+
 function runOxlint(
   root: string,
   component: Component,
@@ -347,7 +368,14 @@ function runOxlint(
   const config = join(temporary, "config.json");
   try {
     writeFileSync(config, `${JSON.stringify(enforcement.config, null, 2)}\n`);
-    const command = [oxlint, "--config", config, ...extraArgs, "."];
+    const command = [
+      oxlint,
+      "--config",
+      config,
+      ...repositoryIgnoreArgs(componentRoot),
+      ...extraArgs,
+      ".",
+    ];
     const outcome = runCommand(command[0], command.slice(1), componentRoot);
     return {
       ruleId,

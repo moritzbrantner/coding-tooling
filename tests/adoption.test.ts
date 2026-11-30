@@ -872,6 +872,25 @@ describe("adoption enforcement preview", () => {
     });
   });
 
+  test("enforcement honours the repository's oxlint ignore boundary", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      write(root, "src/index.ts", "export function f(): void {}\n");
+      write(root, "fixtures/sample/index.ts", "export function g(): void {\n  debugger;\n}\n");
+      const preview = () =>
+        (
+          planResult(root, source).data.groups as (Plan & {
+            newEnforcement: { ruleId: string; status: string; violations: number | null }[];
+          })[]
+        )
+          .find((item) => item.id === "technology-conventions")!
+          .newEnforcement.find((item) => item.ruleId === "TS-002");
+      expect(preview()).toMatchObject({ status: "failed", violations: 1 });
+      write(root, ".oxlintrc.json", JSON.stringify({ ignorePatterns: ["fixtures/**"] }));
+      expect(preview()).toMatchObject({ status: "passed", violations: 0 });
+    });
+  });
+
   test("apply explains convention groups blocked by its own uncommitted selection", () => {
     fixture((root, source) => {
       enforcedFixture(root, source);
