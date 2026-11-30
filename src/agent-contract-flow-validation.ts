@@ -34,6 +34,7 @@ function readJson(path: string, label: string): JsonObject {
     }
     throw new Error(
       `${label} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 }

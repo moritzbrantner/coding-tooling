@@ -198,7 +198,7 @@ function usage(): never {
   coding-tooling conformance [--config <path>] [--json]
   coding-tooling bootstrap <plan|apply> [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling adoption plan [--root <path>] [--target <path> ...] [--proposal <file>] [--conventions-root <path>] [--registry <path>] [--json]
-  coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--tier <name> | --skip-validation] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--normalize] [--tier <name> | --skip-validation] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling adoption portfolio (--fleet-root <dir> | --repo <path> ...) [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling environment <fingerprint|verify> [--profile <default|source-development>] [--json]
   coding-tooling environment generate [--check] [--json]
@@ -302,7 +302,7 @@ export function main(argv = process.argv.slice(2)): number {
     if (
       !allowed ||
       Object.entries(options).some(([key, value]) =>
-        key === "json" || (key === "skip-validation" && action === "apply")
+        key === "json" || ((key === "skip-validation" || key === "normalize") && action === "apply")
           ? value !== true
           : !allowed.has(key) ||
             (typeof value !== "string" && !(repeatable.has(key) && Array.isArray(value))),
@@ -329,6 +329,7 @@ export function main(argv = process.argv.slice(2)): number {
         targets: stringOptions(options, "target"),
         proposalPath: stringOption(options, "proposal"),
         validate: options["skip-validation"] !== true,
+        normalize: options.normalize === true,
         tier: stringOption(options, "tier"),
       });
     }

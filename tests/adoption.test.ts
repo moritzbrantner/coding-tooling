@@ -369,6 +369,24 @@ describe("explicit repository adoption: instruction inventory", () => {
     });
   });
 
+  test("bounds per-boundary chains in very large monorepos", () => {
+    fixture((root, source) => {
+      write(root, "AGENTS.md", "# Root\n");
+      write(root, "CLAUDE.md", "@AGENTS.md\n");
+      for (let index = 0; index < 52; index += 1) {
+        write(root, `packages/p${index}/package.json`, JSON.stringify({ name: `p${index}` }));
+      }
+      write(root, "packages/p7/AGENTS.md", "# P7\n\n- Local rule.\n");
+      write(root, "packages/p7/CLAUDE.md", "@AGENTS.md\n");
+      const result = planResult(root, source);
+      const chains = (result.data.instructions as { chains: { id: string }[] }).chains;
+      expect(chains.map((entry) => entry.id)).toEqual(["repository", "boundary:packages/p7"]);
+      expect(codes(result)).toContain("adoption-discovery-bounded ");
+      const requested = planResult(root, source, { targets: ["packages/p3"] });
+      expect(chain(requested, "requested")).toEqual(["AGENTS.md", "CLAUDE.md"]);
+    });
+  });
+
   test("resolves inherited chains for sibling and cross-boundary tasks and flags inherited duplicates", () => {
     fixture((root, source) => {
       const invariant = "- Never write migrations by hand; generate them from the schema.\n";
@@ -951,6 +969,51 @@ describe("adoption enforcement preview", () => {
       write(root, ".oxlintrc.json", JSON.stringify({ ignorePatterns: ["fixtures/**"] }));
       expect(preview()).toMatchObject({ status: "passed", violations: 0 });
     });
+  });
+
+  test("apply --normalize runs the repository autofixers before validation", () => {
+    for (const normalize of [false, true]) {
+      fixture((root, source) => {
+        enforcedFixture(root, source);
+        const registry = JSON.parse(read(source, "registry/registry.json"));
+        registry.modules.typescript.assets = ["technologies/typescript/TS-002.json"];
+        write(source, "registry/registry.json", JSON.stringify(registry));
+        write(root, "src/index.ts", "export function f(): void {}\n");
+        write(
+          root,
+          "package.json",
+          JSON.stringify({
+            name: "web",
+            scripts: { "format:check": "oxfmt --check .", "format:write": "oxfmt ." },
+          }),
+        );
+        write(
+          root,
+          ".coding-tooling.json",
+          JSON.stringify({ schemaVersion: 1, tiers: { fast: ["format:check"] } }),
+        );
+        write(root, "src/messy.ts", "export const value   =  {a:1};\n");
+        write(root, ".gitignore", "node_modules/\n");
+        symlinkSync(
+          realpathSync(join(import.meta.dir, "../node_modules/.bin/oxfmt")),
+          join(root, "node_modules/.bin/oxfmt"),
+        );
+        commitAll(root);
+        const technology = group(root, source, "technology-conventions")!;
+        const result = apply(root, source, technology, { validate: true, normalize });
+        const followUp = result.data.followUp as string[];
+        if (normalize) {
+          expect(result.data.normalization).toMatchObject({ status: "passed", changed: true });
+          expect(read(root, "src/messy.ts")).toBe("export const value = { a: 1 };\n");
+          expect(result.data.validation).toMatchObject({ status: "passed" });
+          expect(followUp.join("\n")).not.toContain("coding-tooling normalize");
+        } else {
+          expect(result.data.normalization).toBeUndefined();
+          expect(result.data.validation).toMatchObject({ status: "failed" });
+          expect(followUp[0]).toContain("coding-tooling normalize");
+        }
+      });
+    }
   });
 
   test("apply explains convention groups blocked by its own uncommitted selection", () => {
