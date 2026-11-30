@@ -3,9 +3,9 @@
   "kind": "coding-tooling-test-coverage-snapshot",
   "repository": {
     "fullName": "moritzbrantner/coding-tooling",
-    "revision": "7dc67cde199ed1b6c41b27c82310a7ec20844189"
+    "revision": "4e92455ab0b43dcbfc07a0c352d280dd158464d6"
   },
-  "generatedAt": "2026-11-30T00:46:25.000Z",
+  "generatedAt": "2026-11-30T11:05:37.000Z",
   "producer": {
     "id": "coding-tooling",
     "protocolVersion": 1
@@ -16,15 +16,15 @@
   },
   "coverage": {
     "lines": {
-      "covered": 35031,
-      "total": 42042,
-      "percent": 83.32
+      "covered": 36278,
+      "total": 43390,
+      "percent": 83.61
     },
     "statements": null,
     "functions": {
-      "covered": 3626,
-      "total": 3900,
-      "percent": 92.97
+      "covered": 3771,
+      "total": 4049,
+      "percent": 93.13
     },
     "branches": null
   }
