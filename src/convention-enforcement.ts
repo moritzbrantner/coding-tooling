@@ -606,6 +606,12 @@ function bunDefault(
   return builtinResult(ruleId, check, failures);
 }
 
+const viteBuiltinEnvKeys = new Set(["BASE_URL", "DEV", "MODE", "PROD", "SSR"]);
+
+function hasNonViteReference(content: string, key: string): boolean {
+  return new RegExp(`\\b(?:process|Bun)\\.env\\.${key}\\b|["']${key}["']`).test(content);
+}
+
 function envKeysFromSource(content: string): string[] {
   const expressions = [
     /\b(?:process|Bun)\.env\.([A-Z][A-Z0-9_]*)/g,
@@ -618,6 +624,12 @@ function envKeysFromSource(content: string): string[] {
   for (const expression of expressions) {
     for (const match of content.matchAll(expression)) {
       keys.add(match[1]);
+    }
+  }
+  // Vite defines these on import.meta.env itself; they are not repository environment contract.
+  for (const match of content.matchAll(/\bimport\.meta\.env\.([A-Z][A-Z0-9_]*)/g)) {
+    if (viteBuiltinEnvKeys.has(match[1]) && !hasNonViteReference(content, match[1])) {
+      keys.delete(match[1]);
     }
   }
   return [...keys].filter((key) => !isAmbientEnvironmentKey(key));

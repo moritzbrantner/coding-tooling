@@ -88,7 +88,7 @@ describe("installed convention enforcement", () => {
     const root = repository();
     writeFileSync(
       join(root, "src", "ambient.ts"),
-      "export const ci = process.env.CI;\nexport const home = process.env.HOME;\nexport const nodeEnv = process.env.NODE_ENV;\nexport const nextPhase = process.env.NEXT_PHASE;\nexport const config = process.env.XDG_CONFIG_HOME;\nexport const extensions = process.env.PATHEXT;\n",
+      "export const ci = process.env.CI;\nexport const home = process.env.HOME;\nexport const nodeEnv = process.env.NODE_ENV;\nexport const nextPhase = process.env.NEXT_PHASE;\nexport const config = process.env.XDG_CONFIG_HOME;\nexport const extensions = process.env.PATHEXT;\nexport const dev = import.meta.env.DEV && import.meta.env.MODE;\n",
     );
     writeFileSync(
       join(root, "src", "ambient.rs"),
@@ -102,6 +102,9 @@ describe("installed convention enforcement", () => {
       join(root, "src", "ambient.ts"),
       "export const ci = process.env.CI;\nexport const api = process.env.API_URL;\n",
     );
+    expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
+
+    writeFileSync(join(root, "src", "ambient.ts"), "export const mode = process.env.MODE;\n");
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
   });
 

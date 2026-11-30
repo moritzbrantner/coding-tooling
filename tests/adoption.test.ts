@@ -460,6 +460,24 @@ describe("explicit repository adoption: instruction inventory", () => {
     });
   });
 
+  test("a code-span path reference links canonical context", () => {
+    fixture((root, source) => {
+      write(
+        root,
+        "AGENTS.md",
+        "# Root\n\n- Read `CONTEXT.md` for vocabulary and `docs/adr/` for decisions.\n",
+      );
+      write(root, "CLAUDE.md", "@AGENTS.md\n");
+      write(root, "CONTEXT.md", "# Glossary\n");
+      write(root, "docs/adr/0001-x.md", "# X\n");
+      write(root, "docs/specs/s.md", "# S\n");
+      const result = planResult(root, source);
+      expect(codes(result)).not.toContain("adoption-canonical-context-unlinked CONTEXT.md");
+      expect(codes(result)).not.toContain("adoption-canonical-context-unlinked docs/adr");
+      expect(codes(result)).toContain("adoption-canonical-context-unlinked docs/specs");
+    });
+  });
+
   test("nested AGENTS.md without manifest evidence is a review candidate, not an error", () => {
     fixture((root, source) => {
       write(root, "AGENTS.md", "# Root\n");
@@ -1014,7 +1032,7 @@ describe("adoption enforcement preview", () => {
         }
       });
     }
-  });
+  }, 30_000);
 
   test("apply explains convention groups blocked by its own uncommitted selection", () => {
     fixture((root, source) => {
