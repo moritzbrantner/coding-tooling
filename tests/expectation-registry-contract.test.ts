@@ -7,7 +7,7 @@ import {
   dotNetAssignabilityFindings,
   typeScriptAssignabilityFindings,
 } from "../src/expectation-analysis-detector.ts";
-import type { DetectorContext } from "../src/expectation-package-context.ts";
+import { type DetectorContext, createDetectorContext } from "../src/expectation-package-context.ts";
 import type { RawFinding } from "../src/expectation-detector-types.ts";
 import { expectationDescriptors, expectationRegistry } from "../src/expectation-detectors.ts";
 import {
@@ -26,7 +26,6 @@ import {
   missingRequiredCapabilityFindings,
   missingTypeScriptConfigFindings,
 } from "../src/expectation-package-detectors.ts";
-import { createDetectorContext } from "../src/expectation-package-context.ts";
 import { missingCargoTargetPathFindings } from "../src/expectation-rust-detector.ts";
 import { missingRustTestFindings } from "../src/expectation-rust-test-detector.ts";
 import {

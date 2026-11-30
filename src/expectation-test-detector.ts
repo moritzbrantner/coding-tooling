@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 
 import type { FindingScaffold } from "./expectation-model.ts";
-import type { PackageInfo, DetectorContext } from "./expectation-package-context.ts";
-import { normalizePath } from "./expectation-package-context.ts";
+import {
+  type PackageInfo,
+  type DetectorContext,
+  normalizePath,
+} from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
 import { relativePosix } from "./shared.ts";
 

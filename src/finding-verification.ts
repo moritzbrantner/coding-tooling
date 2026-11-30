@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import type { ExpectationEnvelope } from "./expectation-model.ts";
-import { findingIdPattern } from "./expectation-model.ts";
+import { type ExpectationEnvelope, findingIdPattern } from "./expectation-model.ts";
 import { analyzeExpectations, findingCommand } from "./expectations.ts";
 import {
   sourceWorktreeState,

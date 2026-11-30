@@ -3,10 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { findingCommand } from "../src/expectations.ts";
+import { findingCommand, analyzeExpectations } from "../src/expectations.ts";
 import { verifyFinding } from "../src/finding-verification.ts";
 import { sourceRevision } from "../src/source-context.ts";
-import { analyzeExpectations } from "../src/expectations.ts";
 import { runCommand } from "../src/shared.ts";
 
 const roots: string[] = [];

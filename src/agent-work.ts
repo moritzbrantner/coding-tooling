@@ -13,8 +13,13 @@ import {
 import { expectedEnvironmentFingerprint } from "./environment-fingerprint.ts";
 import { findingsCommand } from "./expectations.ts";
 import { parseAuthorityBoundaries } from "./fleet-authority-graph.ts";
-import type { Capability, Diagnostic, ResultEnvelope, ResultStatus } from "./model.ts";
-import { capabilities } from "./model.ts";
+import {
+  type Capability,
+  type Diagnostic,
+  type ResultEnvelope,
+  type ResultStatus,
+  capabilities,
+} from "./model.ts";
 import { collectTestDiscoveryEvidence, isolatedTestCommand } from "./test-discovery-evidence.ts";
 import {
   collectTestExecutionEvidence,
