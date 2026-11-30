@@ -401,7 +401,10 @@ function runPass(
       stderr: executed.stderr,
       error: executed.error,
     });
-    if (status !== "passed") {
+    // A fixer that exits non-zero (typically `lint --fix` with unfixable violations left) still
+    // applied its fixes; keep running the remaining normalizers (e.g. the formatter) so the
+    // pass reports everything it could normalize. Only a command that could not run stops it.
+    if (status === "error") {
       break;
     }
   }
