@@ -20,6 +20,11 @@ import { repositoryFoundationRecommendation } from "./bootstrap.ts";
 import { prepareConventionAdoption } from "./convention-registry.ts";
 import { resolveConventions } from "./conventions.ts";
 import { declaredComponents, loadConfig, runPlan } from "./core.ts";
+import {
+  installedEnforcementRuleIds,
+  previewConventionEnforcement,
+  type EnforcementPreview,
+} from "./convention-enforcement.ts";
 import { foundationAudit } from "./foundation-audit.ts";
 import type {
   Component,
@@ -48,11 +53,15 @@ export type AdoptionOptions = {
   validate?: boolean;
   /** Validation tier used after apply. */
   tier?: string;
+  /** Run newly enforced oxlint/builtin rules read-only to preview violations (default true). */
+  previewEnforcement?: boolean;
 };
 
 type Group = {
   preview: { id: string } & Record<string, unknown>;
   apply: () => Record<string, unknown>;
+  /** Enforcement entries of a planned convention snapshot (not bound into the approval). */
+  enforcement?: unknown[];
 };
 
 export type AdoptionState = {
@@ -373,9 +382,41 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
     ]),
   );
 
-  const plans = groups.map(({ preview }) => ({
-    ...preview,
-    approval: digest(JSON.stringify({ root, preview })),
+  // Newly enforced rules per convention group: tool prerequisites and current violations.
+  const installedRules = new Set(installedEnforcementRuleIds(root));
+  const previews = new Map<Group, EnforcementPreview[]>();
+  for (const group of groups) {
+    if (!group.enforcement) continue;
+    const added = group.enforcement.filter(
+      (value) =>
+        typeof value === "object" &&
+        value !== null &&
+        !installedRules.has(String((value as { ruleId?: unknown }).ruleId)),
+    );
+    const preview = previewConventionEnforcement(root, components, added, {
+      run: options.previewEnforcement !== false,
+    });
+    previews.set(group, preview);
+    for (const rule of preview) {
+      if (rule.missingTools.length)
+        review.push({
+          code: "adoption-enforcement-prerequisite-missing",
+          path: group.preview.id,
+          message: `${rule.ruleId} needs ${rule.missingTools.join(", ")}, which is not installed; add it before applying ${group.preview.id}`,
+        });
+      if (rule.status === "failed")
+        review.push({
+          code: "adoption-enforcement-would-fail",
+          path: group.preview.id,
+          message: `Applying ${group.preview.id} enforces ${rule.ruleId}, which currently reports ${rule.violations} violation(s)`,
+        });
+    }
+  }
+
+  const plans = groups.map((group) => ({
+    ...group.preview,
+    ...(previews.has(group) ? { newEnforcement: previews.get(group) } : {}),
+    approval: digest(JSON.stringify({ root, preview: group.preview })),
   }));
   const data = {
     planVersion: ADOPTION_PLAN_VERSION,
@@ -447,15 +488,30 @@ export function adoptionCommand(
       ]);
     }
     const applied = group.apply();
-    const after = adoptionState(root, { ...options, proposalPath: undefined });
+    const after = adoptionState(root, {
+      ...options,
+      proposalPath: undefined,
+      previewEnforcement: false,
+    });
+    const afterConventions = after.data.conventions as { status: string; reason?: string };
+    const conventionsBlocked = afterConventions.status === "blocked";
     let validation: Record<string, unknown> = { status: "not-run" };
     let status: ResultStatus = "passed";
     if (options.validate !== false) {
       const tier = options.tier ?? "fast";
       const run = runPlan({ root, tier });
+      const results = Array.isArray(run.data.results)
+        ? (run.data.results as { capability?: string; component?: string; status?: string }[])
+        : [];
       validation = {
         status: run.status,
         tier,
+        failedChecks: results
+          .filter((check) => check.status !== "passed")
+          .map(
+            (check) =>
+              `${check.component ?? "repository"}:${check.capability ?? "unknown"} ${check.status}`,
+          ),
         diagnostics: run.diagnostics,
       };
       status = run.status === "error" ? "unavailable" : run.status;
@@ -467,8 +523,14 @@ export function adoptionCommand(
         applied,
         validation,
         remainingGroups: after.plans.map((remaining) => remaining.id),
+        ...(conventionsBlocked
+          ? { blockedGroups: { conventions: afterConventions.reason ?? "blocked" } }
+          : {}),
         followUp: [
           "git diff",
+          ...(conventionsBlocked
+            ? ["git commit (convention groups are re-planned only from committed selection files)"]
+            : []),
           `coding-tooling adoption plan --root ${root}`,
           ...(options.validate === false
             ? [`coding-tooling run --tier ${options.tier ?? "fast"}`]

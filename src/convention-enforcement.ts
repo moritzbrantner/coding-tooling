@@ -203,47 +203,62 @@ function validTechnologies(value: unknown): boolean {
   );
 }
 
+function parseEnforcement(value: unknown): ConventionEnforcement | undefined {
+  if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.ruleId !== "string") return;
+  const enforcement = value.enforcement;
+  if (!isRecord(enforcement) || typeof enforcement.kind !== "string") return;
+  // Older managed convention snapshots still contain this retired check.
+  if (value.ruleId === "GIT-004" && enforcement.check === "ci-action-pins") return;
+
+  if (enforcement.kind === "capability") {
+    if (
+      typeof enforcement.capability !== "string" ||
+      !capabilities.includes(enforcement.capability as Capability) ||
+      !Array.isArray(enforcement.tiers) ||
+      !enforcement.tiers.every((tier) => typeof tier === "string" && tier.length > 0)
+    ) {
+      return;
+    }
+  } else if (enforcement.kind === "oxlint") {
+    if (!isRecord(enforcement.config) || !validTechnologies(enforcement.technologies)) return;
+  } else if (enforcement.kind === "clippy") {
+    if (
+      !Array.isArray(enforcement.args) ||
+      !enforcement.args.every((arg) => typeof arg === "string") ||
+      !validTechnologies(enforcement.technologies)
+    ) {
+      return;
+    }
+  } else if (enforcement.kind === "builtin") {
+    if (!builtinChecks.has(String(enforcement.check))) return;
+  } else {
+    return;
+  }
+  return value as unknown as ConventionEnforcement;
+}
+
+function enforcementsFrom(values: unknown[]): ConventionEnforcement[] {
+  const byRule = new Map<string, ConventionEnforcement>();
+  for (const value of values) {
+    const parsed = parseEnforcement(value);
+    if (parsed) byRule.set(parsed.ruleId, parsed);
+  }
+  return [...byRule.values()].sort((left, right) => left.ruleId.localeCompare(right.ruleId));
+}
+
 function loadEnforcements(root: string): ConventionEnforcement[] {
   const installRoot = join(root, ".conventions", "modules");
   if (!existsSync(installRoot)) return [];
+  return enforcementsFrom(
+    walkFiles(installRoot, 20)
+      .filter((file) => file.endsWith(".json"))
+      .map((path) => readJson<unknown>(path)),
+  );
+}
 
-  const byRule = new Map<string, ConventionEnforcement>();
-  for (const path of walkFiles(installRoot, 20).filter((file) => file.endsWith(".json"))) {
-    const value = readJson<unknown>(path);
-    if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.ruleId !== "string") continue;
-    const enforcement = value.enforcement;
-    if (!isRecord(enforcement) || typeof enforcement.kind !== "string") continue;
-    // Older managed convention snapshots still contain this retired check.
-    if (value.ruleId === "GIT-004" && enforcement.check === "ci-action-pins") continue;
-
-    if (enforcement.kind === "capability") {
-      if (
-        typeof enforcement.capability !== "string" ||
-        !capabilities.includes(enforcement.capability as Capability) ||
-        !Array.isArray(enforcement.tiers) ||
-        !enforcement.tiers.every((tier) => typeof tier === "string" && tier.length > 0)
-      ) {
-        continue;
-      }
-    } else if (enforcement.kind === "oxlint") {
-      if (!isRecord(enforcement.config) || !validTechnologies(enforcement.technologies)) continue;
-    } else if (enforcement.kind === "clippy") {
-      if (
-        !Array.isArray(enforcement.args) ||
-        !enforcement.args.every((arg) => typeof arg === "string") ||
-        !validTechnologies(enforcement.technologies)
-      ) {
-        continue;
-      }
-    } else if (enforcement.kind === "builtin") {
-      if (!builtinChecks.has(String(enforcement.check))) continue;
-    } else {
-      continue;
-    }
-
-    byRule.set(value.ruleId, value as unknown as ConventionEnforcement);
-  }
-  return [...byRule.values()].sort((left, right) => left.ruleId.localeCompare(right.ruleId));
+/** Rule IDs whose enforcement is currently installed in the managed convention cache. */
+export function installedEnforcementRuleIds(root: string): string[] {
+  return loadEnforcements(root).map((item) => item.ruleId);
 }
 
 export function conventionRequiredCapabilities(root: string, tier: string): Capability[] {
@@ -846,4 +861,120 @@ export function runConventionChecks(
         ? "unavailable"
         : "passed";
   return { status, results, diagnostics };
+}
+
+export type EnforcementPreview = {
+  ruleId: string;
+  kind: string;
+  tools: string[];
+  missingTools: string[];
+  status: "passed" | "failed" | "unavailable" | "not-previewed" | "not-applicable";
+  violations: number | null;
+  sample: string[];
+};
+
+/**
+ * Read-only preview of what enforcing convention rules from a not-yet-installed snapshot would
+ * report today. Oxlint and builtin checks run without fixes; clippy and capability enforcement are
+ * only described because they need a build or a tier run.
+ */
+export function previewConventionEnforcement(
+  root: string,
+  components: Component[],
+  values: unknown[],
+  options: { run: boolean } = { run: true },
+): EnforcementPreview[] {
+  return enforcementsFrom(values).map((item) => {
+    const enforcement = item.enforcement;
+    const base = { ruleId: item.ruleId, kind: enforcement.kind };
+    if (enforcement.kind === "capability")
+      return {
+        ...base,
+        tools: [],
+        missingTools: [],
+        status: "not-previewed",
+        violations: null,
+        sample: [
+          `Requires capability ${enforcement.capability} in tiers ${enforcement.tiers.join(", ")}`,
+        ],
+      };
+    if (enforcement.kind === "builtin") {
+      if (!options.run)
+        return {
+          ...base,
+          tools: [],
+          missingTools: [],
+          status: "not-previewed",
+          violations: null,
+          sample: [],
+        };
+      const result = runBuiltin(root, components, item.ruleId, enforcement.check);
+      const lines = `${result.stdout ?? ""}${result.stderr ?? ""}`.split("\n").filter(Boolean);
+      return {
+        ...base,
+        tools: [],
+        missingTools: [],
+        status:
+          result.status === "passed"
+            ? "passed"
+            : result.status === "failed"
+              ? "failed"
+              : "unavailable",
+        violations: result.status === "failed" ? Math.max(lines.length, 1) : 0,
+        sample: lines.slice(0, 3),
+      };
+    }
+    const applicable = components.filter((component) =>
+      appliesTo(component, enforcement.technologies),
+    );
+    const typeAware =
+      enforcement.kind === "oxlint" &&
+      isRecord(enforcement.config.options) &&
+      enforcement.config.options.typeAware === true;
+    const tools =
+      enforcement.kind === "oxlint"
+        ? typeAware
+          ? ["oxlint", "oxlint-tsgolint"]
+          : ["oxlint"]
+        : ["cargo"];
+    const missingTools = tools.filter(
+      (tool) =>
+        tool !== "cargo" &&
+        !applicable.every((component) =>
+          executable(root, component.path === "." ? root : join(root, component.path), tool),
+        ),
+    );
+    if (!applicable.length)
+      return {
+        ...base,
+        tools,
+        missingTools: [],
+        status: "not-applicable",
+        violations: 0,
+        sample: [],
+      };
+    if (enforcement.kind === "clippy" || !options.run)
+      return {
+        ...base,
+        tools,
+        missingTools,
+        status: "not-previewed",
+        violations: null,
+        sample: [],
+      };
+    if (missingTools.length)
+      return { ...base, tools, missingTools, status: "unavailable", violations: null, sample: [] };
+    const errors = applicable.flatMap((component) => {
+      const result = runOxlint(root, component, item.ruleId, enforcement);
+      return `${result.stdout ?? ""}`.split("\n").filter((line) => / error /.test(line));
+    });
+    return {
+      ...base,
+      tools,
+      missingTools,
+      status: errors.length ? "failed" : "passed",
+      violations: errors.length,
+      sample: errors.slice(0, 3),
+    };
+  });
 }

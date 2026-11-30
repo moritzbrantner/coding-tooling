@@ -50,6 +50,7 @@ function fixture(run: (root: string, source: string, workspace: string) => void)
     );
     write(source, "technologies/rust/README.md", "## RUST-001 — Rust rule\n");
     write(source, "technologies/javascript/README.md", "## JS-001 — JavaScript rule\n");
+    write(source, "technologies/typescript/README.md", "## TS-001 — TypeScript rule\n");
     write(source, "conventions/dependencies.md", "## DEP-001 — Dependency rule\n");
     write(source, "conventions/environment.md", "## ENV-001 — Environment rule\n");
     write(source, "conventions/git.md", "## GIT-001 — Git rule\n");
@@ -62,6 +63,7 @@ function fixture(run: (root: string, source: string, workspace: string) => void)
           base: { sources: ["principles", "conventions/README.md"], dependencies: [] },
           rust: { sources: ["technologies/rust"], dependencies: ["base"] },
           javascript: { sources: ["technologies/javascript"], dependencies: ["base"] },
+          typescript: { sources: ["technologies/typescript"], dependencies: ["base"] },
           dependencies: { sources: ["conventions/dependencies.md"], dependencies: ["base"] },
           environment: { sources: ["conventions/environment.md"], dependencies: ["base"] },
           git: { sources: ["conventions/git.md"], dependencies: ["base"] },
@@ -774,5 +776,110 @@ describe("adoption portfolio", () => {
     const result = adoptionPortfolio({});
     expect(result.status).toBe("unavailable");
     expect(result.diagnostics[0]!.code).toBe("adoption-portfolio-empty");
+  });
+});
+
+describe("adoption enforcement preview", () => {
+  function enforcedFixture(root: string, source: string): void {
+    write(
+      source,
+      "technologies/typescript/TS-002.json",
+      JSON.stringify({
+        schemaVersion: 1,
+        ruleId: "TS-002",
+        enforcement: {
+          kind: "oxlint",
+          technologies: ["typescript"],
+          config: { categories: { correctness: "off" }, rules: { "no-debugger": "error" } },
+        },
+      }),
+    );
+    write(
+      source,
+      "technologies/typescript/TS-003.json",
+      JSON.stringify({
+        schemaVersion: 1,
+        ruleId: "TS-003",
+        enforcement: {
+          kind: "oxlint",
+          technologies: ["typescript"],
+          config: { options: { typeAware: true }, rules: {} },
+        },
+      }),
+    );
+    write(root, "package.json", JSON.stringify({ name: "web", scripts: { test: "bun test" } }));
+    const registry = JSON.parse(read(source, "registry/registry.json"));
+    registry.modules.typescript.assets = [
+      "technologies/typescript/TS-002.json",
+      "technologies/typescript/TS-003.json",
+    ];
+    write(source, "registry/registry.json", JSON.stringify(registry));
+    write(root, "tsconfig.json", JSON.stringify({ compilerOptions: { strict: true } }));
+    write(root, "src/index.ts", "export function f(): void {\n  debugger;\n}\n");
+    write(root, "AGENTS.md", "# Root\n");
+    write(root, "CLAUDE.md", "@AGENTS.md\n");
+    mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
+    symlinkSync(
+      realpathSync(join(import.meta.dir, "../node_modules/.bin/oxlint")),
+      join(root, "node_modules/.bin/oxlint"),
+    );
+  }
+
+  test("plan previews newly enforced rules and missing tool prerequisites", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      const result = planResult(root, source);
+      const technology = (
+        result.data.groups as (Plan & {
+          newEnforcement: {
+            ruleId: string;
+            status: string;
+            violations: number | null;
+            missingTools: string[];
+          }[];
+        })[]
+      ).find((item) => item.id === "technology-conventions")!;
+      expect(technology.newEnforcement).toContainEqual(
+        expect.objectContaining({ ruleId: "TS-002", status: "failed", violations: 1 }),
+      );
+      expect(technology.newEnforcement).toContainEqual(
+        expect.objectContaining({
+          ruleId: "TS-003",
+          status: "unavailable",
+          missingTools: ["oxlint-tsgolint"],
+        }),
+      );
+      expect(codes(result)).toContain("adoption-enforcement-would-fail technology-conventions");
+      expect(codes(result)).toContain(
+        "adoption-enforcement-prerequisite-missing technology-conventions",
+      );
+      // Preview counts are informative: fixing the code does not invalidate the approval.
+      write(root, "src/index.ts", "export function f(): void {}\n");
+      const fixed = (
+        planResult(root, source).data.groups as (Plan & {
+          newEnforcement: { ruleId: string; status: string }[];
+        })[]
+      ).find((item) => item.id === "technology-conventions")!;
+      expect(fixed.approval).toBe(technology.approval);
+      expect(fixed.newEnforcement).toContainEqual(
+        expect.objectContaining({ ruleId: "TS-002", status: "passed" }),
+      );
+    });
+  });
+
+  test("apply explains convention groups blocked by its own uncommitted selection", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      write(root, ".gitignore", "node_modules/\n");
+      commitAll(root);
+      const technology = group(root, source, "technology-conventions")!;
+      const result = apply(root, source, technology);
+      expect(result.status).toBe("passed");
+      expect(result.data.remainingGroups).toEqual([]);
+      expect(String((result.data.blockedGroups as { conventions: string }).conventions)).toContain(
+        "uncommitted",
+      );
+      expect((result.data.followUp as string[])[1]).toContain("git commit");
+    });
   });
 });
