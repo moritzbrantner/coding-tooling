@@ -1021,7 +1021,11 @@ describe("adoption enforcement preview", () => {
         const result = apply(root, source, technology, { validate: true, normalize });
         const followUp = result.data.followUp as string[];
         if (normalize) {
-          expect(result.data.normalization).toMatchObject({ status: "passed", changed: true });
+          expect(result.data.normalization).toMatchObject({
+            status: "passed",
+            changed: true,
+            normalizers: [".:format:check:oxfmt passed"],
+          });
           expect(read(root, "src/messy.ts")).toBe("export const value = { a: 1 };\n");
           expect(result.data.validation).toMatchObject({ status: "passed" });
           expect(followUp.join("\n")).not.toContain("coding-tooling normalize");

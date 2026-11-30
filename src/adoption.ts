@@ -571,9 +571,12 @@ export function adoptionCommand(
     let normalization: Record<string, unknown> | undefined;
     if (options.normalize) {
       const normalized = normalizeRepository(root);
-      const appliedNormalizers = Array.isArray(normalized.data.appliedNormalizers)
-        ? (normalized.data.appliedNormalizers as { id: string }[]).map((item) => item.id)
+      const passes = Array.isArray(normalized.data.passes)
+        ? (normalized.data.passes as { results: { id: string; status: string }[] }[])
         : [];
+      const appliedNormalizers = (passes[0]?.results ?? []).map(
+        (item) => `${item.id} ${item.status}`,
+      );
       normalization = {
         status: normalized.status,
         result: normalized.data.result,
