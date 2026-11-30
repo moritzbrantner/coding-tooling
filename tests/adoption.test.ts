@@ -460,6 +460,24 @@ describe("explicit repository adoption: instruction inventory", () => {
     });
   });
 
+  test("a code-span path reference links canonical context", () => {
+    fixture((root, source) => {
+      write(
+        root,
+        "AGENTS.md",
+        "# Root\n\n- Read `CONTEXT.md` for vocabulary and `docs/adr/` for decisions.\n",
+      );
+      write(root, "CLAUDE.md", "@AGENTS.md\n");
+      write(root, "CONTEXT.md", "# Glossary\n");
+      write(root, "docs/adr/0001-x.md", "# X\n");
+      write(root, "docs/specs/s.md", "# S\n");
+      const result = planResult(root, source);
+      expect(codes(result)).not.toContain("adoption-canonical-context-unlinked CONTEXT.md");
+      expect(codes(result)).not.toContain("adoption-canonical-context-unlinked docs/adr");
+      expect(codes(result)).toContain("adoption-canonical-context-unlinked docs/specs");
+    });
+  });
+
   test("nested AGENTS.md without manifest evidence is a review candidate, not an error", () => {
     fixture((root, source) => {
       write(root, "AGENTS.md", "# Root\n");
@@ -1003,7 +1021,11 @@ describe("adoption enforcement preview", () => {
         const result = apply(root, source, technology, { validate: true, normalize });
         const followUp = result.data.followUp as string[];
         if (normalize) {
-          expect(result.data.normalization).toMatchObject({ status: "passed", changed: true });
+          expect(result.data.normalization).toMatchObject({
+            status: "passed",
+            changed: true,
+            normalizers: [".:format:check:oxfmt passed"],
+          });
           expect(read(root, "src/messy.ts")).toBe("export const value = { a: 1 };\n");
           expect(result.data.validation).toMatchObject({ status: "passed" });
           expect(followUp.join("\n")).not.toContain("coding-tooling normalize");
@@ -1014,6 +1036,79 @@ describe("adoption enforcement preview", () => {
         }
       });
     }
+  }, 30_000);
+
+  test("toolchain declares convention tools where CI installs them, before the convention group", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      const plans = plan(root, source) as (Plan & {
+        install?: { path: string; command: string[] }[];
+        tools?: Record<string, string[]>;
+      })[];
+      const ids = plans.map((item) => item.id);
+      expect(ids.indexOf("toolchain")).toBeLessThan(ids.indexOf("technology-conventions"));
+      const toolchain = plans.find((item) => item.id === "toolchain")!;
+      expect(toolchain.tools).toEqual({ ".": ["oxlint", "oxlint-tsgolint", "oxfmt"] });
+      expect(toolchain.install).toEqual([
+        { path: ".", command: ["npm", "install", "--no-package-lock"] },
+      ]);
+      const own = JSON.parse(read(join(import.meta.dir, ".."), "package.json"));
+      const manifest = JSON.parse(toolchain.edits![0]!.after);
+      expect(manifest.devDependencies).toEqual({
+        oxfmt: own.devDependencies.oxfmt,
+        oxlint: own.devDependencies.oxlint,
+        "oxlint-tsgolint": own.devDependencies["oxlint-tsgolint"],
+      });
+      expect(manifest.scripts).toEqual({
+        test: "bun test",
+        lint: "oxlint .",
+        "lint:fix": "oxlint --fix .",
+        "format:check": "oxfmt --check .",
+        "format:write": "oxfmt .",
+      });
+
+      const commands: string[][] = [];
+      const result = apply(root, source, toolchain, {
+        install: (command: string[]) => {
+          commands.push(command);
+          return { command, status: 0, stdout: "", stderr: "" };
+        },
+      });
+      expect(result.status).toBe("passed");
+      expect(commands).toEqual([["npm", "install", "--no-package-lock"]]);
+      expect(JSON.parse(read(root, "package.json")).devDependencies.oxlint).toBe(
+        own.devDependencies.oxlint,
+      );
+    });
+  });
+
+  test("toolchain uses the lockfile's package manager and flags another linter", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      write(
+        root,
+        "package.json",
+        JSON.stringify({
+          name: "web",
+          scripts: { lint: "eslint .", "format:check": "prettier --check ." },
+          devDependencies: { oxlint: "1.0.0" },
+        }),
+      );
+      write(root, "bun.lock", "");
+      const toolchain = (
+        plan(root, source) as (Plan & {
+          install?: { path: string; command: string[] }[];
+          tools?: Record<string, string[]>;
+        })[]
+      ).find((item) => item.id === "toolchain")!;
+      expect(toolchain.tools).toEqual({ ".": ["oxlint-tsgolint"] });
+      expect(toolchain.install).toEqual([{ path: ".", command: ["bun", "install"] }]);
+      const manifest = JSON.parse(toolchain.edits![0]!.after);
+      expect(manifest.scripts).toEqual({ lint: "eslint .", "format:check": "prettier --check ." });
+      expect(codes(planResult(root, source))).toContain(
+        "adoption-toolchain-other-linter package.json",
+      );
+    });
   });
 
   test("apply explains convention groups blocked by its own uncommitted selection", () => {
@@ -1024,7 +1119,8 @@ describe("adoption enforcement preview", () => {
       const technology = group(root, source, "technology-conventions")!;
       const result = apply(root, source, technology);
       expect(result.status).toBe("passed");
-      expect(result.data.remainingGroups).toEqual([]);
+      // The fixture symlinks oxlint without declaring it, so the toolchain group remains.
+      expect(result.data.remainingGroups).toEqual(["toolchain"]);
       expect(String((result.data.blockedGroups as { conventions: string }).conventions)).toContain(
         "uncommitted",
       );

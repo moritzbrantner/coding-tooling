@@ -16,6 +16,7 @@ import {
   type InstructionEdit,
   type InstructionInventory,
 } from "./adoption-instructions.ts";
+import { planToolchain } from "./adoption-toolchain.ts";
 import { repositoryFoundationRecommendation } from "./bootstrap.ts";
 import {
   installedEnforcementRuleIds,
@@ -34,7 +35,14 @@ import type {
   ToolingConfig,
 } from "./model.ts";
 import { normalizeRepository } from "./normalization.ts";
-import { readJson, relativePosix, repositoryRoot, walkFiles } from "./shared.ts";
+import {
+  readJson,
+  relativePosix,
+  repositoryRoot,
+  runCommand,
+  walkFiles,
+  type CommandResult,
+} from "./shared.ts";
 import { inspectTaskContext } from "./task-inspection.ts";
 import { containedTaskPath } from "./task-scope-selection.ts";
 
@@ -54,6 +62,8 @@ export type AdoptionOptions = {
   validate?: boolean;
   /** Run `coding-tooling normalize` (formatter and lint autofixes) after applying, before validation. */
   normalize?: boolean;
+  /** Runs toolchain install commands; injectable so tests do not install from the network. */
+  install?: (command: string[], cwd: string) => CommandResult;
   /** Validation tier used after apply. */
   tier?: string;
   /** Run newly enforced oxlint/builtin rules read-only to preview violations (default true). */
@@ -96,6 +106,37 @@ function conventionTexts(root: string, sourceRoot: string | undefined) {
   return ["principles", "conventions", "technologies"].flatMap((directory) =>
     markdownFiles(sourceRoot, directory, () => true),
   );
+}
+
+function toolchainGroup(
+  root: string,
+  plan: ReturnType<typeof planToolchain>,
+  install: (command: string[], cwd: string) => CommandResult = (command, cwd) =>
+    runCommand(command[0]!, command.slice(1), cwd),
+): Group {
+  const edits = plan.edits;
+  return {
+    preview: {
+      id: "toolchain",
+      kind: "toolchain",
+      tools: plan.tools,
+      install: plan.installs,
+      edits,
+    },
+    apply: () => {
+      const files = instructionGroup(root, "toolchain", edits).apply().files;
+      const installs = plan.installs.map((step) => {
+        const result = install(step.command, step.path === "." ? root : join(root, step.path));
+        if (result.status !== 0 || result.error) {
+          throw new Error(
+            `${step.command.join(" ")} failed in ${step.path} (package.json is already updated; rerun it): ${(result.error ?? result.stderr).trim().split("\n").slice(-3).join(" ")}`,
+          );
+        }
+        return { path: step.path, command: step.command, status: "passed" };
+      });
+      return { files, install: installs };
+    },
+  };
 }
 
 function instructionGroup(
@@ -433,6 +474,22 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
     };
   }
 
+  // Convention tools must be declared where CI installs them, before rules that need them apply.
+  const toolchain = planToolchain(
+    root,
+    components,
+    groups.flatMap((group) => group.enforcement ?? []),
+  );
+  review.push(...toolchain.review);
+  if (toolchain.edits.length || toolchain.installs.length) {
+    const first = groups.findIndex((group) => group.enforcement !== undefined);
+    groups.splice(
+      first < 0 ? groups.length : first,
+      0,
+      toolchainGroup(root, toolchain, options.install),
+    );
+  }
+
   const foundation = foundationAudit(root);
   const foundationComponents =
     (foundation.data.components as Record<string, { status: string; diagnostics: Diagnostic[] }>) ??
@@ -471,7 +528,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
         review.push({
           code: "adoption-enforcement-prerequisite-missing",
           path: group.preview.id,
-          message: `${rule.ruleId} needs ${rule.missingTools.join(", ")}, which is not installed; add it before applying ${group.preview.id}`,
+          message: `${rule.ruleId} needs ${rule.missingTools.join(", ")}, which is not installed; apply the toolchain group (or install it) before applying ${group.preview.id}`,
         });
       }
       if (rule.status === "failed") {
@@ -571,9 +628,12 @@ export function adoptionCommand(
     let normalization: Record<string, unknown> | undefined;
     if (options.normalize) {
       const normalized = normalizeRepository(root);
-      const appliedNormalizers = Array.isArray(normalized.data.appliedNormalizers)
-        ? (normalized.data.appliedNormalizers as { id: string }[]).map((item) => item.id)
+      const passes = Array.isArray(normalized.data.passes)
+        ? (normalized.data.passes as { results: { id: string; status: string }[] }[])
         : [];
+      const appliedNormalizers = (passes[0]?.results ?? []).map(
+        (item) => `${item.id} ${item.status}`,
+      );
       normalization = {
         status: normalized.status,
         result: normalized.data.result,

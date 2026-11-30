@@ -514,6 +514,16 @@ function findingsFor(
       }
     }
 
+    // A code-span path such as `CONTEXT.md` or `docs/adr/` is an explicit pointer too.
+    for (const [, span] of file.content.matchAll(/`([^`\s]+)`/g)) {
+      const target = posix.normalize(posix.join(file.scope, span.replace(/\/$/, "")));
+      for (const context of canonicalContext) {
+        if (target === context.path || target.startsWith(`${context.path}/`)) {
+          context.linkedFrom.push(file.path);
+        }
+      }
+    }
+
     for (const line of file.lines) {
       const rule = conventionLines.get(line.normalized);
       if (rule) {

@@ -286,3 +286,24 @@ test("reports unsafe or unknown mutation surfaces without executing guessed fixe
   });
   expect(result.data.unsupported).toHaveLength(2);
 });
+
+test("still formats when lint --fix exits non-zero with unfixable violations left", () => {
+  const root = packageFixture();
+  const executed: string[] = [];
+
+  const result = normalizeRepository(root, {
+    execute: (_root, normalizer) => {
+      executed.push(normalizer.capability);
+      return {
+        command: normalizer.command,
+        status: normalizer.capability === "lint" ? 1 : 0,
+        stdout: "",
+        stderr: "",
+      };
+    },
+  });
+
+  expect(executed).toEqual(["lint", "format:check"]);
+  expect(result.status).toBe("failed");
+  expect(result.data).toMatchObject({ result: "blocked" });
+});
