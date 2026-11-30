@@ -52,6 +52,9 @@ coding-tooling conventions add <module...> [--profile <name>] [--json]
 coding-tooling conventions check [--json]
 coding-tooling conventions diff [--json]
 coding-tooling conventions update [--json]
+coding-tooling adoption plan [--root <path>] [--target <path> ...] [--proposal <file>] [--conventions-root <path>] [--json]
+coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--tier <name> | --skip-validation] [--json]
+coding-tooling adoption portfolio (--fleet-root <dir> | --repo <path> ...) [--conventions-root <path>] [--json]
 coding-tooling workflow-profile audit [--root <path>] [--json]
 coding-tooling findings [--new|--baseline] [--all] [--json]
 coding-tooling remediation plan [--include-baseline] [--json]
@@ -149,6 +152,87 @@ ln -sfn "$PWD/src/router.ts" ~/.bun/bin/coding-tooling
 `bun link` / `bun add -g` snapshot the `bin` path at install time. An older
 link that still points at `src/cli.ts` keeps working because running `cli.ts`
 directly forwards to the router.
+
+## Repository adoption
+
+`coding-tooling adoption` makes adopting the current shared conventions and correctly scoped instruction files ([REPO-022](https://github.com/moritzbrantner/coding-agent-conventions/blob/main/conventions/repository/README.md)) a reviewable, per-repository migration. Policy authority stays in `coding-agent-conventions`; architecture, local rules and exceptions stay with the repository owner. The tool reports deterministic evidence and applies only groups the owner approved by hash.
+
+### Plan (read-only)
+
+```sh
+coding-tooling adoption plan --json
+coding-tooling adoption plan --target crates/api --target web --json   # also resolve this task's instruction chain
+```
+
+The plan reports:
+
+- **Conventions:** each module's recommendation (technology-backed or discretionary, with component evidence), approved selection (`conventions.json`), installed snapshot and freshness (`stale`), plus foundation prerequisites and enforcement state. It never removes a selected module.
+- **Exceptions:** `taskKnowledge.exceptions` with source availability and whether the rule exists. Exceptions are always preserved.
+- **Instructions:** every `AGENTS.md`/`CLAUDE.md`, package/crate boundaries from `package.json` and Cargo `[package]` manifests (including workspace members), canonical context roots (REPO-009), and instruction chains for the repository, each boundary, a cross-boundary task and any `--target`. Chains reuse task-inspection discovery.
+- **Review diagnostics:** literal duplicates of inherited or sibling guidance, verbatim copies of shared convention rules, broken or escaping links and `@` imports, `CLAUDE.md` imports other than `@AGENTS.md`, nested scopes without manifest evidence, unlinked canonical context, unresolved exceptions, and unsafe, untracked or dirty files. These are review candidates, not proof of a semantic conflict.
+
+### Groups
+
+Each group has its own approval hash. The hash binds the group's exact changes (including the full text of instruction files) and the content hashes they were derived from.
+
+| Group                    | Changes                                                                                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `technology-conventions` | Adds modules for detected technologies                                                                                                                                                                             |
+| `review-conventions`     | Adds discretionary modules                                                                                                                                                                                         |
+| `refresh-conventions`    | Refreshes a stale `.conventions/` snapshot                                                                                                                                                                         |
+| `instructions`           | Creates missing `CLAUDE.md` adapters and a root `AGENTS.md` scaffold built only from discovered commands, boundaries and context; replaces a `CLAUDE.md` whose every line already appears in its `AGENTS.md` chain |
+| `boundary-scaffolds`     | Creates nested `AGENTS.md` stubs (name, manifest, validation commands) for manifest-evidenced boundaries; approve only where the boundary is meaningful                                                            |
+| `claude-migration`       | Moves a substantive `CLAUDE.md` verbatim into an absent colocated `AGENTS.md` and leaves `@AGENTS.md`                                                                                                              |
+| `proposal`               | Applies an agent- or owner-authored relocation (`--proposal <file>`)                                                                                                                                               |
+
+A substantive `CLAUDE.md` next to an existing `AGENTS.md` is never overwritten. Its unique lines are reported for migration. Dirty or untracked instruction files and convention files are excluded until committed.
+
+### Proposals
+
+Relocating or condensing existing prose is a judgment, so it arrives as an explicit proposal:
+
+```json
+{
+  "schemaVersion": 1,
+  "rationale": "Move CLAUDE.md-only guidance into AGENTS.md",
+  "edits": [
+    {
+      "path": "AGENTS.md",
+      "beforeSha256": "<current sha256>",
+      "after": "<full new content>",
+      "reason": "...",
+      "provenance": [{ "path": "CLAUDE.md" }]
+    }
+  ],
+  "retired": [
+    { "path": "AGENTS.md", "text": "<removed line>", "reason": "<why it no longer applies>" }
+  ]
+}
+```
+
+Only `AGENTS.md`/`CLAUDE.md` inside the repository can be edited, and `beforeSha256` must match. Every removed substantive line must reappear in the same or a broader scope, or be listed under `retired` with a reason. Moving guidance into a narrower scope is refused.
+
+### Apply
+
+```sh
+coding-tooling adoption apply instructions --approval <hash-from-plan>
+coding-tooling adoption apply proposal --approval <hash> --proposal proposal.json
+```
+
+Apply recomputes the plan and refuses unknown groups, stale approvals, changed content, symlinks and nested checkouts. It creates files exclusively and replaces files atomically per file, then runs the repository's `fast` tier (`--tier`, or `--skip-validation`). It reports the per-file diff, remaining unresolved review items, remaining groups and follow-up commands. Apply one group at a time and re-plan between groups. Reruns are idempotent: an applied group disappears from the next plan.
+
+### Portfolio (read-only)
+
+```sh
+coding-tooling adoption portfolio --fleet-root .. --json
+coding-tooling adoption portfolio --repo ../mmorpg --repo ../charts --json
+```
+
+The portfolio classifies each selected repository as `not-installed`, `stale`, `missing-prerequisites`, `instruction-gaps` or `manual-review`. It never applies a group, commits or opens pull requests; each repository's adoption is approved, validated and merged in its own PR.
+
+### Limitations
+
+Findings are literal and structural. They do not detect paraphrased duplicates or semantic contradictions, and they do not prove convention compliance. Package/crate boundaries are the only evidence for nested scopes today. Multi-file apply is not a transaction across an I/O failure; use a clean, exclusively owned worktree and review `git diff`.
 
 ## Installed conventions
 

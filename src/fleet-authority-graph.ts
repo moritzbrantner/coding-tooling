@@ -56,7 +56,7 @@ export function parseAuthorityBoundaries(source: string): AuthorityBoundaries | 
   return result;
 }
 
-function repositoryDirectories(root: string): string[] {
+export function repositoryDirectories(root: string): string[] {
   try {
     return readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

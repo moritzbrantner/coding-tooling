@@ -3,6 +3,8 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { adoptionCommand } from "./adoption.ts";
+import { adoptionPortfolio } from "./adoption-portfolio.ts";
 import { agentCapabilitiesCommand } from "./agent-capabilities.ts";
 import { agentEvalsCommand } from "./agent-evals.ts";
 import { bootstrapRepository } from "./bootstrap.ts";
@@ -159,6 +161,9 @@ function usage(): never {
   coding-tooling doctor [--json]
   coding-tooling conformance [--config <path>] [--json]
   coding-tooling bootstrap <plan|apply> [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption plan [--root <path>] [--target <path> ...] [--proposal <file>] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--tier <name> | --skip-validation] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption portfolio (--fleet-root <dir> | --repo <path> ...) [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling environment <fingerprint|verify> [--profile <default|source-development>] [--json]
   coding-tooling environment generate [--check] [--json]
   coding-tooling plan --tier <name> [--component <name>] [--config <path>] [--json]
@@ -241,6 +246,47 @@ export function main(argv = process.argv.slice(2)): number {
       conventionsRoot: stringOption(options, "conventions-root"),
       registryPath: stringOption(options, "registry"),
     });
+  } else if (command === "adoption") {
+    const action = positional[0];
+    const valueFlags: Record<string, Set<string>> = {
+      plan: new Set(["root", "conventions-root", "registry", "target", "proposal"]),
+      apply: new Set(["root", "conventions-root", "registry", "approval", "proposal", "tier"]),
+      portfolio: new Set(["fleet-root", "repo", "conventions-root", "registry"]),
+    };
+    const repeatable = new Set(["target", "repo"]);
+    const allowed = action ? valueFlags[action] : undefined;
+    if (
+      !allowed ||
+      Object.entries(options).some(([key, value]) =>
+        key === "json" || (key === "skip-validation" && action === "apply")
+          ? value !== true
+          : !allowed.has(key) ||
+            (typeof value !== "string" && !(repeatable.has(key) && Array.isArray(value))),
+      ) ||
+      positional.length !== (action === "apply" ? 2 : 1) ||
+      (action === "apply" && !stringOption(options, "approval"))
+    )
+      return usage();
+    if (action === "portfolio") {
+      result = adoptionPortfolio({
+        fleetRoot: stringOption(options, "fleet-root"),
+        repositories: stringOptions(options, "repo"),
+        conventionsRoot: stringOption(options, "conventions-root"),
+        registryPath: stringOption(options, "registry"),
+      });
+    } else {
+      result = adoptionCommand(action as "plan" | "apply", {
+        root: resolve(stringOption(options, "root") ?? root),
+        conventionsRoot: stringOption(options, "conventions-root"),
+        registryPath: stringOption(options, "registry"),
+        group: positional[1],
+        approval: stringOption(options, "approval"),
+        targets: stringOptions(options, "target"),
+        proposalPath: stringOption(options, "proposal"),
+        validate: options["skip-validation"] !== true,
+        tier: stringOption(options, "tier"),
+      });
+    }
   } else if (command === "environment") {
     const action = positional[0];
     const profile = stringOption(options, "profile") ?? "default";
