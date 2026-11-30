@@ -42,11 +42,12 @@ function diagnosticPath(root: string, configPath: string, path: string): string 
 
   const fromProvider = resolve(providerRoot, normalized);
   const fromProject = resolve(dirname(configPath), normalized);
-  const absolute = existsSync(fromProvider)
-    ? fromProvider
-    : existsSync(fromProject)
-      ? fromProject
-      : fromProvider;
+  let absolute: string;
+  if (existsSync(fromProvider)) {
+    absolute = fromProvider;
+  } else {
+    absolute = existsSync(fromProject) ? fromProject : fromProvider;
+  }
   return insideRoot(root, absolute)
     ? relativePosix(root, absolute)
     : normalized.split(sep).join("/");

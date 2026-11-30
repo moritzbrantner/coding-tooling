@@ -113,18 +113,15 @@ function anchorText(anchor: ResolvedAnchor): string {
   if (!resolution) {
     return anchor.kind + ": " + target;
   }
-  return (
-    anchor.kind +
-    ": " +
-    target +
-    " · " +
-    resolution.status +
-    (resolution.link
-      ? " " + resolution.link
-      : resolution.reason
-        ? " (" + resolution.reason + ")"
-        : "")
-  );
+  let detail: string;
+  if (resolution.link) {
+    detail = " " + resolution.link;
+  } else if (resolution.reason) {
+    detail = " (" + resolution.reason + ")";
+  } else {
+    detail = "";
+  }
+  return anchor.kind + ": " + target + " · " + resolution.status + detail;
 }
 
 /** Attaches report-only resolutions to the shown entries' anchors; boxes and progress are untouched. */

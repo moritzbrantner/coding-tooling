@@ -154,7 +154,7 @@ test("re-enters deterministic scaffolding when normalization exposes new mechani
   };
   let state = 0;
   const dependencies: ConvergenceDependencies = {
-    findings: () => findingsEnvelope(state === 0 ? [] : state === 1 ? [mechanical] : []),
+    findings: () => findingsEnvelope(state === 1 ? [mechanical] : []),
     scaffold: () => {
       state = 2;
       return {

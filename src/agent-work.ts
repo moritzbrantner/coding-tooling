@@ -858,13 +858,7 @@ export function agentVerificationCommand(
     ]);
   }
   const statuses = results.map((entry) => entry.result.status);
-  const status: ResultStatus = statuses.includes("error")
-    ? "error"
-    : statuses.includes("failed")
-      ? "failed"
-      : statuses.includes("unavailable") || contractDiagnostics.length > 0
-        ? "unavailable"
-        : "passed";
+  const status = verificationStatus(statuses, contractDiagnostics.length);
   const diagnostics = [
     ...contractDiagnostics,
     ...results.flatMap((entry) =>
@@ -1064,21 +1058,24 @@ export function agentHandoffCommand(
     : [];
   const actionableCandidate = candidates.find((candidate) => candidate.fullyDeferred !== true);
   const deferredCandidate = candidates.find((candidate) => candidate.fullyDeferred === true);
-  const strongestNextAction = actionableCandidate
-    ? {
-        kind: "remediation",
-        candidate: actionableCandidate,
-      }
-    : deferredCandidate
-      ? {
-          kind: "deferred-remediation",
-          candidate: deferredCandidate,
-        }
-      : {
-          kind: "integration-review",
-          condition:
-            read.packet.integrationCondition ?? "review exact-head evidence before integration",
-        };
+  let strongestNextAction: Record<string, unknown>;
+  if (actionableCandidate) {
+    strongestNextAction = {
+      kind: "remediation",
+      candidate: actionableCandidate,
+    };
+  } else if (deferredCandidate) {
+    strongestNextAction = {
+      kind: "deferred-remediation",
+      candidate: deferredCandidate,
+    };
+  } else {
+    strongestNextAction = {
+      kind: "integration-review",
+      condition:
+        read.packet.integrationCondition ?? "review exact-head evidence before integration",
+    };
+  }
   const verificationSummary = {
     path: verificationReportPath,
     sha256: verification.sha256,
@@ -1108,4 +1105,20 @@ export function agentHandoffCommand(
     unresolvedFindings,
     strongestNextAction,
   });
+}
+
+function verificationStatus(
+  statuses: readonly ResultStatus[],
+  contractDiagnosticCount: number,
+): ResultStatus {
+  if (statuses.includes("error")) {
+    return "error";
+  }
+  if (statuses.includes("failed")) {
+    return "failed";
+  }
+  if (statuses.includes("unavailable") || contractDiagnosticCount > 0) {
+    return "unavailable";
+  }
+  return "passed";
 }

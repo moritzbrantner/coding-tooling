@@ -9,7 +9,7 @@ import type {
   AnalysisProviderResult,
 } from "./analysis-model.ts";
 import { typeScriptAnalysisProvider } from "./analysis-typescript.ts";
-import type { ResultEnvelope } from "./model.ts";
+import type { ResultEnvelope, ResultStatus } from "./model.ts";
 
 export type AnalysisData = {
   providers: AnalysisProviderResult[];
@@ -70,14 +70,16 @@ export function analyzeRepository(root: string): ResultEnvelope<AnalysisData> {
   const providerFailures = results.filter((provider) => provider.status === "failed");
   const providerUnavailable = results.filter((provider) => provider.status === "unavailable");
   const appliedProviders = results.filter((provider) => provider.status === "applied");
-  const status =
-    providerFailures.length > 0
-      ? "error"
-      : diagnostics.some((diagnostic) => diagnostic.severity === "error")
-        ? "failed"
-        : providerUnavailable.length > 0 && appliedProviders.length === 0
-          ? "unavailable"
-          : "passed";
+  let status: ResultStatus;
+  if (providerFailures.length > 0) {
+    status = "error";
+  } else if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+    status = "failed";
+  } else if (providerUnavailable.length > 0 && appliedProviders.length === 0) {
+    status = "unavailable";
+  } else {
+    status = "passed";
+  }
 
   return {
     schemaVersion: 1,

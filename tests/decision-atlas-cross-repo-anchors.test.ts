@@ -206,12 +206,14 @@ function world(kind: SiblingKind = "git", originHead = true): World {
     mkdirSync(join(siblingRoot, dirname(engine)), { recursive: true });
     writeFileSync(join(siblingRoot, engine), engineC2, "utf8");
   } else if (kind !== "missing") {
-    const origin =
-      kind === "wrong-origin"
-        ? "https://github.com/someone-else/farm-engine.git"
-        : kind === "no-origin"
-          ? undefined
-          : `https://github.com/${otherRepository}.git`;
+    let origin: string | undefined;
+    if (kind === "wrong-origin") {
+      origin = "https://github.com/someone-else/farm-engine.git";
+    } else if (kind === "no-origin") {
+      origin = undefined;
+    } else {
+      origin = `https://github.com/${otherRepository}.git`;
+    }
     sibling = repo(siblingRoot, origin, { [engine]: engineC1 });
     c1 = sibling.git("rev-parse", "HEAD");
     sibling.write(engine, engineC2);

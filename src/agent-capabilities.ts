@@ -823,23 +823,21 @@ export function agentCapabilitiesCommand(
   const started = performance.now();
   try {
     const catalog = buildAgentCapabilityCatalog(root, detectedRevision(root), contractsRoot);
-    const data: Record<string, unknown> =
-      action === "catalog"
-        ? { catalog }
-        : action === "validate"
-          ? {
-              namespace: catalog.namespace,
-              revision: catalog.revision,
-              capabilities: catalog.capabilities.length,
-              profiles: catalog.profiles.length,
-            }
-          : action === "profile" && profile
-            ? { profile, capabilities: resolveAgentProfile(catalog, profile) }
-            : (() => {
-                throw new Error(
-                  "expected agent-capabilities action: validate, catalog, or profile <name>",
-                );
-              })();
+    let data: Record<string, unknown>;
+    if (action === "catalog") {
+      data = { catalog };
+    } else if (action === "validate") {
+      data = {
+        namespace: catalog.namespace,
+        revision: catalog.revision,
+        capabilities: catalog.capabilities.length,
+        profiles: catalog.profiles.length,
+      };
+    } else if (action === "profile" && profile) {
+      data = { profile, capabilities: resolveAgentProfile(catalog, profile) };
+    } else {
+      throw new Error("expected agent-capabilities action: validate, catalog, or profile <name>");
+    }
     return {
       schemaVersion: 1,
       operation: "agent-capabilities",

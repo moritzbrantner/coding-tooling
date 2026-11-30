@@ -213,15 +213,8 @@ function cargoDependency(
       });
     }
   }
-  const source: Dependency["source"] = unresolved
-    ? "unknown"
-    : typeof specification.git === "string"
-      ? "git"
-      : typeof specification.path === "string"
-        ? "path"
-        : typeof specification.version === "string"
-          ? "registry"
-          : "unknown";
+  const source = dependencySource(unresolved, specification);
+  const reference = declaredReference(specification);
   return {
     name,
     kind: specification.optional === true ? "optional" : kind,
@@ -230,11 +223,7 @@ function cargoDependency(
     features: strings(specification.features, `${manifest.file}:${name}:features`),
     ...(typeof specification.version === "string" ? { version: specification.version } : {}),
     ...(typeof specification.package === "string" ? { package: specification.package } : {}),
-    ...(typeof specification.git === "string"
-      ? { reference: specification.git }
-      : typeof specification.path === "string"
-        ? { reference: specification.path }
-        : {}),
+    ...(reference !== undefined ? { reference } : {}),
     ...(typeof specification.rev === "string" ? { revision: specification.rev } : {}),
     ...(typeof specification["default-features"] === "boolean"
       ? { defaultFeatures: specification["default-features"] }
@@ -333,12 +322,14 @@ function composeEvidence(root: string, files: string[], boundaries: Boundary[]):
       if (service.extends !== undefined || name.includes("${")) {
         partial = true;
       }
-      const dependsOn =
-        service.depends_on === undefined
-          ? []
-          : Array.isArray(service.depends_on)
-            ? strings(service.depends_on, `${name}:depends_on`)
-            : sorted(Object.keys(object(service.depends_on, `${name}:depends_on`)));
+      let dependsOn: string[];
+      if (service.depends_on === undefined) {
+        dependsOn = [];
+      } else if (Array.isArray(service.depends_on)) {
+        dependsOn = strings(service.depends_on, `${name}:depends_on`);
+      } else {
+        dependsOn = sorted(Object.keys(object(service.depends_on, `${name}:depends_on`)));
+      }
       if (dependsOn.some((dependency) => dependency.includes("${"))) {
         partial = true;
       }
@@ -605,4 +596,30 @@ export function inspectDependencies(
       ],
     };
   }
+}
+
+function dependencySource(unresolved: boolean, specification: RecordValue): Dependency["source"] {
+  if (unresolved) {
+    return "unknown";
+  }
+  if (typeof specification.git === "string") {
+    return "git";
+  }
+  if (typeof specification.path === "string") {
+    return "path";
+  }
+  if (typeof specification.version === "string") {
+    return "registry";
+  }
+  return "unknown";
+}
+
+function declaredReference(specification: RecordValue): string | undefined {
+  if (typeof specification.git === "string") {
+    return specification.git;
+  }
+  if (typeof specification.path === "string") {
+    return specification.path;
+  }
+  return undefined;
 }

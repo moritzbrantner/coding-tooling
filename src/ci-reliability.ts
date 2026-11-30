@@ -359,13 +359,16 @@ function redHead(group: HeadGroup): RedHead | undefined {
   const red = group.attempts[firstRedIndex]!;
   const later = group.attempts.slice(firstRedIndex + 1);
   const green = later.find((attempt) => attempt.state === "success");
-  const state: RedHeadState = green
-    ? "recovered"
-    : later.some((attempt) => attempt.state === "pending")
-      ? "pending"
-      : group.superseded
-        ? "superseded"
-        : "still-red";
+  let state: RedHeadState;
+  if (green) {
+    state = "recovered";
+  } else if (later.some((attempt) => attempt.state === "pending")) {
+    state = "pending";
+  } else if (group.superseded) {
+    state = "superseded";
+  } else {
+    state = "still-red";
+  }
   return {
     workflow: red.workflowName,
     event: red.event,

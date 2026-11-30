@@ -128,7 +128,7 @@ export function adoptionPortfolio(options: {
   return {
     schemaVersion: 1,
     operation: "adoption",
-    status: roots.length === 0 ? "unavailable" : diagnostics.length ? "unavailable" : "passed",
+    status: roots.length === 0 || diagnostics.length ? "unavailable" : "passed",
     durationMs: Date.now() - started,
     data: {
       portfolioVersion: ADOPTION_PORTFOLIO_VERSION,

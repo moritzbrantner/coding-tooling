@@ -34,7 +34,13 @@ import { repositoryRoot } from "./shared.ts";
 import { workflowProfileAudit } from "./workflow-profile-audit.ts";
 
 function resultExitCode(status: ResultStatus): number {
-  return status === "passed" ? 0 : status === "failed" ? 1 : status === "unavailable" ? 2 : 3;
+  if (status === "passed") {
+    return 0;
+  }
+  if (status === "failed") {
+    return 1;
+  }
+  return status === "unavailable" ? 2 : 3;
 }
 
 function expectationExitCode(
@@ -383,7 +389,14 @@ export function entryMain(argv = process.argv.slice(2)): number {
     if (unknown.length > 0 || (onlyNew && onlyBaseline)) {
       return expectationUsage();
     }
-    const state: FindingState | undefined = onlyNew ? "new" : onlyBaseline ? "baseline" : undefined;
+    let state: FindingState | undefined;
+    if (onlyNew) {
+      state = "new";
+    } else if (onlyBaseline) {
+      state = "baseline";
+    } else {
+      state = undefined;
+    }
     result = findingsCommand(root, { state, includeSuppressed });
   } else if (command === "finding") {
     if (argv[1] === "verify") {

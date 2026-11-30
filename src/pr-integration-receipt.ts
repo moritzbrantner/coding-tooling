@@ -126,6 +126,16 @@ function envelope(
   };
 }
 
+function receiptStatus(eligibilityStatus: ResultStatus, blockers: string[]): ResultStatus {
+  if (eligibilityStatus === "error") {
+    return "error";
+  }
+  if (eligibilityStatus === "failed") {
+    return "failed";
+  }
+  return blockers.length > 0 || eligibilityStatus !== "passed" ? "unavailable" : "passed";
+}
+
 export function pullRequestIntegrationReceipt(
   root: string,
   prNumber: number,
@@ -234,14 +244,7 @@ export function pullRequestIntegrationReceipt(
   });
 
   const blockers = data.blockers as string[];
-  const status: ResultStatus =
-    eligibility.status === "error"
-      ? "error"
-      : eligibility.status === "failed"
-        ? "failed"
-        : blockers.length > 0 || eligibility.status !== "passed"
-          ? "unavailable"
-          : "passed";
+  const status: ResultStatus = receiptStatus(eligibility.status, blockers);
   for (const blocker of receiptBlockers) {
     diagnostics.push({ code: blocker.split(":", 1)[0], message: blocker });
   }

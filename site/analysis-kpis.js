@@ -229,13 +229,7 @@ async function loadVerificationKpis(reference, repository, currentRevision, fetc
       producerStatus === "unavailable"
         ? "incomplete"
         : "observed";
-    const reason = !summaryComplete
-      ? "verification-summary-incomplete"
-      : producerStatus === "error"
-        ? "score-production-error-tombstone"
-        : producerStatus === "unavailable"
-          ? "verification-summary-unavailable"
-          : null;
+    const reason = verificationSummaryReason(summaryComplete, producerStatus);
 
     return {
       status,
@@ -315,6 +309,11 @@ async function loadPublicContractKpis(reference, repository, currentRevision, fe
       incompleteDiscovery > 0
         ? "incomplete"
         : "observed";
+    const reason = publicContractReason(
+      incompleteDiscovery,
+      summaryComplete,
+      producerStatusAvailable,
+    );
 
     return {
       status,
@@ -336,14 +335,7 @@ async function loadPublicContractKpis(reference, repository, currentRevision, fe
         unverified: endpoints.length - verifiedEndpoints,
         verifiedRatio: endpoints.length ? verifiedEndpoints / endpoints.length : null,
       },
-      reason:
-        incompleteDiscovery > 0
-          ? "public-contract-discovery-partial"
-          : !summaryComplete
-            ? "public-contract-summary-incomplete"
-            : !producerStatusAvailable
-              ? "public-contract-producer-status-unavailable"
-              : null,
+      reason,
       source: {
         branch: ANALYSIS_KPI_OBSERVATION_BRANCH,
         path: ANALYSIS_KPI_PUBLIC_CONTRACT_PATH,
@@ -388,6 +380,26 @@ export function parsePublicContractSnapshot(content, expectedRepository) {
     throw new Error("public-contract-snapshot-report-revision-mismatch");
   }
   return parsed;
+}
+
+function verificationSummaryReason(summaryComplete, producerStatus) {
+  if (!summaryComplete) {
+    return "verification-summary-incomplete";
+  }
+  if (producerStatus === "error") {
+    return "score-production-error-tombstone";
+  }
+  return producerStatus === "unavailable" ? "verification-summary-unavailable" : null;
+}
+
+function publicContractReason(incompleteDiscovery, summaryComplete, producerStatusAvailable) {
+  if (incompleteDiscovery > 0) {
+    return "public-contract-discovery-partial";
+  }
+  if (!summaryComplete) {
+    return "public-contract-summary-incomplete";
+  }
+  return !producerStatusAvailable ? "public-contract-producer-status-unavailable" : null;
 }
 
 function surfaceIsVerified(surface) {

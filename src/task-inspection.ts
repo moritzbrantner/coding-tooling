@@ -36,7 +36,10 @@ function ordered<T>(values: readonly T[], key: (value: T) => string): T[] {
   return [...values].sort((left, right) => {
     const a = key(left);
     const b = key(right);
-    return a < b ? -1 : a > b ? 1 : 0;
+    if (a < b) {
+      return -1;
+    }
+    return a > b ? 1 : 0;
   });
 }
 

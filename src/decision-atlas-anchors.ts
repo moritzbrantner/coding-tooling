@@ -405,8 +405,7 @@ function resolveFields(
   }
   const revision = anchor.revision ?? target.head;
   // Only cross-repository reads record their source; same-repository output is unchanged.
-  const source =
-    target.source === undefined ? undefined : anchor.revision ? "pinned" : target.source;
+  const source = target.source === undefined || !anchor.revision ? target.source : "pinned";
   const read = (fields: Omit<ResolutionFields, "revision" | "source">): ResolutionFields => {
     const { status, reason, ...rest } = fields;
     return {
@@ -427,8 +426,12 @@ function resolveFields(
   if (!Array.isArray(lines)) {
     return { status: "unresolved", reason: lines.reason };
   }
-  const what =
-    anchor.kind === "test" ? (language === "rust" ? "#[test] fn" : "test case") : "declaration";
+  let what: string;
+  if (anchor.kind === "test") {
+    what = language === "rust" ? "#[test] fn" : "test case";
+  } else {
+    what = "declaration";
+  }
   if (lines.length === 0) {
     return read({
       status: "stale",

@@ -132,6 +132,16 @@ function migrationConfig(
   return { content: `${JSON.stringify({ schemaVersion: 3, cargo }, null, 2)}\n` };
 }
 
+function reconcileStatus(
+  repositoryCount: number,
+  blocking: boolean,
+): ResultEnvelope<Record<string, unknown>>["status"] {
+  if (repositoryCount === 0) {
+    return "unavailable";
+  }
+  return blocking ? "failed" : "passed";
+}
+
 export function reconcileFleetSourceDependencies(
   fleetRoot: string,
   options: { apply?: boolean; run?: Runner } = {},
@@ -216,7 +226,7 @@ export function reconcileFleetSourceDependencies(
   return {
     schemaVersion: 1,
     operation: "fleet",
-    status: publicRepositories.length === 0 ? "unavailable" : blocking ? "failed" : "passed",
+    status: reconcileStatus(publicRepositories.length, blocking),
     durationMs: Math.round(performance.now() - started),
     data: {
       action: "source-deps-reconcile",

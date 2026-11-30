@@ -127,16 +127,13 @@ function bunToolchain(root: string): EnvironmentToolchain | null {
     return null;
   }
   const observedVersion = commandVersion("bun", ["--version"], root, (value) => value || null);
-  return toolchain(
-    "bun",
-    packageManagerVersion !== null
-      ? "package.json"
-      : versionFileVersion !== null
-        ? ".bun-version"
-        : (lockfile ?? "bun.lock"),
-    declaredVersion,
-    observedVersion,
-  );
+  let declarationPath: string;
+  if (packageManagerVersion !== null) {
+    declarationPath = "package.json";
+  } else {
+    declarationPath = versionFileVersion !== null ? ".bun-version" : (lockfile ?? "bun.lock");
+  }
+  return toolchain("bun", declarationPath, declaredVersion, observedVersion);
 }
 
 function nodeToolchain(root: string): EnvironmentToolchain | null {

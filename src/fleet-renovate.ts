@@ -381,11 +381,7 @@ function reportRepository(
       );
     }
   }
-  const app: RenovateAppState = installed
-    ? "installed"
-    : config.present
-      ? "unknown"
-      : "needs-config";
+  const app = renovateAppState(installed, config.present);
 
   const parsed = parseDashboard(
     dashboardIssue && typeof dashboardIssue.body === "string" ? dashboardIssue.body : "",
@@ -542,4 +538,14 @@ export function fleetRenovateReport(
     },
     diagnostics,
   };
+}
+
+function renovateAppState(installed: boolean, configPresent: boolean): RenovateAppState {
+  if (installed) {
+    return "installed";
+  }
+  if (configPresent) {
+    return "unknown";
+  }
+  return "needs-config";
 }

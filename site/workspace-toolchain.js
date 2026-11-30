@@ -100,11 +100,14 @@ export function workspaceToolchainConflict(components) {
 
 function workspacePatterns(manifest) {
   const value = manifest?.workspaces;
-  const declared = Array.isArray(value)
-    ? value
-    : value && typeof value === "object" && Array.isArray(value.packages)
-      ? value.packages
-      : [];
+  let declared;
+  if (Array.isArray(value)) {
+    declared = value;
+  } else if (value && typeof value === "object" && Array.isArray(value.packages)) {
+    declared = value.packages;
+  } else {
+    declared = [];
+  }
   if (
     declared.some(
       (pattern) =>

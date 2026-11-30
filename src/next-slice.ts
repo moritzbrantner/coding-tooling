@@ -371,7 +371,7 @@ export function nextSliceCommand(
   return {
     schemaVersion: 1,
     operation: "next-slice",
-    status: selection.blockedBy ? "unavailable" : selection.selected ? "passed" : "unavailable",
+    status: !selection.blockedBy && selection.selected ? "passed" : "unavailable",
     durationMs: Date.now() - started,
     data: {
       root,

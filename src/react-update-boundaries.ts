@@ -42,24 +42,25 @@ function unwrap(node: ts.Expression): ts.Expression {
   return node;
 }
 
+function scriptKind(path: string): ts.ScriptKind {
+  if (path.endsWith(".jsx")) {
+    return ts.ScriptKind.JSX;
+  }
+  if (path.endsWith(".tsx")) {
+    return ts.ScriptKind.TSX;
+  }
+  if (/\.[cm]?js$/.test(path)) {
+    return ts.ScriptKind.JS;
+  }
+  return ts.ScriptKind.TS;
+}
+
 /** Syntax evidence only: imported React bindings and same-file, directly invoked callbacks. */
 export function analyzeReactUpdateBoundaries(
   path: string,
   content: string,
 ): ReactUpdateBoundaryFinding[] {
-  const file = ts.createSourceFile(
-    path,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-    path.endsWith(".jsx")
-      ? ts.ScriptKind.JSX
-      : path.endsWith(".tsx")
-        ? ts.ScriptKind.TSX
-        : /\.[cm]?js$/.test(path)
-          ? ts.ScriptKind.JS
-          : ts.ScriptKind.TS,
-  );
+  const file = ts.createSourceFile(path, content, ts.ScriptTarget.Latest, true, scriptKind(path));
   if (
     !file.statements.some(
       (node) =>
@@ -344,11 +345,14 @@ export function analyzeReactUpdateBoundaries(
       return;
     }
     const body = fn.body;
-    const expression = ts.isBlock(body)
-      ? body.statements.length === 1 && ts.isExpressionStatement(body.statements[0]!)
-        ? body.statements[0]!.expression
-        : undefined
-      : body;
+    let expression: ts.Expression | undefined;
+    if (!ts.isBlock(body)) {
+      expression = body;
+    } else if (body.statements.length === 1 && ts.isExpressionStatement(body.statements[0]!)) {
+      expression = body.statements[0]!.expression;
+    } else {
+      expression = undefined;
+    }
     if (
       !expression ||
       !ts.isCallExpression(expression) ||
@@ -414,13 +418,14 @@ export function analyzeReactUpdateBoundaries(
     if (!ts.isObjectLiteralExpression(value) || value.properties.some(ts.isSpreadAssignment)) {
       return;
     }
-    const values = value.properties.flatMap((property) =>
-      ts.isShorthandPropertyAssignment(property)
-        ? [checker.getShorthandAssignmentValueSymbol(property)]
-        : ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)
-          ? [symbol(property.initializer)]
-          : [],
-    );
+    const values = value.properties.flatMap((property) => {
+      if (ts.isShorthandPropertyAssignment(property)) {
+        return [checker.getShorthandAssignmentValueSymbol(property)];
+      }
+      return ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)
+        ? [symbol(property.initializer)]
+        : [];
+    });
     for (const state of states) {
       const tokens = state.name.replace(/([a-z])([A-Z])/g, "$1_$2");
       if (

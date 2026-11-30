@@ -100,11 +100,14 @@ export function verifyFinding(
 
   const endingSha = sourceRevision(root, runner);
   const endingWorktree = sourceWorktreeState(root, runner);
-  let outcome: FindingVerificationReceiptOutcome = execution.error
-    ? "error"
-    : execution.status === 0
-      ? "passed"
-      : "failed";
+  let outcome: FindingVerificationReceiptOutcome;
+  if (execution.error) {
+    outcome = "error";
+  } else if (execution.status === 0) {
+    outcome = "passed";
+  } else {
+    outcome = "failed";
+  }
   if (endingSha !== candidateSha || endingWorktree === undefined || endingWorktree.length > 0) {
     outcome = "invalid";
   }

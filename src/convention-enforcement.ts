@@ -339,7 +339,10 @@ function executable(root: string, componentRoot: string, name: string): string |
 }
 
 function resultStatus(status: number, error?: string): ResultStatus {
-  return error ? "error" : status === 0 ? "passed" : "failed";
+  if (error) {
+    return "error";
+  }
+  return status === 0 ? "passed" : "failed";
 }
 
 /**
@@ -451,9 +454,12 @@ type RepositoryFile = {
 };
 
 function sortRepositoryFiles(files: RepositoryFile[]): RepositoryFile[] {
-  return files.sort((left, right) =>
-    left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0,
-  );
+  return files.sort((left, right) => {
+    if (left.relativePath < right.relativePath) {
+      return -1;
+    }
+    return left.relativePath > right.relativePath ? 1 : 0;
+  });
 }
 
 function trackedRepositoryFiles(root: string): RepositoryFile[] | undefined {
@@ -918,14 +924,20 @@ function diagnostic(result: ConventionCheckResult): Diagnostic | undefined {
   if (result.status === "passed") {
     return undefined;
   }
+  let detail: string;
+  if (result.error) {
+    detail = `: ${result.error}`;
+  } else if (result.stderr) {
+    detail = `: ${result.stderr}`;
+  } else {
+    detail = "";
+  }
   return {
     code:
       result.status === "unavailable"
         ? "convention-enforcement-unavailable"
         : "convention-enforcement-failed",
-    message: `${result.ruleId} ${result.status} for ${result.component}${
-      result.error ? `: ${result.error}` : result.stderr ? `: ${result.stderr}` : ""
-    }`,
+    message: `${result.ruleId} ${result.status} for ${result.component}${detail}`,
   };
 }
 
@@ -973,13 +985,16 @@ export function runConventionChecks(
   }
 
   const diagnostics = results.map(diagnostic).filter((item): item is Diagnostic => Boolean(item));
-  const status: ResultStatus = results.some((item) => item.status === "error")
-    ? "error"
-    : results.some((item) => item.status === "failed")
-      ? "failed"
-      : results.some((item) => item.status === "unavailable")
-        ? "unavailable"
-        : "passed";
+  let status: ResultStatus;
+  if (results.some((item) => item.status === "error")) {
+    status = "error";
+  } else if (results.some((item) => item.status === "failed")) {
+    status = "failed";
+  } else if (results.some((item) => item.status === "unavailable")) {
+    status = "unavailable";
+  } else {
+    status = "passed";
+  }
   return { status, results, diagnostics };
 }
 
@@ -992,6 +1007,13 @@ export type EnforcementPreview = {
   violations: number | null;
   sample: string[];
 };
+
+function builtinPreviewStatus(status: ResultStatus): EnforcementPreview["status"] {
+  if (status === "passed") {
+    return "passed";
+  }
+  return status === "failed" ? "failed" : "unavailable";
+}
 
 /**
  * Read-only preview of what enforcing convention rules from a not-yet-installed snapshot would
@@ -1036,12 +1058,7 @@ export function previewConventionEnforcement(
         ...base,
         tools: [],
         missingTools: [],
-        status:
-          result.status === "passed"
-            ? "passed"
-            : result.status === "failed"
-              ? "failed"
-              : "unavailable",
+        status: builtinPreviewStatus(result.status),
         violations: result.status === "failed" ? Math.max(lines.length, 1) : 0,
         sample: lines.slice(0, 3),
       };
@@ -1053,12 +1070,14 @@ export function previewConventionEnforcement(
       enforcement.kind === "oxlint" &&
       isRecord(enforcement.config.options) &&
       enforcement.config.options.typeAware === true;
-    const tools =
-      enforcement.kind === "oxlint"
-        ? typeAware
-          ? ["oxlint", "oxlint-tsgolint"]
-          : ["oxlint"]
-        : ["cargo"];
+    let tools: string[];
+    if (enforcement.kind !== "oxlint") {
+      tools = ["cargo"];
+    } else if (typeAware) {
+      tools = ["oxlint", "oxlint-tsgolint"];
+    } else {
+      tools = ["oxlint"];
+    }
     const missingTools = tools.filter(
       (tool) =>
         tool !== "cargo" &&

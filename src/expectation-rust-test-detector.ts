@@ -87,11 +87,12 @@ function rustComponentContexts(root: string): RustComponentTestContext[] {
       const componentTargets = targets.filter((target) => target.manifestPath === manifestRelative);
       const explicitLib = componentTargets.find((target) => target.kind === "lib");
       const defaultLib = join(component.directory, "src", "lib.rs");
-      const libRoot = explicitLib
-        ? join(root, explicitLib.resolvedPath)
-        : existsSync(defaultLib)
-          ? defaultLib
-          : undefined;
+      let libRoot: string | undefined;
+      if (explicitLib) {
+        libRoot = join(root, explicitLib.resolvedPath);
+      } else if (existsSync(defaultLib)) {
+        libRoot = defaultLib;
+      }
       const crateName = cargoPackageName(manifestPath);
       const binaryRoots = new Map<string, string>();
       for (const target of componentTargets.filter((target) => target.kind === "bin")) {
@@ -358,11 +359,14 @@ function ciCargoRuns(root: string): CargoRun[] {
 }
 
 function ciRunBinary(component: RustComponentTestContext, run: CargoRun): string | undefined {
-  const selected = run.package
-    ? run.package === component.crateName
-    : run.manifestPath
-      ? posix.normalize(run.manifestPath) === component.manifestRelative
-      : component.manifestRelative === "Cargo.toml";
+  let selected: boolean;
+  if (run.package) {
+    selected = run.package === component.crateName;
+  } else if (run.manifestPath) {
+    selected = posix.normalize(run.manifestPath) === component.manifestRelative;
+  } else {
+    selected = component.manifestRelative === "Cargo.toml";
+  }
   if (!selected) {
     return undefined;
   }

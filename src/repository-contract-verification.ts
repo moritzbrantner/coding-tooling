@@ -517,14 +517,18 @@ export function fleetRepositoryContracts(
       message: `${conflict.repository}: ${conflict.revisions.join(", ")}`,
     });
   }
-  const status: ResultStatus =
+  let status: ResultStatus;
+  if (
     ownershipConflicts.length ||
     sourceRevisionConflicts.length ||
     reports.some((report) => report.status === "failed")
-      ? "failed"
-      : !reports.length || reports.some((report) => report.status !== "passed")
-        ? "unavailable"
-        : "passed";
+  ) {
+    status = "failed";
+  } else if (!reports.length || reports.some((report) => report.status !== "passed")) {
+    status = "unavailable";
+  } else {
+    status = "passed";
+  }
   return {
     schemaVersion: 1,
     operation: "fleet-repository-contracts",

@@ -389,8 +389,7 @@ export function calibrationCommand(root: string): CalibrationEnvelope {
     return {
       schemaVersion: 1,
       operation: "calibration",
-      status:
-        failedCases.length > 0 ? "failed" : unavailableCases.length > 0 ? "unavailable" : "passed",
+      status: calibrationStatus(failedCases.length, unavailableCases.length),
       durationMs: Date.now() - started,
       data: {
         root,
@@ -421,4 +420,17 @@ export function calibrationCommand(root: string): CalibrationEnvelope {
       ],
     };
   }
+}
+
+function calibrationStatus(
+  failedCount: number,
+  unavailableCount: number,
+): "failed" | "unavailable" | "passed" {
+  if (failedCount > 0) {
+    return "failed";
+  }
+  if (unavailableCount > 0) {
+    return "unavailable";
+  }
+  return "passed";
 }

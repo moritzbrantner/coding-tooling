@@ -245,6 +245,17 @@ function exceptionStatus(
 }
 
 /** Compute the full read-only adoption state shared by plan, apply and portfolio. */
+function moduleRecommendation(
+  module: string,
+  detected: ReadonlySet<string>,
+  recommendedModules: readonly string[],
+): "technology" | "discretionary" | null {
+  if (detected.has(module)) {
+    return "technology";
+  }
+  return recommendedModules.includes(module) ? "discretionary" : null;
+}
+
 export function adoptionState(root: string, options: AdoptionOptions = {}): AdoptionState {
   const review: Diagnostic[] = [];
   let config: ToolingConfig = { schemaVersion: 1 };
@@ -360,11 +371,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
       stale: registry.groups.some((group) => group.preview.id === "refresh-conventions"),
       modules: modules.map((module) => ({
         module,
-        recommendation: detected.has(module)
-          ? "technology"
-          : recommendation.modules.includes(module)
-            ? "discretionary"
-            : null,
+        recommendation: moduleRecommendation(module, detected, recommendation.modules),
         evidence: moduleEvidence(module),
         selected: registry.selected.includes(module),
         installed: registry.installed.includes(module),

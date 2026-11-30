@@ -279,11 +279,14 @@ export function agentSummaryCommand(
     activeBaseline.length > 0 ||
     candidates.length > 0 ||
     expectationReconciliationIssues > 0;
-  const decision: AgentSummaryDecision = hasError
-    ? "blocked"
-    : hasOutstandingWork
-      ? "partial"
-      : "clean";
+  let decision: AgentSummaryDecision;
+  if (hasError) {
+    decision = "blocked";
+  } else if (hasOutstandingWork) {
+    decision = "partial";
+  } else {
+    decision = "clean";
+  }
   const status: ResultStatus = decision === "blocked" ? "failed" : "passed";
   const strongestEvidence = evidenceGroups[0] ?? null;
   const actionableCandidate = candidates.find((candidate) => !candidate.fullyDeferred);

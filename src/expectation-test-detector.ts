@@ -24,11 +24,12 @@ type SourceKind = "typescript" | "javascript";
 
 function testIdentity(path: string, packageInfo: PackageInfo): string | undefined {
   const local = normalizePath(relative(packageInfo.directory, path));
-  const withoutRoot = local.startsWith("tests/")
-    ? local.slice(6)
-    : local.startsWith("src/")
-      ? local.slice(4)
-      : local;
+  let withoutRoot: string;
+  if (local.startsWith("tests/")) {
+    withoutRoot = local.slice(6);
+  } else {
+    withoutRoot = local.startsWith("src/") ? local.slice(4) : local;
+  }
   const match = /^(.*)\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/.exec(withoutRoot);
   return match?.[1];
 }
@@ -203,6 +204,13 @@ function matchingTest(
   return testReachability.has(resolve(source)) ? "<reachable-from-test>" : undefined;
 }
 
+function plannedTestExtension(sourceKind: SourceKind, extension: string): string {
+  if (sourceKind === "typescript") {
+    return extension === ".tsx" ? ".tsx" : ".ts";
+  }
+  return extension === ".jsx" || extension === ".mjs" || extension === ".cjs" ? extension : ".js";
+}
+
 function plannedTestPath(
   root: string,
   source: string,
@@ -213,14 +221,7 @@ function plannedTestPath(
   const withoutSourceRoot = local.startsWith("src/") ? local.slice(4) : local;
   const extension = extname(withoutSourceRoot);
   const stem = withoutSourceRoot.slice(0, -extension.length);
-  const testExtension =
-    sourceKind === "typescript"
-      ? extension === ".tsx"
-        ? ".tsx"
-        : ".ts"
-      : extension === ".jsx" || extension === ".mjs" || extension === ".cjs"
-        ? extension
-        : ".js";
+  const testExtension = plannedTestExtension(sourceKind, extension);
   return relativePosix(root, join(packageInfo.directory, "tests", `${stem}.test${testExtension}`));
 }
 

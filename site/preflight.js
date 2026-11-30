@@ -143,6 +143,14 @@ export function analyzeSnapshot(snapshot, now = new Date()) {
     ) ||
     validationEvidence.status === "incomplete";
   const highPriorityFindingCount = findings.filter((finding) => finding.severity === "high").length;
+  let summaryStatus;
+  if (incomplete) {
+    summaryStatus = "incomplete";
+  } else if (highPriorityFindingCount) {
+    summaryStatus = "needs-attention";
+  } else {
+    summaryStatus = "ready";
+  }
 
   return {
     schemaVersion: 1,
@@ -171,7 +179,7 @@ export function analyzeSnapshot(snapshot, now = new Date()) {
     },
     repository: snapshot.repository,
     summary: {
-      status: incomplete ? "incomplete" : highPriorityFindingCount ? "needs-attention" : "ready",
+      status: summaryStatus,
       componentCount: components.length,
       technologyCount: technologies.length,
       findingCount: findings.length,
@@ -464,13 +472,17 @@ function workflowJobs(source) {
     const jobSource = lines.slice(entry.index, end).join("\n");
     const inlineNeeds = jobSource.match(/^\s*needs:\s*\[([^\]]+)\]/m)?.[1];
     const scalarNeeds = jobSource.match(/^\s*needs:\s*([A-Za-z0-9_.-]+)\s*$/m)?.[1];
-    const needs = new Set(
-      inlineNeeds
-        ? inlineNeeds.split(",").map((value) => value.trim().replace(/^['"]|['"]$/g, ""))
-        : scalarNeeds
-          ? [scalarNeeds]
-          : [...jobSource.matchAll(/^\s*-\s+([A-Za-z0-9_.-]+)\s*$/gm)].map((match) => match[1]),
-    );
+    let needValues;
+    if (inlineNeeds) {
+      needValues = inlineNeeds.split(",").map((value) => value.trim().replace(/^['"]|['"]$/g, ""));
+    } else if (scalarNeeds) {
+      needValues = [scalarNeeds];
+    } else {
+      needValues = [...jobSource.matchAll(/^\s*-\s+([A-Za-z0-9_.-]+)\s*$/gm)].map(
+        (match) => match[1],
+      );
+    }
+    const needs = new Set(needValues);
     return { key: entry.key, source: jobSource, needs };
   });
 }
@@ -785,12 +797,16 @@ function findingsFor(snapshot, paths, components, validationEvidence) {
     }
   }
 
-  const declaredRequiredCapabilities =
-    config?.schemaVersion === 1
-      ? Array.isArray(config.requiredCapabilities)
-        ? config.requiredCapabilities.filter((capability) => typeof capability === "string")
-        : []
-      : null;
+  let declaredRequiredCapabilities;
+  if (config?.schemaVersion !== 1) {
+    declaredRequiredCapabilities = null;
+  } else if (Array.isArray(config.requiredCapabilities)) {
+    declaredRequiredCapabilities = config.requiredCapabilities.filter(
+      (capability) => typeof capability === "string",
+    );
+  } else {
+    declaredRequiredCapabilities = [];
+  }
   if (declaredRequiredCapabilities !== null) {
     const available = new Set(
       components.flatMap((component) =>

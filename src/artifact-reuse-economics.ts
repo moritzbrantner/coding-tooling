@@ -165,11 +165,14 @@ export function artifactReuseEconomics(
     );
   }
 
-  const classification = metrics!.recommended
-    ? "recommended"
-    : metrics!.expectedConsumers < 3
-      ? "insufficient-fan-out"
-      : "not-cost-effective";
+  let classification: "recommended" | "insufficient-fan-out" | "not-cost-effective";
+  if (metrics!.recommended) {
+    classification = "recommended";
+  } else if (metrics!.expectedConsumers < 3) {
+    classification = "insufficient-fan-out";
+  } else {
+    classification = "not-cost-effective";
+  }
   const estimatedNetAvoidedMs = metrics!.estimatedAvoidedBuildMs - metrics!.producerOverheadMs;
 
   if (!metrics!.recommended) {

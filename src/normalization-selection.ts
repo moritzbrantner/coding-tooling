@@ -249,14 +249,16 @@ export function scopeNormalizers(
 
   for (const normalizer of normalizers) {
     const cwd = normalizer.path === "." ? root : join(root, normalizer.path);
-    const extensions =
-      normalizer.tool === "oxfmt"
-        ? oxfmtExtensions
-        : normalizer.tool === "oxlint"
-          ? oxlintExtensions
-          : normalizer.tool === "dotnet-format"
-            ? dotnetExtensions
-            : new Set([".rs"]);
+    let extensions: Set<string>;
+    if (normalizer.tool === "oxfmt") {
+      extensions = oxfmtExtensions;
+    } else if (normalizer.tool === "oxlint") {
+      extensions = oxlintExtensions;
+    } else if (normalizer.tool === "dotnet-format") {
+      extensions = dotnetExtensions;
+    } else {
+      extensions = new Set([".rs"]);
+    }
     const selected = componentFiles(normalizer, files).filter((path) =>
       extensions.has(extname(path)),
     );

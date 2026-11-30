@@ -229,6 +229,16 @@ export async function loadSnapshot(reference, options = {}) {
   };
 }
 
+function evidenceBoundReason(limited, blockedReference, incomplete) {
+  if (limited) {
+    return "call-limit-exceeded";
+  }
+  if (blockedReference) {
+    return "byte-budget-exceeded";
+  }
+  return incomplete ? "resolution-incomplete" : "within-bounds";
+}
+
 async function loadReusableWorkflowEvidence(input) {
   const callLimit = boundedOption(
     input.callLimit,
@@ -311,13 +321,7 @@ async function loadReusableWorkflowEvidence(input) {
       resolvedCount: evidence.filter((item) => item.status === "resolved").length,
       selectedBytes,
       complete: !limited && !incomplete,
-      reason: limited
-        ? "call-limit-exceeded"
-        : blockedReference
-          ? "byte-budget-exceeded"
-          : incomplete
-            ? "resolution-incomplete"
-            : "within-bounds",
+      reason: evidenceBoundReason(limited, blockedReference, incomplete),
       blockedReference,
     },
   };

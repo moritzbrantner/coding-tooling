@@ -525,14 +525,17 @@ function analyzeWorkflowValidation(input) {
   const reusableIncomplete = reusableWorkflowEvidence.some((workflow) =>
     ["incomplete", "unsupported"].includes(workflow.status),
   );
+  let status;
+  if (relevantTrigger && validationInvocation) {
+    status = "satisfied";
+  } else if (relevantTrigger && reusableIncomplete) {
+    status = "incomplete";
+  } else {
+    status = "finding";
+  }
   return {
     path: input.path,
-    status:
-      relevantTrigger && validationInvocation
-        ? "satisfied"
-        : relevantTrigger && reusableIncomplete
-          ? "incomplete"
-          : "finding",
+    status,
     relevantTrigger,
     validationInvocation,
     matchedCommands,
@@ -588,20 +591,25 @@ function analyzeReusableWorkflowValidation(workflow, input) {
   const nestedReusableWorkflow =
     discoverReusableWorkflowCalls([{ path: workflow.path, content: materialized.content }]).length >
     0;
+  let status;
+  let reason;
+  if (validationInvocation) {
+    status = "satisfied";
+    reason = "validation-command-evidenced";
+  } else if (materialized.unresolvedInputs.length > 0 || nestedReusableWorkflow) {
+    status = "incomplete";
+    reason =
+      materialized.unresolvedInputs.length > 0
+        ? "reusable-workflow-inputs-unresolved"
+        : "nested-reusable-workflow-unresolved";
+  } else {
+    status = "finding";
+    reason = "no-validation-command-evidenced";
+  }
   return {
     ...base,
-    status: validationInvocation
-      ? "satisfied"
-      : materialized.unresolvedInputs.length > 0 || nestedReusableWorkflow
-        ? "incomplete"
-        : "finding",
-    reason: validationInvocation
-      ? "validation-command-evidenced"
-      : materialized.unresolvedInputs.length > 0 || nestedReusableWorkflow
-        ? materialized.unresolvedInputs.length > 0
-          ? "reusable-workflow-inputs-unresolved"
-          : "nested-reusable-workflow-unresolved"
-        : "no-validation-command-evidenced",
+    status,
+    reason,
     validationInvocation,
     matchedCommands,
     matchedCommandEvidence: evidence.matchedCommandEvidence,

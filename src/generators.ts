@@ -677,8 +677,14 @@ function render(value: string, inputs: Record<string, string | boolean>): string
 function targetCandidates(root: string, concept: string): string[] {
   const config = readJson<GeneratorConfig>(join(root, ".coding-tooling.json"));
   const configured = config?.generatorTargets?.[concept];
-  const values =
-    typeof configured === "string" ? [configured] : Array.isArray(configured) ? configured : [];
+  let values: string[];
+  if (typeof configured === "string") {
+    values = [configured];
+  } else if (Array.isArray(configured)) {
+    values = configured;
+  } else {
+    values = [];
+  }
   return values.map((candidate) => safePath(root, candidate, "invalid-generator-target"));
 }
 

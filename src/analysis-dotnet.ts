@@ -320,7 +320,7 @@ export const dotNetRoslynAnalysisProvider: AnalysisProvider = {
       id: providerId,
       displayName: "Roslyn via .NET SDK",
       version,
-      status: failed.length > 0 ? "failed" : unavailable.length > 0 ? "unavailable" : "applied",
+      status: providerStatus(failed.length, unavailable.length),
       capabilities: ["semantic", "diagnostics"],
       projects: projects.map((path) => relativePosix(root, path)),
       diagnostics: normalizedDiagnostics,
@@ -329,3 +329,16 @@ export const dotNetRoslynAnalysisProvider: AnalysisProvider = {
     };
   },
 };
+
+function providerStatus(
+  failedCount: number,
+  unavailableCount: number,
+): "failed" | "unavailable" | "applied" {
+  if (failedCount > 0) {
+    return "failed";
+  }
+  if (unavailableCount > 0) {
+    return "unavailable";
+  }
+  return "applied";
+}

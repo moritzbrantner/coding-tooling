@@ -6,13 +6,14 @@ export function applyHostedMergePolicy(analysis, declaration, consistency) {
 
   const findings = [...analysis.findings, policy.finding];
   const highPriorityFindingCount = findings.filter((finding) => finding.severity === "high").length;
-  const status = policy.incomplete
-    ? "incomplete"
-    : analysis.summary.status === "incomplete"
-      ? "incomplete"
-      : highPriorityFindingCount > 0
-        ? "needs-attention"
-        : analysis.summary.status;
+  let status;
+  if (policy.incomplete || analysis.summary.status === "incomplete") {
+    status = "incomplete";
+  } else if (highPriorityFindingCount > 0) {
+    status = "needs-attention";
+  } else {
+    status = analysis.summary.status;
+  }
 
   return {
     ...analysis,

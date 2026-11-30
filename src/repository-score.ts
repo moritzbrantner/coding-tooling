@@ -331,13 +331,7 @@ function repositoryScoreSubjects(root: string, findings: readonly ScoreFinding[]
     .filter(packageHasCliSurface)
     .map((packageInfo) => packageInfo.path);
   const cliFailures = unresolved(findings, "package-cli-wiring")
-    .map((finding) =>
-      finding.subject.kind === "package"
-        ? finding.subject.key
-        : finding.subject.path
-          ? packageForFindingPath(context.packages, finding.subject.path)
-          : undefined,
-    )
+    .map((finding) => cliFindingPackage(context.packages, finding))
     .filter((value): value is string => value !== undefined);
   models.set("package-cli-wiring", countSubjects(cliPackages, cliFailures));
 
@@ -445,14 +439,18 @@ export function scoreExpectationEvidence(
     (detector) => detector.status === "unsupported" || detector.status === "unavailable",
   ).length;
   const unmodeledDetectors = audits.filter((audit) => audit.scoreModel === "unavailable").length;
-  const completeness: RepositoryScoreCompleteness =
-    overall === null
-      ? "unavailable"
-      : incompleteDetectors > 0 ||
-          unmodeledDetectors > 0 ||
-          coverage.unsupportedTechnologies.length > 0
-        ? "incomplete"
-        : "complete";
+  let completeness: RepositoryScoreCompleteness;
+  if (overall === null) {
+    completeness = "unavailable";
+  } else if (
+    incompleteDetectors > 0 ||
+    unmodeledDetectors > 0 ||
+    coverage.unsupportedTechnologies.length > 0
+  ) {
+    completeness = "incomplete";
+  } else {
+    completeness = "complete";
+  }
 
   return {
     schemaVersion: "coding-tooling/repository-score/v1",
@@ -521,4 +519,17 @@ export function repositoryScoreCommand(root: string): RepositoryScoreEnvelope {
       ],
     };
   }
+}
+
+function cliFindingPackage(
+  packages: readonly PackageInfo[],
+  finding: ScoreFinding,
+): string | undefined {
+  if (finding.subject.kind === "package") {
+    return finding.subject.key;
+  }
+  if (finding.subject.path) {
+    return packageForFindingPath(packages, finding.subject.path);
+  }
+  return undefined;
 }

@@ -102,7 +102,35 @@ function generatorInputs(options: Options): Record<string, string> | undefined {
 }
 
 function exitCode(status: ResultEnvelope<Record<string, unknown>>["status"]): number {
-  return status === "passed" ? 0 : status === "failed" ? 1 : status === "unavailable" ? 2 : 3;
+  if (status === "passed") {
+    return 0;
+  }
+  if (status === "failed") {
+    return 1;
+  }
+  if (status === "unavailable") {
+    return 2;
+  }
+  return 3;
+}
+
+function plannedCheckComponent(planned: PlannedCheckView): string {
+  if (
+    Array.isArray(planned.components) &&
+    planned.components.every((name) => typeof name === "string")
+  ) {
+    return planned.components.join(", ");
+  }
+  return typeof planned.component === "string" ? planned.component : "repository";
+}
+
+function convergenceRuleModeForAction(
+  action: "enable" | "disable" | "suggest",
+): ConvergenceRuleMode {
+  if (action === "enable") {
+    return "apply";
+  }
+  return action === "disable" ? "disabled" : "suggest";
 }
 
 function reportPullRequestIntegrationStart(
@@ -123,13 +151,7 @@ function reportPullRequestIntegrationStart(
       `  Local ${tier} pipeline: ${checks.length} planned check${checks.length === 1 ? "" : "s"}:`,
     );
     for (const check of checks) {
-      const component =
-        Array.isArray(check.components) &&
-        check.components.every((name) => typeof name === "string")
-          ? check.components.join(", ")
-          : typeof check.component === "string"
-            ? check.component
-            : "repository";
+      const component = plannedCheckComponent(check);
       const capability = typeof check.capability === "string" ? check.capability : "unknown";
       console.error(`    - ${component}: ${capability}`);
     }
@@ -502,8 +524,7 @@ export function main(argv = process.argv.slice(2)): number {
       if (!id || positional.length !== 3) {
         return usage();
       }
-      const mode: ConvergenceRuleMode =
-        action === "enable" ? "apply" : action === "disable" ? "disabled" : "suggest";
+      const mode: ConvergenceRuleMode = convergenceRuleModeForAction(action);
       result = convergenceRulesCommand(root, "set", id, mode);
     } else {
       return usage();
@@ -526,17 +547,17 @@ export function main(argv = process.argv.slice(2)): number {
     ) {
       return usage();
     }
-    result = normalizeRepository(
-      root,
-      {},
-      paths.length
-        ? { mode: "paths", paths }
-        : options.staged
-          ? { mode: "staged" }
-          : options.changed
-            ? { mode: "changed", base }
-            : undefined,
-    );
+    let request: Parameters<typeof normalizeRepository>[2];
+    if (paths.length) {
+      request = { mode: "paths", paths };
+    } else if (options.staged) {
+      request = { mode: "staged" };
+    } else if (options.changed) {
+      request = { mode: "changed", base };
+    } else {
+      request = undefined;
+    }
+    result = normalizeRepository(root, {}, request);
   } else if (command === "converge") {
     if (positional.length > 0) {
       return usage();

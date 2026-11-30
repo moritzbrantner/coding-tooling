@@ -440,8 +440,14 @@ function conventionExecutableAudit(
           path: declaration.path,
         });
       }
-      const status: ConventionExecutableStatus =
-        invalidVersions.length > 0 ? "invalid" : declarations.length > 0 ? "adopted" : "missing";
+      let status: ConventionExecutableStatus;
+      if (invalidVersions.length > 0) {
+        status = "invalid";
+      } else if (declarations.length > 0) {
+        status = "adopted";
+      } else {
+        status = "missing";
+      }
       if (status === "missing") {
         diagnostics.push({
           code: "foundation-convention-tool-missing",
@@ -456,13 +462,17 @@ function conventionExecutableAudit(
       };
     });
 
-  const status: ConventionExecutableStatus =
+  let status: ConventionExecutableStatus;
+  if (
     inspection.diagnostics.length > 0 ||
     requiredExecutables.some((entry) => entry.status === "invalid")
-      ? "invalid"
-      : requiredExecutables.some((entry) => entry.status === "missing")
-        ? "missing"
-        : "adopted";
+  ) {
+    status = "invalid";
+  } else if (requiredExecutables.some((entry) => entry.status === "missing")) {
+    status = "missing";
+  } else {
+    status = "adopted";
+  }
   return {
     status,
     diagnostics,

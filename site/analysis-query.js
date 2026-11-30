@@ -125,15 +125,20 @@ export function projectAnalysis(analysis, query, changeContext = null) {
   }
 
   const findings = matchingFindings.slice(0, query.limit);
+  let selectionStatus;
+  if (
+    analysis.summary?.status === "incomplete" ||
+    (changeContext !== null && changeContext.status !== "passed")
+  ) {
+    selectionStatus = "incomplete";
+  } else if (findings.some((finding) => finding.severity === "high")) {
+    selectionStatus = "needs-attention";
+  } else {
+    selectionStatus = "no-matching-findings";
+  }
   const querySummary = {
     sourceStatus: analysis.summary?.status ?? "unknown",
-    selectionStatus:
-      analysis.summary?.status === "incomplete" ||
-      (changeContext !== null && changeContext.status !== "passed")
-        ? "incomplete"
-        : findings.some((finding) => finding.severity === "high")
-          ? "needs-attention"
-          : "no-matching-findings",
+    selectionStatus,
     selectedFindingCount: findings.length,
     matchingFindingCount: matchingFindings.length,
     selectedComponentCount: scopedComponents.length,

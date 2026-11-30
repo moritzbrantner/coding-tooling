@@ -193,16 +193,24 @@ export function describeFailure(input: {
       .find((text) => !genericError.test(text)) ??
     input.logLines.find((line) => failingLine.test(line))?.trim();
   const refused = zeroStep && input.annotations.some((text) => platformRefusal.test(text));
-  const signal = fromAnnotations
-    ? { text: fromAnnotations.line, source: "check-annotation" as const }
-    : fromLogs
-      ? { text: fromLogs.line, source: "job-log" as const }
-      : usefulAnnotation !== undefined
-        ? { text: usefulAnnotation, source: "check-annotation" as const }
-        : usefulLog !== undefined
-          ? { text: usefulLog, source: "job-log" as const }
-          : null;
-  const structural = job === null ? (input.conclusion ?? "no-jobs") : zeroStep ? "zero-step" : "";
+  let signal: FailureDescription["signal"];
+  if (fromAnnotations) {
+    signal = { text: fromAnnotations.line, source: "check-annotation" as const };
+  } else if (fromLogs) {
+    signal = { text: fromLogs.line, source: "job-log" as const };
+  } else if (usefulAnnotation !== undefined) {
+    signal = { text: usefulAnnotation, source: "check-annotation" as const };
+  } else if (usefulLog !== undefined) {
+    signal = { text: usefulLog, source: "job-log" as const };
+  } else {
+    signal = null;
+  }
+  let structural: string;
+  if (job === null) {
+    structural = input.conclusion ?? "no-jobs";
+  } else {
+    structural = zeroStep ? "zero-step" : "";
+  }
   const text = [
     normalizeFailureText(job?.name ?? "no job"),
     normalizeFailureText(step?.name ?? "no step"),
@@ -237,6 +245,13 @@ const confirmedBy: Record<FailureCategory, { retryGreen: boolean; baseRed: boole
   "unavailable-unknown": { retryGreen: false, baseRed: false },
 };
 
+function baselineHypothesis(base: BaseOutcome): FailureCategory | null {
+  if (base.state === "red-same") {
+    return "pre-existing-baseline";
+  }
+  return base.state === "green" ? "candidate-regression" : null;
+}
+
 /** Applies the evidence to the proposed category; without support it stays a hypothesis. */
 export function attributeFailure(input: {
   description: FailureDescription;
@@ -245,13 +260,7 @@ export function attributeFailure(input: {
   annotation: FailureAnnotation | null;
 }): Attribution {
   const { description, retry, base, annotation } = input;
-  const hypothesis =
-    description.hypothesis ??
-    (base.state === "red-same"
-      ? "pre-existing-baseline"
-      : base.state === "green"
-        ? "candidate-regression"
-        : null);
+  const hypothesis = description.hypothesis ?? baselineHypothesis(base);
   const rule = hypothesis ? confirmedBy[hypothesis] : undefined;
   const retrySupports = retry.state === "green" && rule?.retryGreen === true;
   const baseSupports = base.state === "red-same" && rule?.baseRed === true;

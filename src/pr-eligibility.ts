@@ -462,8 +462,12 @@ export function pullRequestMergeEligibility(
     collectorBlockers.push("review-thread-evidence-incomplete");
   }
 
-  const mergeable =
-    pr.mergeable === "MERGEABLE" ? true : pr.mergeable === "CONFLICTING" ? false : undefined;
+  let mergeable: boolean | undefined;
+  if (pr.mergeable === "MERGEABLE") {
+    mergeable = true;
+  } else {
+    mergeable = pr.mergeable === "CONFLICTING" ? false : undefined;
+  }
   const evidence: PullRequestMergeEvidence = {
     expectedHeadSha: options.expectedHeadSha ?? headSha,
     currentHeadSha: headSha,

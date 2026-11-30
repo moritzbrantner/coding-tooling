@@ -47,7 +47,16 @@ function option(argv: string[], name: string): string | undefined {
 }
 
 function exitCode(status: ResultEnvelope<Record<string, unknown>>["status"]): number {
-  return status === "passed" ? 0 : status === "failed" ? 1 : status === "unavailable" ? 2 : 3;
+  if (status === "passed") {
+    return 0;
+  }
+  if (status === "failed") {
+    return 1;
+  }
+  if (status === "unavailable") {
+    return 2;
+  }
+  return 3;
 }
 
 function print(result: ResultEnvelope<Record<string, unknown>>, compact: boolean): number {
@@ -217,8 +226,14 @@ export function routerMain(argv = process.argv.slice(2)): number {
     if (!validFlags(argv, 2, new Set(["--root", "--config"]))) {
       return usage();
     }
-    const normalizedAction =
-      action === "prepare" ? "activate" : action === "restore" ? "deactivate" : action;
+    let normalizedAction: Parameters<typeof sourceDependencies>[1];
+    if (action === "prepare") {
+      normalizedAction = "activate";
+    } else if (action === "restore") {
+      normalizedAction = "deactivate";
+    } else {
+      normalizedAction = action;
+    }
     return print(sourceDependencies(root, normalizedAction, option(argv, "config")), compact);
   }
 

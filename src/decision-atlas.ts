@@ -260,7 +260,10 @@ function compareId(left: string, right: string): number {
     }
     return a.length - b.length;
   }
-  return left < right ? -1 : left > right ? 1 : 0;
+  if (left < right) {
+    return -1;
+  }
+  return left > right ? 1 : 0;
 }
 
 function markdownLinks(source: string): string[] {
@@ -636,6 +639,20 @@ function fromNumbered(source: AtlasSource): { groups: AtlasGroup[]; decisions: A
       .split(".")
       .slice(0, -1)
       .map((_, index, parts) => headings.get(parts.slice(0, index + 1).join(".")) ?? "");
+    let decisionStatus: AtlasDecisionStatus | null;
+    if (kind === "question") {
+      decisionStatus = null;
+    } else if (retired) {
+      decisionStatus = "superseded";
+    } else if (
+      statusLabel === "decision" ||
+      statusLabel.includes("owner decision") ||
+      statusLabel.includes("agreed")
+    ) {
+      decisionStatus = "accepted";
+    } else {
+      decisionStatus = "recorded";
+    }
     decisions.push({
       kind,
       id,
@@ -644,16 +661,7 @@ function fromNumbered(source: AtlasSource): { groups: AtlasGroup[]; decisions: A
       path,
       choice,
       statement,
-      decisionStatus:
-        kind === "question"
-          ? null
-          : retired
-            ? "superseded"
-            : statusLabel === "decision" ||
-                statusLabel.includes("owner decision") ||
-                statusLabel.includes("agreed")
-              ? "accepted"
-              : "recorded",
+      decisionStatus,
       implementation: {
         sourceLabel: kind === "question" ? "not-applicable" : statusLabel,
         verification: "unverified",
@@ -928,7 +936,12 @@ export function buildAtlasIndex(
   if (sources.length === 0) {
     fail("no decision sources");
   }
-  const sorted = [...sources].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const sorted = [...sources].sort((a, b) => {
+    if (a.path < b.path) {
+      return -1;
+    }
+    return a.path > b.path ? 1 : 0;
+  });
   const groups: AtlasGroup[] = [];
   const decisions: AtlasDecision[] = [];
   const indexedSources: AtlasIndex["sources"] = [];
@@ -964,9 +977,12 @@ export function buildAtlasIndex(
         aliases: unique(decision.aliases),
         tags: unique(decision.tags),
         links: unique(decision.links),
-        relations: [...decision.relations].sort((a, b) =>
-          a.type === b.type ? compareId(a.target, b.target) : a.type < b.type ? -1 : 1,
-        ),
+        relations: [...decision.relations].sort((a, b) => {
+          if (a.type === b.type) {
+            return compareId(a.target, b.target);
+          }
+          return a.type < b.type ? -1 : 1;
+        }),
         evidence: (decision.evidence ?? []).map((item) =>
           item.anchors
             ? { ...item, anchors: item.anchors.map((anchor) => ({ ...anchor })) }

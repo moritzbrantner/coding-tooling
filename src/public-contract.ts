@@ -217,12 +217,14 @@ function packageSurfaces(root: string): PublicContractSurface[] {
       });
     }
 
-    const bins =
-      typeof manifest.bin === "string"
-        ? [name]
-        : manifest.bin && typeof manifest.bin === "object"
-          ? Object.keys(manifest.bin).sort()
-          : [];
+    let bins: string[];
+    if (typeof manifest.bin === "string") {
+      bins = [name];
+    } else if (manifest.bin && typeof manifest.bin === "object") {
+      bins = Object.keys(manifest.bin).sort();
+    } else {
+      bins = [];
+    }
     for (const bin of bins) {
       surfaces.push({
         id: surfaceId("cli-command", bin),

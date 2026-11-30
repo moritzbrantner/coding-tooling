@@ -133,9 +133,9 @@ export function renderAtlasPreview(index: AtlasIndex, options: AtlasPreviewOptio
           : `Decision: ${html(decision.decisionStatus ?? "")}${decision.choice === null ? "" : ` · Choice: ${html(decision.choice)}`} · Source implementation claim: ${html(decision.implementation.sourceLabel)}`;
       const progress = evidenceProgress(decision);
       const resolved = decisionResolutions(decision, options.resolutions);
-      const evidence =
-        progress.status === "audited"
-          ? `<h3>Implementation evidence: ${progress.completed}/${progress.total} checked (${progress.percent}%)</h3>
+      let evidence: string;
+      if (progress.status === "audited") {
+        evidence = `<h3>Implementation evidence: ${progress.completed}/${progress.total} checked (${progress.percent}%)</h3>
       <p class="meta">Each checked item covers only its own stated behavior; it does not verify this Decision.</p>
       <ul class="evidence">${(decision.evidence ?? [])
         .map(
@@ -153,10 +153,12 @@ export function renderAtlasPreview(index: AtlasIndex, options: AtlasPreviewOptio
               })
               .join("")}</li>`,
         )
-        .join("")}</ul>`
-          : progress.status === "not-audited"
-            ? `<p class="meta">Implementation evidence: not audited</p>`
-            : "";
+        .join("")}</ul>`;
+      } else if (progress.status === "not-audited") {
+        evidence = `<p class="meta">Implementation evidence: not audited</p>`;
+      } else {
+        evidence = "";
+      }
       return `<article id="${anchor(decision.id)}">
       <h2><code>${html(decision.id)}</code> · ${html(decision.kind)}</h2>
       <p class="meta">${detail} · <strong>Implementation not independently verified</strong></p>

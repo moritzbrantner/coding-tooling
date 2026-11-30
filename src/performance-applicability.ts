@@ -578,11 +578,14 @@ export function formatPerformanceApplicability(data: AuditData): string {
     const relevant = component.families.filter((result) => result.state !== "not-applicable");
     const width = Math.max(0, ...relevant.map((result) => result.family.length));
     for (const result of relevant) {
-      const detail = result.missingTools.length
-        ? `missing ${result.missingTools.join(", ")}`
-        : result.command
-          ? result.command.join(" ")
-          : result.reason;
+      let detail: string;
+      if (result.missingTools.length) {
+        detail = `missing ${result.missingTools.join(", ")}`;
+      } else if (result.command) {
+        detail = result.command.join(" ");
+      } else {
+        detail = result.reason;
+      }
       lines.push(`  ${result.family.padEnd(width)}  ${result.state.padEnd(23)}  ${detail}`);
     }
     const skipped = component.families

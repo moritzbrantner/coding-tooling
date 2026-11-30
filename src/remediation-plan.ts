@@ -135,13 +135,16 @@ function candidateFor(
     allScaffoldable &&
     convergenceRules.every((rule) => rule.mode === "apply");
   const nonInfo = ordered.some((finding) => finding.severity !== "info");
-  const kind: RemediationCandidateKind = automaticScaffoldable
-    ? "deterministic-scaffold"
-    : suppressionPolicyMatches.length > 0
-      ? "review"
-      : nonInfo
-        ? "implementation"
-        : "review";
+  let kind: RemediationCandidateKind;
+  if (automaticScaffoldable) {
+    kind = "deterministic-scaffold";
+  } else if (suppressionPolicyMatches.length > 0) {
+    kind = "review";
+  } else if (nonInfo) {
+    kind = "implementation";
+  } else {
+    kind = "review";
+  }
   const priority =
     Math.min(
       ...ordered.map(

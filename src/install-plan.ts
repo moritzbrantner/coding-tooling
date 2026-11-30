@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 
 import { discoverComponents, loadConfig, planChecks } from "./core.ts";
 import type { Diagnostic, ResultEnvelope, ResultOperation, ResultStatus } from "./model.ts";
-import { relativePosix, repositoryRoot, runCommand } from "./shared.ts";
+import { type CommandResult, relativePosix, repositoryRoot, runCommand } from "./shared.ts";
 
 // Version 2 added the `cargo` manager (`cargo fetch --locked` for locked Rust components).
 const INSTALL_PLAN_VERSION = 2;
@@ -201,11 +201,7 @@ export function dependencyInstallPlan(
         (left, right) =>
           left.path.localeCompare(right.path) || left.manager.localeCompare(right.manager),
       );
-    const status: ResultStatus = conflict
-      ? "failed"
-      : diagnostics.length > 0
-        ? "unavailable"
-        : "passed";
+    const status = planStatus(conflict, diagnostics.length);
     return envelope(
       "install",
       status,
@@ -263,11 +259,7 @@ export function prepareDependencies(
   for (const step of steps) {
     const cwd = step.path === "." ? root : join(root, step.path);
     const result = runCommand(step.command[0]!, step.command.slice(1), cwd);
-    const status: InstallResult["status"] = result.error
-      ? "error"
-      : result.status === 0
-        ? "passed"
-        : "failed";
+    const status = installStepStatus(result);
     results.push({
       ...step,
       status,
@@ -281,11 +273,7 @@ export function prepareDependencies(
     }
   }
 
-  const status: ResultStatus = results.some((result) => result.status === "error")
-    ? "error"
-    : results.some((result) => result.status === "failed")
-      ? "failed"
-      : "passed";
+  const status = prepareStatus(results);
   return envelope(
     "install",
     status,
@@ -293,4 +281,34 @@ export function prepareDependencies(
     { ...plan.data, action: "prepare", planStatus: plan.status, results },
     plan.diagnostics,
   );
+}
+
+function planStatus(conflict: boolean, diagnosticCount: number): ResultStatus {
+  if (conflict) {
+    return "failed";
+  }
+  if (diagnosticCount > 0) {
+    return "unavailable";
+  }
+  return "passed";
+}
+
+function installStepStatus(result: CommandResult): InstallResult["status"] {
+  if (result.error) {
+    return "error";
+  }
+  if (result.status === 0) {
+    return "passed";
+  }
+  return "failed";
+}
+
+function prepareStatus(results: readonly InstallResult[]): ResultStatus {
+  if (results.some((result) => result.status === "error")) {
+    return "error";
+  }
+  if (results.some((result) => result.status === "failed")) {
+    return "failed";
+  }
+  return "passed";
 }

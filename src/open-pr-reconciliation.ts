@@ -137,6 +137,16 @@ function mergedParentForBase(
   };
 }
 
+function reconciliationState(
+  blockingReasons: string[],
+  advisoryReasons: string[],
+): PullRequestReconciliationState {
+  if (blockingReasons.length > 0) {
+    return "needs-reconciliation";
+  }
+  return advisoryReasons.length > 0 ? "refresh-recommended" : "clean";
+}
+
 export function openPullRequestReconciliation(
   repositoryRoot: string,
   options: OpenPullRequestReconciliationOptions = {},
@@ -268,12 +278,10 @@ export function openPullRequestReconciliation(
     }
 
     const reasons = [...blockingReasons, ...advisoryReasons];
-    const state: PullRequestReconciliationState =
-      blockingReasons.length > 0
-        ? "needs-reconciliation"
-        : advisoryReasons.length > 0
-          ? "refresh-recommended"
-          : "clean";
+    const state: PullRequestReconciliationState = reconciliationState(
+      blockingReasons,
+      advisoryReasons,
+    );
 
     return { ...entry, number: entry.number, state, reasons };
   });

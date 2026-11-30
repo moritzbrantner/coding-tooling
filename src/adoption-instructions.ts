@@ -765,12 +765,18 @@ export function instructionEdits(inventory: InstructionInventory): {
     }
 
     if (!agents) {
-      const content =
-        scope === "."
-          ? rootScaffold(inventory.boundaries, inventory.canonicalContext)
-          : boundary
-            ? scaffoldFor(boundary)
-            : null;
+      let content: string | null;
+      let provenanceBoundaries: Boundary[];
+      if (scope === ".") {
+        content = rootScaffold(inventory.boundaries, inventory.canonicalContext);
+        provenanceBoundaries = inventory.boundaries;
+      } else if (boundary) {
+        content = scaffoldFor(boundary);
+        provenanceBoundaries = [boundary];
+      } else {
+        content = null;
+        provenanceBoundaries = [];
+      }
       if (content !== null) {
         if (scope !== ".") {
           target = scaffolds;
@@ -783,7 +789,7 @@ export function instructionEdits(inventory: InstructionInventory): {
             scope === "."
               ? "Root scaffold from discovered validation commands, package boundaries and canonical context"
               : "Package or crate boundary evidenced by its manifest",
-          provenance: (scope === "." ? inventory.boundaries : boundary ? [boundary] : [])
+          provenance: provenanceBoundaries
             .flatMap((item) => item.manifests)
             .map((manifest) => ({ path: manifest.path, sha256: manifest.sha256 })),
         });

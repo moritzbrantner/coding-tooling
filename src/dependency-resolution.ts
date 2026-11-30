@@ -115,8 +115,11 @@ function relevantVerificationSources(
     sources.push({ path: "package.json", text: command });
 
     sourceReferencePattern.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = sourceReferencePattern.exec(command)) !== null) {
+    for (
+      let match = sourceReferencePattern.exec(command);
+      match !== null;
+      match = sourceReferencePattern.exec(command)
+    ) {
       const path = resolve(packageRoot, match[1]!);
       if (!isContainedPath(packageRoot, path) || !existsSync(path)) {
         continue;
@@ -157,8 +160,11 @@ export function inspectConsumerVerificationForPackage(
     }
 
     floatingSpecPattern.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = floatingSpecPattern.exec(source.text)) !== null) {
+    for (
+      let match = floatingSpecPattern.exec(source.text);
+      match !== null;
+      match = floatingSpecPattern.exec(source.text)
+    ) {
       floatingSpecs.push(match[0]);
       floatingFiles.push(source.path);
     }
@@ -625,12 +631,12 @@ export function resolveDependencies(
     reports.some((report) =>
       [report.minimum, report.fresh].some((probe) => probe.status === "unavailable"),
     );
-  const status =
-    errors > 0 || (strict && warnings > 0)
-      ? "failed"
-      : runtimeUnavailable
-        ? "unavailable"
-        : "passed";
+  let status: "failed" | "unavailable" | "passed";
+  if (errors > 0 || (strict && warnings > 0)) {
+    status = "failed";
+  } else {
+    status = runtimeUnavailable ? "unavailable" : "passed";
+  }
 
   return {
     schemaVersion: 1,

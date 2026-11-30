@@ -22,12 +22,7 @@ export function applyExecutionEvidence(analysis, snapshot) {
       FINDING_RANK[left.severity] - FINDING_RANK[right.severity] || left.id.localeCompare(right.id),
   );
   const highPriorityFindingCount = findings.filter((finding) => finding.severity === "high").length;
-  const status =
-    analysis.summary.status === "incomplete"
-      ? "incomplete"
-      : highPriorityFindingCount > 0
-        ? "needs-attention"
-        : "ready";
+  const status = readinessStatus(analysis.summary.status, highPriorityFindingCount);
 
   return {
     ...analysis,
@@ -518,4 +513,14 @@ function commandObservationOrder(left, right) {
     left.manager.localeCompare(right.manager) ||
     left.command.localeCompare(right.command)
   );
+}
+
+function readinessStatus(summaryStatus, highPriorityFindingCount) {
+  if (summaryStatus === "incomplete") {
+    return "incomplete";
+  }
+  if (highPriorityFindingCount > 0) {
+    return "needs-attention";
+  }
+  return "ready";
 }

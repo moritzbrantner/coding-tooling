@@ -218,11 +218,7 @@ export function testingPlan(snapshot, now = new Date()) {
     },
     repository: snapshot.repository,
     summary: {
-      status: incomplete
-        ? "incomplete"
-        : sortedActions.length > 0
-          ? "changes-recommended"
-          : "ready",
+      status: scaffoldPlanStatus(incomplete, sortedActions.length),
       componentCount: components.length,
       typeScriptSourceCount: sourcePaths.length,
       actionCount: sortedActions.length,
@@ -330,21 +326,13 @@ function sourceIdentity(path, componentPath) {
 
 function testIdentity(path, componentPath) {
   const local = relativeToComponent(path, componentPath);
-  const withoutRoot = local.startsWith("tests/")
-    ? local.slice(6)
-    : local.startsWith("src/")
-      ? local.slice(4)
-      : local;
+  const withoutRoot = stripIdentityRoot(local, "tests/");
   return withoutRoot.match(/^(.*)\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/)?.[1];
 }
 
 function storyIdentity(path, componentPath) {
   const local = relativeToComponent(path, componentPath);
-  const withoutRoot = local.startsWith("stories/")
-    ? local.slice(8)
-    : local.startsWith("src/")
-      ? local.slice(4)
-      : local;
+  const withoutRoot = stripIdentityRoot(local, "stories/");
   return withoutRoot.match(/^(.*)\.stories?\.(?:[cm]?[jt]sx?)$/)?.[1];
 }
 
@@ -372,7 +360,13 @@ function hasIgnoredSegment(path, segments) {
 }
 
 function priorityRank(priority) {
-  return priority === "high" ? 0 : priority === "medium" ? 1 : 2;
+  if (priority === "high") {
+    return 0;
+  }
+  if (priority === "medium") {
+    return 1;
+  }
+  return 2;
 }
 
 function stableId(value) {
@@ -390,4 +384,24 @@ function joinPath(left, right) {
 
 function basename(path) {
   return path.split("/").at(-1) ?? path;
+}
+
+function scaffoldPlanStatus(incomplete, actionCount) {
+  if (incomplete) {
+    return "incomplete";
+  }
+  if (actionCount > 0) {
+    return "changes-recommended";
+  }
+  return "ready";
+}
+
+function stripIdentityRoot(local, root) {
+  if (local.startsWith(root)) {
+    return local.slice(root.length);
+  }
+  if (local.startsWith("src/")) {
+    return local.slice(4);
+  }
+  return local;
 }

@@ -360,6 +360,22 @@ function defaultExecute(root: string, normalizer: Normalizer): CommandResult {
   return runCommand(normalizer.command[0]!, normalizer.command.slice(1), cwd);
 }
 
+function passStatus(results: NormalizationPass["results"]): ResultStatus {
+  if (results.some((result) => result.status === "error")) {
+    return "error";
+  }
+  return results.some((result) => result.status === "failed") ? "failed" : "passed";
+}
+
+function normalizationCoverage(
+  plan: NormalizationPlan,
+): "not-applicable" | "unsupported" | "complete" | "partial" {
+  if (plan.normalizers.length === 0) {
+    return plan.unsupported.length === 0 ? "not-applicable" : "unsupported";
+  }
+  return plan.unsupported.length === 0 ? "complete" : "partial";
+}
+
 function runPass(
   root: string,
   pass: number,
@@ -370,11 +386,12 @@ function runPass(
   for (const normalizer of normalizers) {
     const started = Date.now();
     const executed = execute(root, normalizer);
-    const status: ResultStatus = executed.error
-      ? "error"
-      : executed.status === 0
-        ? "passed"
-        : "failed";
+    let status: ResultStatus;
+    if (executed.error) {
+      status = "error";
+    } else {
+      status = executed.status === 0 ? "passed" : "failed";
+    }
     results.push({
       ...normalizer,
       status,
@@ -388,11 +405,7 @@ function runPass(
       break;
     }
   }
-  const status: ResultStatus = results.some((result) => result.status === "error")
-    ? "error"
-    : results.some((result) => result.status === "failed")
-      ? "failed"
-      : "passed";
+  const status: ResultStatus = passStatus(results);
   return { pass, status, results };
 }
 
@@ -432,14 +445,7 @@ export function normalizeRepository(
     }
     const execute = dependencies.execute ?? defaultExecute;
     const fingerprint = dependencies.fingerprint ?? repositoryContentFingerprint;
-    const coverage =
-      plan.normalizers.length === 0
-        ? plan.unsupported.length === 0
-          ? "not-applicable"
-          : "unsupported"
-        : plan.unsupported.length === 0
-          ? "complete"
-          : "partial";
+    const coverage = normalizationCoverage(plan);
 
     if (appliedNormalizers.length === 0) {
       return {

@@ -448,9 +448,22 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
   return {
     schemaVersion: 1,
     operation: "work-contract-bindings",
-    status: unavailable ? "unavailable" : diagnostics.length ? "failed" : "passed",
+    status: bindingsStatus(unavailable, diagnostics.length),
     durationMs: Date.now() - started,
     data,
     diagnostics,
   };
+}
+
+function bindingsStatus(
+  unavailable: boolean,
+  diagnosticCount: number,
+): "unavailable" | "failed" | "passed" {
+  if (unavailable) {
+    return "unavailable";
+  }
+  if (diagnosticCount) {
+    return "failed";
+  }
+  return "passed";
 }

@@ -89,14 +89,14 @@ export function typeScriptSymbols(path: string, source: string): TypeScriptSymbo
       if (!member.name || !name) {
         continue;
       }
-      const merge =
-        ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member)
-          ? "accessor"
-          : ts.isMethodDeclaration(member) || ts.isMethodSignature(member)
-            ? isStaticMember(ts, member)
-              ? "static-method"
-              : "method"
-            : String(member.kind);
+      let merge: string;
+      if (ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member)) {
+        merge = "accessor";
+      } else if (ts.isMethodDeclaration(member) || ts.isMethodSignature(member)) {
+        merge = isStaticMember(ts, member) ? "static-method" : "method";
+      } else {
+        merge = String(member.kind);
+      }
       add(prefix, name, member.name, merge);
     }
   };

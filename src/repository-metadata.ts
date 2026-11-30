@@ -360,7 +360,12 @@ export function fleetAudit(fleetRoot: string): ResultEnvelope<Record<string, unk
     const observedMissing = Object.entries(foundation)
       .filter(([key, present]) => !present && !optionalFoundationKeys.has(key))
       .map(([key]) => key);
-    const missing = enforceFoundation ? observedMissing : foundation.metadata ? [] : ["metadata"];
+    let missing: string[];
+    if (enforceFoundation) {
+      missing = observedMissing;
+    } else {
+      missing = foundation.metadata ? [] : ["metadata"];
+    }
     const mechanicalComponents = mechanicalFoundation.data.components as
       | Record<string, { status?: unknown }>
       | undefined;

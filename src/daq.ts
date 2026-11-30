@@ -81,19 +81,23 @@ function searchScore(decision: AtlasDecision, tokens: string[]): number {
   const aliases = decision.aliases.map((alias) => alias.toLowerCase());
   let total = 0;
   for (const token of tokens) {
-    const score =
-      decision.id.toLowerCase() === token || aliases.includes(token)
-        ? 12
-        : tags.includes(token)
-          ? 8
-          : text.includes(token)
-            ? 5
-            : path.includes(token) || decision.id.toLowerCase().includes(token)
-              ? 3
-              : aliases.some((alias) => alias.includes(token)) ||
-                  tags.some((tag) => tag.includes(token))
-                ? 2
-                : 0;
+    let score: number;
+    if (decision.id.toLowerCase() === token || aliases.includes(token)) {
+      score = 12;
+    } else if (tags.includes(token)) {
+      score = 8;
+    } else if (text.includes(token)) {
+      score = 5;
+    } else if (path.includes(token) || decision.id.toLowerCase().includes(token)) {
+      score = 3;
+    } else if (
+      aliases.some((alias) => alias.includes(token)) ||
+      tags.some((tag) => tag.includes(token))
+    ) {
+      score = 2;
+    } else {
+      score = 0;
+    }
     if (score === 0) {
       return 0;
     }

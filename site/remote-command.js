@@ -519,7 +519,10 @@ function timed(result, started) {
 }
 
 function inputArgv(value) {
-  return Array.isArray(value) ? value : typeof value === "string" ? value : [];
+  if (Array.isArray(value)) {
+    return value;
+  }
+  return typeof value === "string" ? value : [];
 }
 
 export function normalizeArgv(value) {

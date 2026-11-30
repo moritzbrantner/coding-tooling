@@ -31,7 +31,10 @@ function files(root: string): string[] {
   return paths.sort((left, right) => {
     const a = relative(root, left).replaceAll("\\", "/");
     const b = relative(root, right).replaceAll("\\", "/");
-    return a < b ? -1 : a > b ? 1 : 0;
+    if (a < b) {
+      return -1;
+    }
+    return a > b ? 1 : 0;
   });
 }
 

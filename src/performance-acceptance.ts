@@ -189,8 +189,14 @@ function latencyVerdicts(
     };
   } else {
     const regression = changePercent === null ? score! < 100 : changePercent < 0;
+    let state: VerdictState;
+    if (blocking) {
+      state = regression ? "failed" : "passed";
+    } else {
+      state = "informational";
+    }
     ratchet = {
-      state: blocking ? (regression ? "failed" : "passed") : "informational",
+      state,
       changePercent,
       regression,
     };

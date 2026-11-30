@@ -548,6 +548,16 @@ function nestedComponentSubtrees(
     .sort();
 }
 
+function checkFailureReason(
+  zeroExecutedCases: boolean,
+  scopeMismatch: boolean,
+): "zero-tests-executed" | "test-discovery-execution-mismatch" | undefined {
+  if (zeroExecutedCases) {
+    return "zero-tests-executed";
+  }
+  return scopeMismatch ? "test-discovery-execution-mismatch" : undefined;
+}
+
 function executePlannedCheck(
   root: string,
   planned: PlannedCheck,
@@ -558,11 +568,12 @@ function executePlannedCheck(
 ) {
   const cwd = planned.path === "." ? root : join(root, planned.path);
   const result = processResult ?? runCommand(planned.command[0], planned.command.slice(1), cwd);
-  let processStatus: ResultStatus = result.error
-    ? "error"
-    : result.status === 0
-      ? "passed"
-      : "failed";
+  let processStatus: ResultStatus;
+  if (result.error) {
+    processStatus = "error";
+  } else {
+    processStatus = result.status === 0 ? "passed" : "failed";
+  }
   if (
     planned.capability === "load:smoke" &&
     (result.errorCode === "ENOENT" || (!result.error && result.status === 2))
@@ -605,11 +616,7 @@ function executePlannedCheck(
     testExecution,
     testDiscovery,
     testScope,
-    failureReason: zeroExecutedCases
-      ? "zero-tests-executed"
-      : scopeMismatch
-        ? "test-discovery-execution-mismatch"
-        : undefined,
+    failureReason: checkFailureReason(zeroExecutedCases, scopeMismatch),
   };
 }
 

@@ -240,14 +240,16 @@ function bunDiscoveryConfig(cwd: string): BunDiscoveryConfig {
       };
     }
     const ignore = test.pathIgnorePatterns;
-    const ignorePatterns =
-      ignore === undefined
-        ? []
-        : typeof ignore === "string"
-          ? [ignore]
-          : Array.isArray(ignore) && ignore.every((value) => typeof value === "string")
-            ? [...ignore]
-            : null;
+    let ignorePatterns: string[] | null;
+    if (ignore === undefined) {
+      ignorePatterns = [];
+    } else if (typeof ignore === "string") {
+      ignorePatterns = [ignore];
+    } else if (Array.isArray(ignore) && ignore.every((value) => typeof value === "string")) {
+      ignorePatterns = [...ignore];
+    } else {
+      ignorePatterns = null;
+    }
     if (!ignorePatterns) {
       return {
         status: "incomplete",
@@ -459,7 +461,7 @@ export function isolatedTestCommand(command: readonly string[], local: string): 
     const exact = isAbsolute(local) || local.startsWith("./") ? local : `./${local}`;
     return parsed.status === "available" ? [...parsed.unfiltered, exact] : null;
   }
-  const vitestIndex = command[0] === "vitest" ? 0 : command[1] === "vitest" ? 1 : -1;
+  const vitestIndex = vitestCommandIndex(command);
   if (vitestIndex < 0) {
     return null;
   }
@@ -473,7 +475,7 @@ export function isolatedTestCommand(command: readonly string[], local: string): 
 }
 
 function vitestListCommand(command: readonly string[]): string[] | null {
-  const vitestIndex = command[0] === "vitest" ? 0 : command[1] === "vitest" ? 1 : -1;
+  const vitestIndex = vitestCommandIndex(command);
   if (vitestIndex < 0) {
     return null;
   }
@@ -663,4 +665,14 @@ export function reconcileTestScope(
         executedFiles: execution.executedFiles,
         reason: "native-discovery-execution-file-count-mismatch",
       };
+}
+
+function vitestCommandIndex(command: readonly string[]): number {
+  if (command[0] === "vitest") {
+    return 0;
+  }
+  if (command[1] === "vitest") {
+    return 1;
+  }
+  return -1;
 }
