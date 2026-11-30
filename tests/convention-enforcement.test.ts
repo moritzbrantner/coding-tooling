@@ -338,6 +338,9 @@ describe("installed convention enforcement", () => {
 
     rmSync(generic);
     writeFileSync(join(root, "src", "thing.unit.test.ts"), "export {};\n");
+    for (const kind of ["e2e", "visual", "storybook"]) {
+      writeFileSync(join(root, "src", `page.${kind}.spec.ts`), "export {};\n");
+    }
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
   });
 });

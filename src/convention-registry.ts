@@ -697,6 +697,35 @@ function currentFileHashes(root: string): Record<string, string> {
   return result;
 }
 
+/** Name the drifted managed files and point at .gitignore when it hides a locked file. */
+function cacheDriftMessage(
+  root: string,
+  drift: string[],
+  expected: Record<string, string>,
+  actual: Record<string, string>,
+): string {
+  const describe = (path: string) => {
+    if (!(path in actual)) {
+      return `${path} (missing)`;
+    }
+    return path in expected ? `${path} (changed)` : `${path} (not in lock)`;
+  };
+  const missing = drift
+    .filter((path) => !(path in actual))
+    .map((path) => `${installDirectory}/${path}`);
+  const ignored = missing.length
+    ? runCommand("git", ["check-ignore", "--no-index", ...missing], root)
+        .stdout.split("\n")
+        .filter(Boolean)
+    : [];
+  const shown = drift.slice(0, 5).map(describe).join(", ");
+  const more = drift.length > 5 ? ` and ${drift.length - 5} more` : "";
+  const hint = ignored.length
+    ? `; .gitignore hides ${ignored.join(", ")}, so it was never committed: narrow the ignore pattern (e.g. anchor it with a leading /)`
+    : "";
+  return `Managed convention cache differs from conventions.lock.json: ${shown}${more}${hint}`;
+}
+
 function hashDiff(expected: Record<string, string>, actual: Record<string, string>): string[] {
   const paths = new Set([...Object.keys(expected), ...Object.keys(actual)]);
   return [...paths].filter((path) => expected[path] !== actual[path]).sort();
@@ -805,10 +834,15 @@ export function prepareConventionAdoption(
       !isRecord(raw) ||
       Object.keys(raw).some((key) => !["schemaVersion", "registry", "modules"].includes(key)) ||
       !lock ||
-      JSON.stringify(existing.modules) !== JSON.stringify(lock.requestedModules) ||
-      hashDiff(lock.files, current).length > 0
+      JSON.stringify(existing.modules) !== JSON.stringify(lock.requestedModules)
     ) {
-      throw new Error("Existing convention selection or cache needs manual reconciliation");
+      throw new Error(
+        "Existing convention selection needs manual reconciliation: conventions.json must match the lock's requested modules",
+      );
+    }
+    const drift = hashDiff(lock.files, current);
+    if (drift.length > 0) {
+      throw new Error(cacheDriftMessage(root, drift, lock.files, current));
     }
   } else if (lockHash !== null || lstatSync(installRoot, { throwIfNoEntry: false })) {
     throw new Error("Existing convention cache has no owning manifest");
