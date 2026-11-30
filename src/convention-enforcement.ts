@@ -877,6 +877,9 @@ function casePortability(root: string, ruleId: string): ConventionCheckResult {
   return builtinResult(ruleId, "case-portability", failures);
 }
 
+const otherTestKindPattern =
+  /\.(?:e2e|visual|storybook|smoke|accessibility|a11y|contract)\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
 function vitestKinds(root: string, components: Component[], ruleId: string): ConventionCheckResult {
   const failures: string[] = [];
   for (const component of components.filter((item) => item.kind === "package")) {
@@ -903,6 +906,9 @@ function vitestKinds(root: string, components: Component[], ruleId: string): Con
         hasIntegration = true;
       } else if (/\.bench\.[cm]?[jt]sx?$/.test(name)) {
         hasBenchmark = true;
+      } else if (otherTestKindPattern.test(name)) {
+        // Browser and contract suites (usually Playwright) already name their execution kind.
+        continue;
       } else if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) {
         generic.push(relative(componentRoot, file));
       }
