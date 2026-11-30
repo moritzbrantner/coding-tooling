@@ -1036,10 +1036,79 @@ function builtinPreviewStatus(status: ResultStatus): EnforcementPreview["status"
   return status === "failed" ? "failed" : "unavailable";
 }
 
+function previewClippy(
+  root: string,
+  applicable: Component[],
+  ruleId: string,
+  enforcement: ClippyEnforcement,
+  base: { ruleId: string; kind: string },
+): EnforcementPreview {
+  const tools = ["cargo", "clippy"];
+  if (!commandAvailable("cargo")) {
+    return {
+      ...base,
+      tools,
+      missingTools: ["cargo"],
+      status: "unavailable",
+      violations: null,
+      sample: [],
+    };
+  }
+  if (runCommand("cargo", ["clippy", "--version"], root).status !== 0) {
+    return {
+      ...base,
+      tools,
+      missingTools: ["clippy"],
+      status: "unavailable",
+      violations: null,
+      sample: [],
+    };
+  }
+  // Short diagnostics put one `path:line:col: error: ...` line per finding; the flag must precede
+  // the `--` that starts clippy's own lint arguments.
+  const separator = enforcement.args.indexOf("--");
+  const args =
+    separator < 0
+      ? [...enforcement.args, "--message-format=short"]
+      : [
+          ...enforcement.args.slice(0, separator),
+          "--message-format=short",
+          ...enforcement.args.slice(separator),
+        ];
+  let status: EnforcementPreview["status"] = "passed";
+  let violations: number | null = 0;
+  const sample: string[] = [];
+  for (const component of applicable) {
+    const result = runClippy(root, component, ruleId, { ...enforcement, args });
+    if (result.status === "passed") {
+      continue;
+    }
+    const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.split("\n");
+    const errors = output.filter((line) => /^\S+:\d+:\d+: error[:[]/.test(line));
+    const prefix = component.path === "." ? "" : `${component.path}/`;
+    if (result.status !== "failed" || errors.length === 0) {
+      // Could not check (for example --frozen without a committed Cargo.lock, or a build error).
+      const reason = output.filter((line) => line.startsWith("error")).slice(0, 2);
+      return {
+        ...base,
+        tools,
+        missingTools: [],
+        status: "unavailable",
+        violations: null,
+        sample: reason.length ? reason : [result.error ?? "clippy did not run"],
+      };
+    }
+    status = "failed";
+    violations = (violations ?? 0) + errors.length;
+    sample.push(...errors.slice(0, 3 - sample.length).map((line) => `${prefix}${line}`));
+  }
+  return { ...base, tools, missingTools: [], status, violations, sample };
+}
+
 /**
  * Read-only preview of what enforcing convention rules from a not-yet-installed snapshot would
- * report today. Oxlint and builtin checks run without fixes; clippy and capability enforcement are
- * only described because they need a build or a tier run.
+ * report today. Oxlint, clippy and builtin checks run without fixes; capability enforcement is only
+ * described because it needs a tier run.
  */
 export function previewConventionEnforcement(
   root: string,
@@ -1116,7 +1185,7 @@ export function previewConventionEnforcement(
         sample: [],
       };
     }
-    if (enforcement.kind === "clippy" || !options.run) {
+    if (!options.run) {
       return {
         ...base,
         tools,
@@ -1125,6 +1194,9 @@ export function previewConventionEnforcement(
         violations: null,
         sample: [],
       };
+    }
+    if (enforcement.kind === "clippy") {
+      return previewClippy(root, applicable, item.ruleId, enforcement, base);
     }
     if (missingTools.length) {
       return { ...base, tools, missingTools, status: "unavailable", violations: null, sample: [] };

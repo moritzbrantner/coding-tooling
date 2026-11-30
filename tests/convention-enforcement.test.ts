@@ -4,7 +4,10 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runConventionChecks } from "../src/convention-enforcement.ts";
+import {
+  previewConventionEnforcement,
+  runConventionChecks,
+} from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
 
 function repository(manifest: Record<string, unknown> = {}): string {
@@ -337,4 +340,42 @@ describe("installed convention enforcement", () => {
     writeFileSync(join(root, "src", "thing.unit.test.ts"), "export {};\n");
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
   });
+});
+
+describe("convention enforcement preview", () => {
+  test("runs clippy rules and counts their diagnostics; a missing lockfile is unavailable", () => {
+    const root = mkdtempSync(join(tmpdir(), "coding-tooling-clippy-preview-"));
+    try {
+      writeFileSync(
+        join(root, "Cargo.toml"),
+        '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n',
+      );
+      mkdirSync(join(root, "src"));
+      writeFileSync(
+        join(root, "src", "lib.rs"),
+        "pub fn first(values: &[u8]) -> u8 {\n    *values.first().unwrap()\n}\n",
+      );
+      const rule = {
+        schemaVersion: 1,
+        ruleId: "RUST-002",
+        enforcement: {
+          kind: "clippy",
+          technologies: ["rust"],
+          args: ["clippy", "--frozen", "--", "-D", "clippy::unwrap_used"],
+        },
+      };
+      const preview = () => previewConventionEnforcement(root, discoverComponents(root), [rule])[0];
+
+      expect(preview()).toMatchObject({ ruleId: "RUST-002", status: "unavailable" });
+
+      execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: root, stdio: "ignore" });
+      expect(preview()).toMatchObject({
+        status: "failed",
+        violations: 1,
+        sample: [expect.stringContaining("src/lib.rs:2:")],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
