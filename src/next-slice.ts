@@ -3,8 +3,8 @@ import { basename, resolve } from "node:path";
 
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import { openPullRequestReconciliation } from "./open-pr-reconciliation.ts";
-import { readRepositoryMetadata } from "./repository-metadata.ts";
 import { remediationPlanCommand } from "./remediation-plan.ts";
+import { readRepositoryMetadata } from "./repository-metadata.ts";
 import { relativePosix, type CommandResult, runCommand, walkFiles } from "./shared.ts";
 
 export type NextSliceKind =
@@ -35,7 +35,9 @@ type IssueInfo = {
 };
 
 function parseJson<T>(result: CommandResult): T | undefined {
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   try {
     return JSON.parse(result.stdout) as T;
   } catch {
@@ -65,7 +67,9 @@ function pullRequestCandidates(
     : [];
   const candidates = entries.flatMap((entry): NextSliceCandidate[] => {
     const number = Number(entry.number);
-    if (!Number.isInteger(number) || number <= 0) return [];
+    if (!Number.isInteger(number) || number <= 0) {
+      return [];
+    }
     const title = typeof entry.title === "string" ? entry.title : `PR #${number}`;
     const state = typeof entry.state === "string" ? entry.state : "";
     const reasons = Array.isArray(entry.reasons)
@@ -131,7 +135,9 @@ function roadmapCandidates(root: string): NextSliceCandidate[] {
     }
     lines.forEach((line, index) => {
       const match = line.match(/^\s*[-*]\s+\[\s\]\s+(.+?)\s*$/);
-      if (!match) return;
+      if (!match) {
+        return;
+      }
       const relative = relativePosix(root, path);
       const summary = match[1]!.trim();
       candidates.push({
@@ -192,7 +198,9 @@ function issueCandidates(
     candidates: issues.flatMap((issue): NextSliceCandidate[] => {
       const number = Number(issue.number);
       const title = typeof issue.title === "string" ? issue.title.trim() : "";
-      if (!Number.isInteger(number) || number <= 0 || !title) return [];
+      if (!Number.isInteger(number) || number <= 0 || !title) {
+        return [];
+      }
       return [
         {
           kind: "issue",
@@ -217,7 +225,9 @@ const hashTodoExtensions = new Set([".toml", ".yml", ".yaml"]);
 function todoCommentPattern(path: string): RegExp | undefined {
   const name = basename(path);
   const dot = name.lastIndexOf(".");
-  if (dot < 0) return undefined;
+  if (dot < 0) {
+    return undefined;
+  }
   const extension = name.slice(dot).toLowerCase();
   if (slashTodoExtensions.has(extension)) {
     return /^\s*\/\/\s*TODO(?:\(#(\d+)\))?:\s*(.+?)\s*$/;
@@ -233,13 +243,17 @@ function todoCandidates(root: string): NextSliceCandidate[] {
   const files = walkFiles(root, 8)
     .filter((path) => {
       const relative = relativePosix(root, path);
-      if (relative.startsWith(".conventions/") || relative.startsWith(".artifacts/")) return false;
+      if (relative.startsWith(".conventions/") || relative.startsWith(".artifacts/")) {
+        return false;
+      }
       return todoCommentPattern(path) !== undefined;
     })
     .sort();
   for (const path of files) {
     const pattern = todoCommentPattern(path);
-    if (!pattern) continue;
+    if (!pattern) {
+      continue;
+    }
     let lines: string[];
     try {
       lines = readFileSync(path, "utf8").split(/\r?\n/);
@@ -248,7 +262,9 @@ function todoCandidates(root: string): NextSliceCandidate[] {
     }
     lines.forEach((line, index) => {
       const match = line.match(pattern);
-      if (!match || !match[2]!.trim()) return;
+      if (!match || !match[2]!.trim()) {
+        return;
+      }
       const relative = relativePosix(root, path);
       candidates.push({
         kind: "todo",
@@ -294,14 +310,18 @@ function selectKnownCandidate(
   todos: NextSliceCandidate[],
   gaps: ReturnType<typeof capabilityGapCandidates>,
 ): { selected: NextSliceCandidate | null; blockedBy: string | null } {
-  if (pr.source.status !== "passed") return { selected: null, blockedBy: "pull-request-inventory" };
+  if (pr.source.status !== "passed") {
+    return { selected: null, blockedBy: "pull-request-inventory" };
+  }
   if (pr.candidates.length > 0) {
     return { selected: rankNextSliceCandidates(pr.candidates)[0] ?? null, blockedBy: null };
   }
   if (roadmap.length > 0) {
     return { selected: rankNextSliceCandidates(roadmap)[0] ?? null, blockedBy: null };
   }
-  if (issues.diagnostic) return { selected: null, blockedBy: "issue-inventory" };
+  if (issues.diagnostic) {
+    return { selected: null, blockedBy: "issue-inventory" };
+  }
   if (issues.candidates.length > 0) {
     return { selected: rankNextSliceCandidates(issues.candidates)[0] ?? null, blockedBy: null };
   }
@@ -337,7 +357,9 @@ export function nextSliceCommand(
     ...gaps.candidates,
   ]);
   const diagnostics: Diagnostic[] = [];
-  if (issues.diagnostic) diagnostics.push(issues.diagnostic);
+  if (issues.diagnostic) {
+    diagnostics.push(issues.diagnostic);
+  }
   diagnostics.push(...pr.source.diagnostics, ...gaps.source.diagnostics);
   const selection = selectKnownCandidate(pr, roadmap, issues, todos, gaps);
   if (selection.blockedBy) {
@@ -349,7 +371,7 @@ export function nextSliceCommand(
   return {
     schemaVersion: 1,
     operation: "next-slice",
-    status: selection.blockedBy ? "unavailable" : selection.selected ? "passed" : "unavailable",
+    status: !selection.blockedBy && selection.selected ? "passed" : "unavailable",
     durationMs: Date.now() - started,
     data: {
       root,

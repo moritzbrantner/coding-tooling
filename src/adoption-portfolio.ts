@@ -1,8 +1,8 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
-import { adoptionState } from "./adoption.ts";
 import { sortedUnique } from "./adoption-instructions.ts";
+import { adoptionState } from "./adoption.ts";
 import { repositoryDirectories } from "./fleet-authority-graph.ts";
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 
@@ -49,16 +49,24 @@ function classify(state: ReturnType<typeof adoptionState>) {
   const instructionGaps = state.review.filter((item) => INSTRUCTION_GAPS.has(item.code ?? ""));
   const manualReview = state.review.filter((item) => !INSTRUCTION_GAPS.has(item.code ?? ""));
   const categories: PortfolioCategory[] = [];
-  if (conventions.status === "available" && !conventions.selectedModules?.length)
+  if (conventions.status === "available" && !conventions.selectedModules?.length) {
     categories.push("not-installed");
-  if (conventions.stale) categories.push("stale");
-  if (missingPrerequisites.length) categories.push("missing-prerequisites");
+  }
+  if (conventions.stale) {
+    categories.push("stale");
+  }
+  if (missingPrerequisites.length) {
+    categories.push("missing-prerequisites");
+  }
   if (
     instructionGaps.length ||
     groups.some((id) => id === "instructions" || id === "boundary-scaffolds")
-  )
+  ) {
     categories.push("instruction-gaps");
-  if (manualReview.length || conventions.status === "blocked") categories.push("manual-review");
+  }
+  if (manualReview.length || conventions.status === "blocked") {
+    categories.push("manual-review");
+  }
   return {
     categories,
     conventions: {
@@ -92,8 +100,9 @@ export function adoptionPortfolio(options: {
   ]);
   const repositories = roots.flatMap((root) => {
     try {
-      if (!lstatSync(root).isDirectory() || realpathSync(root) !== root)
+      if (!lstatSync(root).isDirectory() || realpathSync(root) !== root) {
         throw new Error("Select a real repository directory, not a symlink");
+      }
       const state = adoptionState(root, {
         conventionsRoot: options.conventionsRoot,
         registryPath: options.registryPath,
@@ -119,7 +128,7 @@ export function adoptionPortfolio(options: {
   return {
     schemaVersion: 1,
     operation: "adoption",
-    status: roots.length === 0 ? "unavailable" : diagnostics.length ? "unavailable" : "passed",
+    status: roots.length === 0 || diagnostics.length ? "unavailable" : "passed",
     durationMs: Date.now() - started,
     data: {
       portfolioVersion: ADOPTION_PORTFOLIO_VERSION,

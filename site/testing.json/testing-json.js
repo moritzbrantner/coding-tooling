@@ -9,7 +9,9 @@ const ref = parameters.get("ref");
 const useEnvelope = envelopeRequested(parameters);
 
 try {
-  if (!repository) throw new Error("Missing required ?repo=owner/repository query parameter.");
+  if (!repository) {
+    throw new Error("Missing required ?repo=owner/repository query parameter.");
+  }
   const plan = await testingJson(repository, { ref });
   const result = useEnvelope ? testingApiEnvelope(plan, Date.now() - started) : plan;
   target.textContent = `${JSON.stringify(result, null, 2)}\n`;

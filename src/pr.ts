@@ -1,7 +1,7 @@
 import { runPlan } from "./core.ts";
-import { runSourceAwarePipeline } from "./source-aware-pipeline.ts";
 import { type Diagnostic, type ResultEnvelope, type ResultStatus } from "./model.ts";
 import { type CommandResult, runCommand } from "./shared.ts";
+import { runSourceAwarePipeline } from "./source-aware-pipeline.ts";
 
 type Runner = (command: string, args?: string[], cwd?: string, inherit?: boolean) => CommandResult;
 
@@ -60,7 +60,9 @@ function envelope(
 }
 
 function parsePullRequestInfo(result: CommandResult): PullRequestInfo | undefined {
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   try {
     return JSON.parse(result.stdout) as PullRequestInfo;
   } catch {
@@ -102,17 +104,26 @@ export function summarizeChecks(checks: Array<Record<string, unknown>> = []): Ch
     if (check.__typename === "CheckRun" || "conclusion" in check || "status" in check) {
       const status = typeof check.status === "string" ? check.status.toUpperCase() : "";
       const conclusion = typeof check.conclusion === "string" ? check.conclusion.toUpperCase() : "";
-      if (status && status !== "COMPLETED") summary.pending.push(name);
-      else if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(conclusion)) summary.passed.push(name);
-      else if (!conclusion) summary.pending.push(name);
-      else summary.failed.push(name);
+      if (status && status !== "COMPLETED") {
+        summary.pending.push(name);
+      } else if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(conclusion)) {
+        summary.passed.push(name);
+      } else if (!conclusion) {
+        summary.pending.push(name);
+      } else {
+        summary.failed.push(name);
+      }
       continue;
     }
 
     const state = typeof check.state === "string" ? check.state.toUpperCase() : "";
-    if (state === "SUCCESS") summary.passed.push(name);
-    else if (state === "PENDING" || state === "EXPECTED" || !state) summary.pending.push(name);
-    else summary.failed.push(name);
+    if (state === "SUCCESS") {
+      summary.passed.push(name);
+    } else if (state === "PENDING" || state === "EXPECTED" || !state) {
+      summary.pending.push(name);
+    } else {
+      summary.failed.push(name);
+    }
   }
   return summary;
 }
@@ -136,12 +147,13 @@ function restoreCheckout(
   const checkout = originalBranch
     ? runner("git", ["checkout", "--quiet", originalBranch], root)
     : runner("git", ["checkout", "--quiet", "--detach", originalHead], root);
-  if (checkout.status !== 0)
+  if (checkout.status !== 0) {
     diagnostics.push(
       commandDiagnostic("restore-checkout-failed", "Could not restore checkout", checkout),
     );
+  }
   const removeRef = runner("git", ["update-ref", "-d", temporaryRef], root);
-  if (removeRef.status !== 0)
+  if (removeRef.status !== 0) {
     diagnostics.push(
       commandDiagnostic(
         "temporary-ref-cleanup-failed",
@@ -149,6 +161,7 @@ function restoreCheckout(
         removeRef,
       ),
     );
+  }
   return diagnostics;
 }
 
@@ -176,25 +189,28 @@ export function integratePullRequest(
     merged: false,
   };
 
-  if (!Number.isInteger(prNumber) || prNumber <= 0)
+  if (!Number.isInteger(prNumber) || prNumber <= 0) {
     return envelope("error", started, data, [
       { code: "invalid-pr-number", message: "Pull request number must be a positive integer" },
     ]);
+  }
 
   for (const command of ["git", "gh"]) {
     const available = runner(command, ["--version"], root);
-    if (available.status !== 0)
+    if (available.status !== 0) {
       return envelope("unavailable", started, data, [
         commandDiagnostic(`${command}-unavailable`, `${command} is unavailable`, available),
       ]);
+    }
   }
 
   const status = runner("git", ["status", "--porcelain"], root);
-  if (status.status !== 0)
+  if (status.status !== 0) {
     return envelope("error", started, data, [
       commandDiagnostic("git-status-failed", "Could not inspect the working tree", status),
     ]);
-  if (status.stdout.trim())
+  }
+  if (status.stdout.trim()) {
     return envelope("unavailable", started, data, [
       {
         code: "dirty-working-tree",
@@ -202,21 +218,24 @@ export function integratePullRequest(
           "PR integration requires a clean working tree so the original checkout can be restored safely",
       },
     ]);
+  }
 
   const originalHeadResult = runner("git", ["rev-parse", "HEAD"], root);
-  if (originalHeadResult.status !== 0)
+  if (originalHeadResult.status !== 0) {
     return envelope("error", started, data, [
       commandDiagnostic("git-head-failed", "Could not resolve HEAD", originalHeadResult),
     ]);
+  }
   const originalHead = originalHeadResult.stdout.trim();
   const branchResult = runner("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], root);
   const originalBranch = branchResult.status === 0 ? branchResult.stdout.trim() : undefined;
 
   const initial = readPullRequest(runner, root, prNumber);
-  if (!initial.info)
+  if (!initial.info) {
     return envelope("unavailable", started, data, [
       commandDiagnostic("pr-read-failed", "Could not read pull request metadata", initial.command),
     ]);
+  }
   const pr = initial.info;
   Object.assign(data, {
     url: pr.url,
@@ -225,14 +244,16 @@ export function integratePullRequest(
     mergeable: pr.mergeable,
     mergeStateStatus: pr.mergeStateStatus,
   });
-  if (pr.state !== "OPEN")
+  if (pr.state !== "OPEN") {
     return envelope("unavailable", started, data, [
       { code: "pr-not-open", message: `Pull request #${prNumber} is ${pr.state.toLowerCase()}` },
     ]);
-  if (pr.isDraft)
+  }
+  if (pr.isDraft) {
     return envelope("unavailable", started, data, [
       { code: "pr-is-draft", message: `Pull request #${prNumber} is still a draft` },
     ]);
+  }
 
   const baseRef = `refs/remotes/${remote}/${pr.baseRefName}`;
   const temporaryRef = `refs/coding-tooling/pr/${prNumber}`;
@@ -241,7 +262,7 @@ export function integratePullRequest(
     ["fetch", "--quiet", remote, `+refs/heads/${pr.baseRefName}:${baseRef}`],
     root,
   );
-  if (fetchBase.status !== 0)
+  if (fetchBase.status !== 0) {
     return envelope("unavailable", started, data, [
       commandDiagnostic(
         "base-fetch-failed",
@@ -249,15 +270,17 @@ export function integratePullRequest(
         fetchBase,
       ),
     ]);
+  }
   const fetchHead = runner(
     "git",
     ["fetch", "--quiet", remote, `+refs/pull/${prNumber}/head:${temporaryRef}`],
     root,
   );
-  if (fetchHead.status !== 0)
+  if (fetchHead.status !== 0) {
     return envelope("unavailable", started, data, [
       commandDiagnostic("pr-fetch-failed", `Could not fetch pull request #${prNumber}`, fetchHead),
     ]);
+  }
 
   const baseShaResult = runner("git", ["rev-parse", baseRef], root);
   const headShaResult = runner("git", ["rev-parse", temporaryRef], root);
@@ -343,9 +366,12 @@ export function integratePullRequest(
   const pipeline = pipelineExecution.pipeline;
   data.pipeline = pipeline;
   data.sourceDevelopment = pipelineExecution.sourceDevelopment;
-  if (pipelineExecution.sourceActivation)
+  if (pipelineExecution.sourceActivation) {
     data.sourceActivation = pipelineExecution.sourceActivation;
-  if (pipelineExecution.environment) data.environment = pipelineExecution.environment;
+  }
+  if (pipelineExecution.environment) {
+    data.environment = pipelineExecution.environment;
+  }
   if (pipeline.status !== "passed") {
     const restoreDiagnostics = restoreCheckout(
       runner,
@@ -426,12 +452,13 @@ export function integratePullRequest(
     currentBaseShaResult.status === 0 ? currentBaseShaResult.stdout.trim() : "";
 
   const blockingDiagnostics: Diagnostic[] = [];
-  if (refreshed.headRefOid !== headSha)
+  if (refreshed.headRefOid !== headSha) {
     blockingDiagnostics.push({
       code: "pr-head-moved",
       message: `PR head moved to ${refreshed.headRefOid} after local verification; rerun the pipeline`,
     });
-  if (refreshBase.status !== 0 || currentBaseShaResult.status !== 0)
+  }
+  if (refreshBase.status !== 0 || currentBaseShaResult.status !== 0) {
     blockingDiagnostics.push(
       refreshBase.status !== 0
         ? commandDiagnostic(
@@ -445,36 +472,41 @@ export function integratePullRequest(
             currentBaseShaResult,
           ),
     );
-  else if (currentBaseSha !== baseSha)
+  } else if (currentBaseSha !== baseSha) {
     blockingDiagnostics.push({
       code: "base-moved",
       message: `${refreshed.baseRefName} moved from ${baseSha} to ${currentBaseSha} after local verification; rerun the pipeline`,
     });
+  }
   if (remoteChecksPolicy === "required") {
-    if (checks.pending.length > 0)
+    if (checks.pending.length > 0) {
       blockingDiagnostics.push({
         code: "remote-checks-pending",
         message: `Remote checks are still pending: ${checks.pending.join(", ")}`,
       });
-    if (checks.failed.length > 0)
+    }
+    if (checks.failed.length > 0) {
       blockingDiagnostics.push({
         code: "remote-checks-failed",
         message: `Remote checks are not green: ${checks.failed.join(", ")}`,
       });
+    }
   }
-  if (refreshed.mergeable !== "MERGEABLE")
+  if (refreshed.mergeable !== "MERGEABLE") {
     blockingDiagnostics.push({
       code: "pr-not-mergeable",
       message: `GitHub reports pull request #${prNumber} as ${refreshed.mergeable.toLowerCase()}`,
     });
+  }
   if (
     refreshed.reviewDecision === "CHANGES_REQUESTED" ||
     refreshed.reviewDecision === "REVIEW_REQUIRED"
-  )
+  ) {
     blockingDiagnostics.push({
       code: "review-blocks-merge",
       message: `Review state ${refreshed.reviewDecision.toLowerCase()} blocks integration`,
     });
+  }
 
   const restoreDiagnostics = restoreCheckout(
     runner,
@@ -483,19 +515,23 @@ export function integratePullRequest(
     originalHead,
     temporaryRef,
   );
-  if (restoreDiagnostics.length > 0)
+  if (restoreDiagnostics.length > 0) {
     return envelope("error", started, data, [...blockingDiagnostics, ...restoreDiagnostics]);
-  if (blockingDiagnostics.length > 0)
+  }
+  if (blockingDiagnostics.length > 0) {
     return envelope("unavailable", started, data, blockingDiagnostics);
+  }
 
-  if (options.dryRun) return envelope("passed", started, data);
+  if (options.dryRun) {
+    return envelope("passed", started, data);
+  }
 
   const merge = runner(
     "gh",
     ["pr", "merge", String(prNumber), `--${mergeMethod}`, "--match-head-commit", headSha],
     root,
   );
-  if (merge.status !== 0)
+  if (merge.status !== 0) {
     return envelope("failed", started, data, [
       commandDiagnostic(
         "pr-merge-failed",
@@ -503,6 +539,7 @@ export function integratePullRequest(
         merge,
       ),
     ]);
+  }
 
   data.merged = true;
   return envelope("passed", started, data);

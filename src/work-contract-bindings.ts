@@ -108,7 +108,9 @@ function commentMarkerLines(lines: string[], rust: boolean): boolean[] {
     for (let index = 0; index < line.length;) {
       if (rawEnd !== null) {
         const end = line.indexOf(rawEnd, index);
-        if (end < 0) break;
+        if (end < 0) {
+          break;
+        }
         index = end + rawEnd.length;
         rawEnd = null;
         continue;
@@ -118,7 +120,9 @@ function commentMarkerLines(lines: string[], rust: boolean): boolean[] {
           index += 2;
           continue;
         }
-        if (line[index] === quote) quote = null;
+        if (line[index] === quote) {
+          quote = null;
+        }
         index += 1;
         continue;
       }
@@ -134,7 +138,9 @@ function commentMarkerLines(lines: string[], rust: boolean): boolean[] {
         }
         continue;
       }
-      if (line.startsWith("//", index)) break;
+      if (line.startsWith("//", index)) {
+        break;
+      }
       if (line.startsWith("/*", index)) {
         blockDepth += 1;
         index += 2;
@@ -154,7 +160,9 @@ function commentMarkerLines(lines: string[], rust: boolean): boolean[] {
         }
       }
       const character = line[index];
-      if (character === '"' || character === "'" || character === "`") quote = character;
+      if (character === '"' || character === "'" || character === "`") {
+        quote = character;
+      }
       index += 1;
     }
     return isComment;
@@ -174,13 +182,19 @@ function sourceMarkers(root: string, diagnostics: Diagnostic[]): Marker[] {
     } catch {
       continue;
     }
-    if (!content.includes(markerToken)) continue;
+    if (!content.includes(markerToken)) {
+      continue;
+    }
     const lines = content.split(/\r?\n/);
     const comments = commentMarkerLines(lines, extname(file) === ".rs");
     lines.forEach((text, index) => {
-      if (!comments[index]) return;
+      if (!comments[index]) {
+        return;
+      }
       const match = markerLine.exec(text);
-      if (!match) return;
+      if (!match) {
+        return;
+      }
       const line = index + 1;
       const location = `${path}:${line}`;
       const tokens = match[1]!
@@ -194,17 +208,25 @@ function sourceMarkers(root: string, diagnostics: Diagnostic[]): Marker[] {
           message: `Work binding marker at ${location} ${reason}; it binds nothing.`,
           path,
         });
-      if (tokens.length === 0) return malformed("names no operation id");
-      if (tokens.length > 1)
+      if (tokens.length === 0) {
+        return malformed("names no operation id");
+      }
+      if (tokens.length > 1) {
         return malformed(
           `must carry only the operation id (found "${tokens.join(" ")}"); budgets stay in ${performanceContractPath}`,
         );
-      if (!kebab.test(tokens[0]!)) return malformed(`names an invalid operation id "${tokens[0]}"`);
+      }
+      if (!kebab.test(tokens[0]!)) {
+        return malformed(`names an invalid operation id "${tokens[0]}"`);
+      }
       // The marker must sit directly above code, allowing intervening comments or attributes.
       let next = index + 1;
-      while (next < lines.length && isCommentOrAnnotation(lines[next]!)) next += 1;
-      if (next >= lines.length || lines[next]!.trim() === "")
+      while (next < lines.length && isCommentOrAnnotation(lines[next]!)) {
+        next += 1;
+      }
+      if (next >= lines.length || lines[next]!.trim() === "") {
         return malformed("is not directly above a declaration");
+      }
       markers.push({ id: tokens[0]!, path, line });
     });
   }
@@ -229,15 +251,23 @@ function openApiOperationIds(root: string): OperationIdDeclaration[] {
     .sort();
   for (const file of files) {
     const document = readJson<{ paths?: Record<string, Record<string, unknown>> }>(file);
-    if (!document?.paths) continue;
+    if (!document?.paths) {
+      continue;
+    }
     const declaration = relativePosix(root, file);
     for (const path of Object.keys(document.paths).sort()) {
       const operations = document.paths[path];
-      if (!operations || typeof operations !== "object") continue;
+      if (!operations || typeof operations !== "object") {
+        continue;
+      }
       for (const method of Object.keys(operations).sort()) {
-        if (!httpMethods.has(method.toLowerCase())) continue;
+        if (!httpMethods.has(method.toLowerCase())) {
+          continue;
+        }
         const operation = operations[method] as { operationId?: unknown } | undefined;
-        if (typeof operation?.operationId !== "string") continue;
+        if (typeof operation?.operationId !== "string") {
+          continue;
+        }
         declarations.push({
           operationId: operation.operationId,
           surface: surfaceIdFor(method, path),
@@ -280,8 +310,9 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
   let unavailable = false;
   try {
     const contractFile = resolve(resolvedRoot, performanceContractPath);
-    if (!existsSync(contractFile))
+    if (!existsSync(contractFile)) {
       throw new Unavailable(`Missing ${performanceContractPath}.`, "performance-contract-missing");
+    }
     let contract;
     try {
       contract = parsePerformanceContract(JSON.parse(readFileSync(contractFile, "utf8")));
@@ -298,12 +329,13 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
     const resolveRustItem = rustPublicItemResolver(resolvedRoot);
 
     const markers = sourceMarkers(resolvedRoot, diagnostics);
-    for (const marker of markers.filter((value) => !declared.has(value.id)))
+    for (const marker of markers.filter((value) => !declared.has(value.id))) {
       diagnostics.push({
         code: "work-binding-unknown",
         message: `Work binding marker at ${marker.path}:${marker.line} names "${marker.id}", which ${performanceContractPath} does not declare.`,
         path: marker.path,
       });
+    }
     const markersById = group(
       markers.filter((value) => declared.has(value.id)),
       (value) => value.id,
@@ -346,7 +378,7 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
       }
 
       const owned = operationIds.get(operation.id) ?? [];
-      if (owned.length > 1)
+      if (owned.length > 1) {
         diagnostics.push({
           code: "work-binding-duplicate",
           message: `Work operation "${operation.id}" is bound by several OpenAPI operationIds: ${owned
@@ -354,9 +386,12 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
             .join(", ")}.`,
           path: owned[0]!.declaration,
         });
+      }
       for (const declaration of owned) {
         if (operation.publicContract !== null && declaration.surface !== operation.publicContract) {
-          if (state !== "stale") state = "mismatched";
+          if (state !== "stale") {
+            state = "mismatched";
+          }
           diagnostics.push({
             code: "work-binding-mismatch",
             message: `Work operation "${operation.id}" declares publicContract ${operation.publicContract}, but OpenAPI operationId "${operation.id}" in ${declaration.declaration} is on ${declaration.surface}; the declared surface is kept.`,
@@ -364,7 +399,9 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
           });
           continue;
         }
-        if (operation.publicContract === null && owned.length === 1) surface = declaration.surface;
+        if (operation.publicContract === null && owned.length === 1) {
+          surface = declaration.surface;
+        }
         bindings.push({
           source: "openapi-operation-id",
           surface: declaration.surface,
@@ -373,7 +410,7 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
       }
 
       const marked = markersById.get(operation.id) ?? [];
-      if (marked.length > 1)
+      if (marked.length > 1) {
         diagnostics.push({
           code: "work-binding-duplicate",
           message: `Work operation "${operation.id}" is bound by several source markers: ${marked
@@ -381,10 +418,14 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
             .join(", ")}.`,
           path: marked[0]!.path,
         });
-      for (const marker of marked)
+      }
+      for (const marker of marked) {
         bindings.push({ source: "source-marker", path: marker.path, line: marker.line });
+      }
 
-      if (state === "unbound" && bindings.length > 0) state = "bound";
+      if (state === "unbound" && bindings.length > 0) {
+        state = "bound";
+      }
       data.operations.push({
         id: operation.id,
         publicContract: operation.publicContract,
@@ -407,9 +448,22 @@ export function workContractBindings(root: string): ResultEnvelope<WorkContractB
   return {
     schemaVersion: 1,
     operation: "work-contract-bindings",
-    status: unavailable ? "unavailable" : diagnostics.length ? "failed" : "passed",
+    status: bindingsStatus(unavailable, diagnostics.length),
     durationMs: Date.now() - started,
     data,
     diagnostics,
   };
+}
+
+function bindingsStatus(
+  unavailable: boolean,
+  diagnosticCount: number,
+): "unavailable" | "failed" | "passed" {
+  if (unavailable) {
+    return "unavailable";
+  }
+  if (diagnosticCount) {
+    return "failed";
+  }
+  return "passed";
 }

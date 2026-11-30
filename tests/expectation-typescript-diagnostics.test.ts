@@ -10,7 +10,9 @@ const roots: string[] = [];
 const expectationId = "typescript-type-assignability";
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(source: string): string {

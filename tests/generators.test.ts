@@ -8,7 +8,9 @@ import { generatorCatalog, generatorCommand, planGenerator } from "../src/genera
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(): string {

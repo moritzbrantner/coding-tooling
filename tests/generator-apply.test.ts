@@ -9,7 +9,9 @@ import { planGenerator } from "../src/generators.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(): string {
@@ -148,7 +150,9 @@ describe("generator apply", () => {
     const result = applyGeneratorPlan(root, twoFilePlan, {
       writeFile(path, content) {
         writes += 1;
-        if (writes === 2) throw new Error("injected write failure");
+        if (writes === 2) {
+          throw new Error("injected write failure");
+        }
         writeFileSync(path, content);
       },
     });
@@ -250,7 +254,9 @@ describe("generator apply", () => {
     const result = applyGeneratorPlan(root, plan, {
       writeFile(path, content) {
         writes += 1;
-        if (writes === 2) throw new Error("injected barrel write failure");
+        if (writes === 2) {
+          throw new Error("injected barrel write failure");
+        }
         writeFileSync(path, content);
       },
     });

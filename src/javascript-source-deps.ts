@@ -86,7 +86,9 @@ function exactRevision(value: string): boolean {
 }
 
 function safePackageIdentity(value: string): boolean {
-  if (!value || value.includes("\\") || value.includes("\0")) return false;
+  if (!value || value.includes("\\") || value.includes("\0")) {
+    return false;
+  }
   const segments = value.split("/");
   if (value.startsWith("@")) {
     return (
@@ -100,12 +102,16 @@ function safePackageIdentity(value: string): boolean {
 }
 
 function requireString(value: unknown, message: string): string {
-  if (typeof value !== "string" || !value.trim()) throw new Error(message);
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(message);
+  }
   return value;
 }
 
 function record(value: unknown, message: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(message);
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(message);
+  }
   return value as Record<string, unknown>;
 }
 
@@ -239,7 +245,9 @@ export function parseJavaScriptSourceConfig(
   configPath: string,
   options: { upstreams?: boolean } = {},
 ): JavaScriptSourceConfig | null {
-  if (value === undefined) return null;
+  if (value === undefined) {
+    return null;
+  }
   const javascript = record(value, `javascript must be an object: ${configPath}`);
   if (javascript.localOnly !== true) {
     throw new Error(
@@ -351,7 +359,9 @@ function command(
 
 function localRevision(path: string): string {
   const revision = command("git", ["rev-parse", "HEAD"], path, true).trim().toLowerCase();
-  if (!exactRevision(revision)) throw new Error(`Cannot read exact Git revision for ${path}`);
+  if (!exactRevision(revision)) {
+    throw new Error(`Cannot read exact Git revision for ${path}`);
+  }
   return revision;
 }
 
@@ -369,8 +379,9 @@ function containedPath(root: string, candidate: string, label: string): string {
 
 function packageManifest(path: string, expectedName: string): PackageManifest {
   const manifestPath = join(path, "package.json");
-  if (!existsSync(manifestPath))
+  if (!existsSync(manifestPath)) {
     throw new Error(`Missing package.json for ${expectedName}: ${manifestPath}`);
+  }
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as PackageManifest;
   if (manifest.name !== expectedName) {
     throw new Error(
@@ -388,8 +399,12 @@ function manifestDependencyNames(manifest: PackageManifest): string[] {
     manifest.optionalDependencies,
     manifest.peerDependencies,
   ]) {
-    if (!dependencies || typeof dependencies !== "object") continue;
-    for (const name of Object.keys(dependencies)) result.add(name);
+    if (!dependencies || typeof dependencies !== "object") {
+      continue;
+    }
+    for (const name of Object.keys(dependencies)) {
+      result.add(name);
+    }
   }
   return [...result].sort();
 }
@@ -441,25 +456,35 @@ function buildOrder(packages: SourcePackage[]): SourcePackage[] {
   const result: SourcePackage[] = [];
 
   function visit(packageName: string): void {
-    if (visited.has(packageName)) return;
+    if (visited.has(packageName)) {
+      return;
+    }
     if (visiting.has(packageName)) {
       throw new Error(`JavaScript source dependency cycle includes ${packageName}`);
     }
     const entry = byName.get(packageName);
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     visiting.add(packageName);
-    for (const dependency of entry.sourceDependencies) visit(dependency);
+    for (const dependency of entry.sourceDependencies) {
+      visit(dependency);
+    }
     visiting.delete(packageName);
     visited.add(packageName);
     result.push(entry);
   }
 
-  for (const packageName of [...byName.keys()].sort()) visit(packageName);
+  for (const packageName of [...byName.keys()].sort()) {
+    visit(packageName);
+  }
   return result;
 }
 
 function packageFiles(entry: SourcePackage): string[] {
-  if (entry.manifest.files === undefined) return ["dist"];
+  if (entry.manifest.files === undefined) {
+    return ["dist"];
+  }
   if (!Array.isArray(entry.manifest.files) || entry.manifest.files.length === 0) {
     throw new Error(`${entry.packageName} package files must be a non-empty array`);
   }
@@ -509,8 +534,12 @@ function materializePackage(root: string, entry: SourcePackage): void {
 function manifestField(manifest: unknown, field: string): unknown {
   let current: unknown = manifest;
   for (const segment of field.split(".")) {
-    if (!current || typeof current !== "object" || Array.isArray(current)) return undefined;
-    if (!Object.hasOwn(current, segment)) return undefined;
+    if (!current || typeof current !== "object" || Array.isArray(current)) {
+      return undefined;
+    }
+    if (!Object.hasOwn(current, segment)) {
+      return undefined;
+    }
     current = (current as Record<string, unknown>)[segment];
   }
   return current;
@@ -530,7 +559,9 @@ function resolveUpstreams(root: string, config: JavaScriptSourceConfig): Resolve
   const realConsumer = realPath(consumerRoot);
   const result: ResolvedUpstream[] = [];
   for (const repository of config.repositories) {
-    if (!repository.upstreams?.length) continue;
+    if (!repository.upstreams?.length) {
+      continue;
+    }
     const repositoryRoot = resolve(consumerRoot, repository.localPath);
     for (const upstream of repository.upstreams) {
       const sourceDir = resolve(consumerRoot, upstream.localPath);
@@ -581,7 +612,9 @@ function upstreamEnvironment(
   repository: JavaScriptSourceRepository,
 ): Record<string, string> | undefined {
   const selected = upstreams.filter((upstream) => upstream.repository === repository.git);
-  if (selected.length === 0) return undefined;
+  if (selected.length === 0) {
+    return undefined;
+  }
   return Object.fromEntries(selected.map((upstream) => [upstream.env, upstream.sourceDir]));
 }
 
@@ -591,10 +624,14 @@ function statePath(root: string): string {
 
 function readState(root: string): JavaScriptSourceState | null {
   const path = statePath(root);
-  if (!existsSync(path)) return null;
+  if (!existsSync(path)) {
+    return null;
+  }
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as JavaScriptSourceState;
-    if (parsed.schemaVersion === 1 && Array.isArray(parsed.packages)) return parsed;
+    if (parsed.schemaVersion === 1 && Array.isArray(parsed.packages)) {
+      return parsed;
+    }
     if (
       parsed.schemaVersion === 2 &&
       Array.isArray(parsed.packages) &&
@@ -636,7 +673,9 @@ export function activateJavaScriptSourceDependencies(
       }
       for (const dependencyName of entry.sourceDependencies) {
         const dependency = packages.find((candidate) => candidate.packageName === dependencyName);
-        if (dependency) materializePackage(entry.repositoryRoot, dependency);
+        if (dependency) {
+          materializePackage(entry.repositoryRoot, dependency);
+        }
       }
       if (typeof entry.manifest.scripts?.build !== "string") {
         throw new Error(
@@ -670,9 +709,13 @@ export function activateJavaScriptSourceDependencies(
       }
     }
   }
-  if (primaryError) throw primaryError;
+  if (primaryError) {
+    throw primaryError;
+  }
 
-  for (const entry of ordered) materializePackage(root, entry);
+  for (const entry of ordered) {
+    materializePackage(root, entry);
+  }
   const packageState = ordered.map((entry) => ({
     package: entry.packageName,
     git: entry.repository.git,
@@ -779,8 +822,9 @@ export function smokeJavaScriptSourceDependencies(
   config: JavaScriptSourceConfig,
 ): Record<string, unknown> {
   const status = statusJavaScriptSourceDependencies(root, config);
-  if (status.active !== true)
+  if (status.active !== true) {
     throw new Error("JavaScript source dependency mode is not fully active");
+  }
   const packageNames = config.repositories
     .flatMap((repository) => repository.packages.map((entry) => entry.package))
     .sort();

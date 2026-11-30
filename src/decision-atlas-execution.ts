@@ -51,25 +51,39 @@ function readReport(
     diagnostic(`Decision Atlas anchors: ignoring test-case evidence report ${reportPath}: ${why}`);
   let parsed: unknown;
   try {
-    if (statSync(absolutePath).size > maxReportBytes) return ignore("exceeds the 4 MiB budget");
+    if (statSync(absolutePath).size > maxReportBytes) {
+      return ignore("exceeds the 4 MiB budget");
+    }
     parsed = JSON.parse(readFileSync(absolutePath, "utf8"));
   } catch (error) {
     return ignore(error instanceof SyntaxError ? "invalid JSON" : "cannot be read");
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return ignore("not a TestCaseEvidenceArtifact object");
+  }
   const artifact = parsed as { schemaVersion?: unknown; revision?: unknown; cases?: unknown };
-  if (artifact.schemaVersion !== 1) return ignore("schemaVersion is not 1");
-  if (typeof artifact.revision !== "string" || !artifact.revision)
+  if (artifact.schemaVersion !== 1) {
+    return ignore("schemaVersion is not 1");
+  }
+  if (typeof artifact.revision !== "string" || !artifact.revision) {
     return ignore("revision is not a string");
-  if (!Array.isArray(artifact.cases)) return ignore("cases is not an array");
+  }
+  if (!Array.isArray(artifact.cases)) {
+    return ignore("cases is not an array");
+  }
   for (const item of artifact.cases as unknown[]) {
-    if (!item || typeof item !== "object") continue;
+    if (!item || typeof item !== "object") {
+      continue;
+    }
     const { id, outcome } = item as { id?: unknown; outcome?: unknown };
     // skipped / todo (and unknown outcomes) are not evidence: they behave as absent.
-    if (typeof id !== "string" || (outcome !== "passed" && outcome !== "failed")) continue;
+    if (typeof id !== "string" || (outcome !== "passed" && outcome !== "failed")) {
+      continue;
+    }
     let results = into.get(id);
-    if (!results) into.set(id, (results = []));
+    if (!results) {
+      into.set(id, (results = []));
+    }
     results.push({ outcome, revision: artifact.revision, reportPath });
   }
 }
@@ -95,13 +109,14 @@ export function loadCaseReports(
   } catch {
     names = [];
   }
-  for (const name of names)
+  for (const name of names) {
     readReport(
       join(directory, name),
       `${declaredCaseReportDirectory}/${name}`,
       reports,
       diagnostic,
     );
+  }
   for (const path of extra) {
     const absolute = resolve(root, path);
     if (!existsSync(absolute)) {
@@ -129,23 +144,30 @@ export function selectReportExecution(
   revision: string | undefined,
   history: RevisionHistory,
 ): AnchorExecution {
-  if (!results?.length || !revision) return notRun;
+  if (!results?.length || !revision) {
+    return notRun;
+  }
   let best: { result: CaseResult; distance: number } | undefined;
   for (const result of results) {
     // An exact match ranks before an abbreviated or otherwise equivalent revision.
     const distance =
       result.revision === revision ? -1 : history.distance(result.revision, revision);
-    if (distance === undefined) continue;
+    if (distance === undefined) {
+      continue;
+    }
     if (
       !best ||
       distance < best.distance ||
       (distance === best.distance &&
         result.outcome === "failed" &&
         best.result.outcome === "passed")
-    )
+    ) {
       best = { result, distance };
+    }
   }
-  if (!best) return notRun;
+  if (!best) {
+    return notRun;
+  }
   return {
     status: best.result.outcome,
     revision: best.result.revision,
@@ -161,7 +183,9 @@ function escapeRegExp(value: string): string {
 
 function count(output: string, pattern: RegExp): number {
   let total = 0;
-  for (const match of output.matchAll(pattern)) total += Number(match[1]);
+  for (const match of output.matchAll(pattern)) {
+    total += Number(match[1]);
+  }
   return total;
 }
 
@@ -194,23 +218,35 @@ function runBunTest(root: string, path: string, symbol: string): "passed" | "fai
   const bunRepository = ["bun.lock", "bun.lockb", "bunfig.toml"].some((name) =>
     existsSync(join(root, name)),
   );
-  if (!bunRepository && !/["']bun:test["']/u.test(text)) return undefined;
+  if (!bunRepository && !/["']bun:test["']/u.test(text)) {
+    return undefined;
+  }
   const pattern = "^" + symbol.split(" > ").map(escapeRegExp).join(" ") + "$";
   const run = spawn(bunExecutable(), ["test", "./" + path, "-t", pattern], root);
   const passed = count(run.output, /^\s*(\d+) pass\s*$/gmu);
   const failed = count(run.output, /^\s*(\d+) fail\s*$/gmu);
-  if (failed > 0) return "failed";
-  if (run.status === 0 && passed === 1) return "passed";
+  if (failed > 0) {
+    return "failed";
+  }
+  if (run.status === 0 && passed === 1) {
+    return "passed";
+  }
   return undefined;
 }
 
 function crateDirectory(root: string, path: string): string | undefined {
   let directory = dirname(join(root, path));
   while (true) {
-    if (existsSync(join(directory, "Cargo.toml"))) return directory;
-    if (resolve(directory) === resolve(root)) return undefined;
+    if (existsSync(join(directory, "Cargo.toml"))) {
+      return directory;
+    }
+    if (resolve(directory) === resolve(root)) {
+      return undefined;
+    }
     const parent = dirname(directory);
-    if (parent === directory) return undefined;
+    if (parent === directory) {
+      return undefined;
+    }
     directory = parent;
   }
 }
@@ -222,7 +258,9 @@ function crateDirectory(root: string, path: string): string | undefined {
  */
 function runCargoTest(root: string, path: string, symbol: string): "passed" | "failed" | undefined {
   const crate = crateDirectory(root, path);
-  if (!crate) return undefined;
+  if (!crate) {
+    return undefined;
+  }
   const inCrate = relative(crate, join(root, path)).split(/[/\\]/u);
   const name = symbol
     .split("::")
@@ -234,16 +272,26 @@ function runCargoTest(root: string, path: string, symbol: string): "passed" | "f
   } else if (inCrate[0] === "src") {
     const modules = inCrate.slice(1);
     const last = modules.pop()!.replace(/\.rs$/u, "");
-    if (last !== "mod" && last !== "lib" && last !== "main") modules.push(last);
-    if (last === "mod" && modules.length === 0) return undefined;
+    if (last !== "mod" && last !== "lib" && last !== "main") {
+      modules.push(last);
+    }
+    if (last === "mod" && modules.length === 0) {
+      return undefined;
+    }
     const target = inCrate.length === 2 && last === "main" ? [] : ["--lib"];
     args = ["test", ...target, [...modules, name].join("::")];
-  } else return undefined;
+  } else {
+    return undefined;
+  }
   const run = spawn("cargo", [...args, "--", "--exact"], crate);
   const passed = count(run.output, /test result: \w+\. (\d+) passed/gu);
   const failed = count(run.output, /test result: \w+\. \d+ passed; (\d+) failed/gu);
-  if (failed > 0) return "failed";
-  if (run.status === 0 && passed === 1) return "passed";
+  if (failed > 0) {
+    return "failed";
+  }
+  if (run.status === 0 && passed === 1) {
+    return "passed";
+  }
   return undefined;
 }
 
@@ -259,12 +307,16 @@ export function runAnchoredTest(
   path: string,
   symbol: string,
 ): AnchorExecution {
-  if (isAbsolute(path)) return notRun;
+  if (isAbsolute(path)) {
+    return notRun;
+  }
   const status = spawnSync("git", ["-C", root, "status", "--porcelain", "--untracked-files=no"], {
     encoding: "utf8",
     timeout: 10_000,
   });
-  if (status.status !== 0 || status.stdout.trim() !== "") return notRun;
+  if (status.status !== 0 || status.stdout.trim() !== "") {
+    return notRun;
+  }
   const outcome = path.endsWith(".rs")
     ? runCargoTest(root, path, symbol)
     : runBunTest(root, path, symbol);

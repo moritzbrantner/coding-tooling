@@ -12,17 +12,28 @@ const changedFiles = [
 ].toSorted();
 
 try {
-  if (!repository) throw new Error("Missing required ?repo=owner/repository query parameter.");
-  if (!base && changedFiles.length === 0)
+  if (!repository) {
+    throw new Error("Missing required ?repo=owner/repository query parameter.");
+  }
+  if (!base && changedFiles.length === 0) {
     throw new Error(
       "Provide ?base=<git-ref> or at least one repeated ?changed-file=<changed-path> parameter.",
     );
+  }
 
   const argv = ["affected", "--tier", tier, "--json"];
-  if (base) argv.push("--base", base);
-  if (head) argv.push("--head", head);
-  if (component) argv.push("--component", component);
-  for (const file of changedFiles) argv.push("--changed-file", file);
+  if (base) {
+    argv.push("--base", base);
+  }
+  if (head) {
+    argv.push("--head", head);
+  }
+  if (component) {
+    argv.push("--component", component);
+  }
+  for (const file of changedFiles) {
+    argv.push("--changed-file", file);
+  }
 
   const result = await remoteChangeCommand(repository, argv);
   target.textContent = `${JSON.stringify(result, null, 2)}\n`;

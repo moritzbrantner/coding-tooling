@@ -19,9 +19,13 @@ function numberDelta(before, after) {
 }
 
 function canonicalTimestamp(value) {
-  if (typeof value !== "string") throw new Error("score history timestamp must be an ISO date");
+  if (typeof value !== "string") {
+    throw new Error("score history timestamp must be an ISO date");
+  }
   const instant = Date.parse(value);
-  if (!Number.isFinite(instant)) throw new Error(`invalid score history timestamp: ${value}`);
+  if (!Number.isFinite(instant)) {
+    throw new Error(`invalid score history timestamp: ${value}`);
+  }
   return new Date(instant).toISOString();
 }
 
@@ -39,7 +43,9 @@ function categoryMap(categories) {
 }
 
 function verificationSummary(verification) {
-  if (!verification || typeof verification !== "object") return null;
+  if (!verification || typeof verification !== "object") {
+    return null;
+  }
   return {
     status: verification.status ?? "unavailable",
     score: numberOrNull(verification.score),
@@ -188,7 +194,9 @@ function auditDeltas(beforeAudits, afterAudits) {
 }
 
 function verificationDelta(before, after) {
-  if (!before && !after) return null;
+  if (!before && !after) {
+    return null;
+  }
   return {
     scoreDelta: numberDelta(before?.score, after?.score),
     passedChecksDelta: numberDelta(before?.passedChecks, after?.passedChecks),
@@ -211,7 +219,9 @@ export function attributeScoreChange(previous, current) {
     categoryDeltas: [],
     auditDeltas: [],
   };
-  if (!previous) return { ...base, status: "first-snapshot", comparable: false };
+  if (!previous) {
+    return { ...base, status: "first-snapshot", comparable: false };
+  }
   if (!previous.scoreProfileVersion || !current.scoreProfileVersion) {
     return { ...base, status: "profile-unknown", comparable: false };
   }
@@ -399,4 +409,6 @@ export function main(argv = process.argv.slice(2)) {
 }
 
 const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
-if (import.meta.url === entry) main();
+if (import.meta.url === entry) {
+  main();
+}

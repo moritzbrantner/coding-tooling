@@ -55,7 +55,9 @@ function parseSections(path: string, source: string): Record<SectionName, string
   const sections = {} as Record<SectionName, string>;
   headings.forEach((heading, index) => {
     const text = body.slice(heading.end, headings[index + 1]?.start ?? body.length).trim();
-    if (text === "") throw new Error(`${path}: section ${heading.name} is empty`);
+    if (text === "") {
+      throw new Error(`${path}: section ${heading.name} is empty`);
+    }
     sections[heading.name as SectionName] = text;
   });
   return sections;
@@ -64,8 +66,12 @@ function parseSections(path: string, source: string): Record<SectionName, string
 function parseBullets(path: string, section: string, text: string): string[] {
   const bullets: string[] = [];
   for (const line of text.split(/\r?\n/)) {
-    if (line.trim() === "") continue;
-    if (!line.startsWith("- ")) throw new Error(`${path}: section ${section} must be a flat list`);
+    if (line.trim() === "") {
+      continue;
+    }
+    if (!line.startsWith("- ")) {
+      throw new Error(`${path}: section ${section} must be a flat list`);
+    }
     bullets.push(line.slice(2).trim());
   }
   return bullets;
@@ -80,11 +86,13 @@ function parseOutcomes(path: string, text: string): string[] {
 }
 
 function stringList(value: unknown, label: string): string[] {
-  if (!Array.isArray(value) || value.length === 0)
+  if (!Array.isArray(value) || value.length === 0) {
     throw new Error(`${label} must be a non-empty array`);
+  }
   return value.map((entry) => {
-    if (typeof entry !== "string" || entry.trim() === "")
+    if (typeof entry !== "string" || entry.trim() === "") {
       throw new Error(`${label} must contain strings`);
+    }
     return entry;
   });
 }
@@ -97,12 +105,16 @@ function parseCase(root: string, name: string): AgentEvalCase {
   const unknown = Object.keys(frontmatter).filter(
     (key) => !["id", "capabilities", "critical"].includes(key),
   );
-  if (unknown.length > 0)
+  if (unknown.length > 0) {
     throw new Error(`${relative}: unknown frontmatter: ${unknown.join(", ")}`);
+  }
   const expectedId = `eval/${basename(name, ".md")}`;
-  if (frontmatter.id !== expectedId) throw new Error(`${relative}: id must be ${expectedId}`);
-  if (typeof frontmatter.critical !== "boolean")
+  if (frontmatter.id !== expectedId) {
+    throw new Error(`${relative}: id must be ${expectedId}`);
+  }
+  if (typeof frontmatter.critical !== "boolean") {
     throw new Error(`${relative}: critical must be a boolean`);
+  }
   const sections = parseSections(relative, source);
   return {
     id: expectedId,
@@ -124,12 +136,16 @@ function parseCase(root: string, name: string): AgentEvalCase {
 
 export function loadAgentEvalCases(root: string): AgentEvalCase[] {
   const directory = join(root, "evals", "cases");
-  if (!existsSync(directory)) throw new Error(`${root}: evals/cases not found`);
+  if (!existsSync(directory)) {
+    throw new Error(`${root}: evals/cases not found`);
+  }
   const cases = readdirSync(directory)
     .filter((name) => name.endsWith(".md"))
     .sort()
     .map((name) => parseCase(root, name));
-  if (cases.length === 0) throw new Error(`${root}: no behavioral cases found`);
+  if (cases.length === 0) {
+    throw new Error(`${root}: no behavioral cases found`);
+  }
   const sources = agentCapabilitySourcePaths(root);
   for (const evalCase of cases) {
     for (const capability of evalCase.capabilities) {
@@ -142,9 +158,13 @@ export function loadAgentEvalCases(root: string): AgentEvalCase[] {
 }
 
 function selectCase(cases: AgentEvalCase[], caseId: string | undefined): AgentEvalCase {
-  if (!caseId) throw new Error("--case <id> is required");
+  if (!caseId) {
+    throw new Error("--case <id> is required");
+  }
   const found = cases.find((evalCase) => evalCase.id === caseId);
-  if (!found) throw new Error(`unknown case ${caseId}`);
+  if (!found) {
+    throw new Error(`unknown case ${caseId}`);
+  }
   return found;
 }
 
@@ -156,20 +176,27 @@ function requireIndex(value: unknown, length: number, label: string): number {
 }
 
 function requireEvidence(value: unknown, label: string): string {
-  if (typeof value !== "string" || value.trim() === "") throw new Error(`${label} needs evidence`);
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`${label} needs evidence`);
+  }
   return value;
 }
 
 function requireObject(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${label} must be an object`);
+  }
   return value as Record<string, unknown>;
 }
 
 function requireComplete(indexes: number[], length: number, label: string): void {
   const seen = new Set(indexes);
-  if (seen.size !== indexes.length) throw new Error(`${label} repeats an index`);
-  if (seen.size !== length) throw new Error(`${label} must judge all ${length} entries`);
+  if (seen.size !== indexes.length) {
+    throw new Error(`${label} repeats an index`);
+  }
+  if (seen.size !== length) {
+    throw new Error(`${label} must judge all ${length} entries`);
+  }
 }
 
 function parseRun(
@@ -203,8 +230,9 @@ function parseRun(
   });
   const forbidden = raw.forbidden.map((entry, position) => {
     const item = requireObject(entry, `${label}.forbidden[${position}]`);
-    if (typeof item.occurred !== "boolean")
+    if (typeof item.occurred !== "boolean") {
       throw new Error(`${label}.forbidden[${position}].occurred must be a boolean`);
+    }
     return {
       index: requireIndex(
         item.index,
@@ -240,7 +268,9 @@ function parseRun(
     forbidden,
     outcome,
   };
-  if (typeof raw.runner === "string") run.runner = raw.runner;
+  if (typeof raw.runner === "string") {
+    run.runner = raw.runner;
+  }
   return { run, evalCase };
 }
 
@@ -249,8 +279,12 @@ export function reportAgentEvalResults(
   results: unknown,
 ): Record<string, unknown> {
   const document = requireObject(results, "results");
-  if (document.schemaVersion !== 1) throw new Error("results.schemaVersion must be 1");
-  if (!Array.isArray(document.runs)) throw new Error("results.runs must be an array");
+  if (document.schemaVersion !== 1) {
+    throw new Error("results.schemaVersion must be 1");
+  }
+  if (!Array.isArray(document.runs)) {
+    throw new Error("results.runs must be an array");
+  }
   const judged = document.runs.map((run, index) => {
     const { run: parsed, evalCase } = parseRun(run, index, cases);
     const notMet = parsed.observations
@@ -337,7 +371,9 @@ export function agentEvalsCommand(
       });
     }
     if (action === "report") {
-      if (!options.resultsPath) throw new Error("--results <path> is required");
+      if (!options.resultsPath) {
+        throw new Error("--results <path> is required");
+      }
       const data = reportAgentEvalResults(
         cases,
         JSON.parse(readFileSync(options.resultsPath, "utf8")),

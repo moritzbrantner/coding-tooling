@@ -19,8 +19,9 @@ type ContractCatalogEntry = {
 type BindingEnvironment = Map<string, OutputBinding>;
 
 function asObject(value: JsonValue | undefined, label: string): JsonObject {
-  if (!value || Array.isArray(value) || typeof value !== "object")
+  if (!value || Array.isArray(value) || typeof value !== "object") {
     throw new Error(`${label} must be an object`);
+  }
   return value;
 }
 
@@ -28,7 +29,9 @@ function readJson(path: string, label: string): JsonObject {
   try {
     return asObject(JSON.parse(readFileSync(path, "utf8")) as JsonValue, label);
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith(`${label} must`)) throw error;
+    if (error instanceof Error && error.message.startsWith(`${label} must`)) {
+      throw error;
+    }
     throw new Error(
       `${label} could not be read: ${error instanceof Error ? error.message : String(error)}`,
     );
@@ -38,26 +41,32 @@ function readJson(path: string, label: string): JsonObject {
 function contractEntries(contractsRoot: string): ContractCatalogEntry[] {
   const catalog = readJson(resolve(contractsRoot, "CATALOG.json"), "agent-contracts CATALOG.json");
   const rawContracts = catalog.contracts;
-  if (!Array.isArray(rawContracts))
+  if (!Array.isArray(rawContracts)) {
     throw new Error("agent-contracts CATALOG.json contracts must be an array");
+  }
   return rawContracts.map((entry, index) => {
     const object = asObject(entry, `agent-contracts CATALOG.json contracts[${index}]`);
-    if (typeof object.id !== "string" || object.id === "")
+    if (typeof object.id !== "string" || object.id === "") {
       throw new Error(`agent-contracts CATALOG.json contracts[${index}].id must be a string`);
-    if (typeof object.schema !== "string" || object.schema === "")
+    }
+    if (typeof object.schema !== "string" || object.schema === "") {
       throw new Error(`agent-contracts CATALOG.json contracts[${index}].schema must be a string`);
+    }
     return { id: object.id, schema: object.schema };
   });
 }
 
 function localRef(root: JsonObject, reference: string): JsonObject {
-  if (!reference.startsWith("#/"))
+  if (!reference.startsWith("#/")) {
     throw new Error(`only local JSON Schema references are supported, got ${reference}`);
+  }
   let current: JsonValue = root;
   for (const rawSegment of reference.slice(2).split("/")) {
     const segment = rawSegment.replaceAll("~1", "/").replaceAll("~0", "~");
     const object = asObject(current, `JSON Schema reference ${reference}`);
-    if (!(segment in object)) throw new Error(`JSON Schema reference ${reference} is unresolved`);
+    if (!(segment in object)) {
+      throw new Error(`JSON Schema reference ${reference} is unresolved`);
+    }
     current = object[segment];
   }
   return asObject(current, `JSON Schema reference ${reference}`);
@@ -75,7 +84,9 @@ function propertySchemas(
   visited: Set<JsonObject> = new Set(),
 ): JsonObject[] {
   const resolved = dereference(node, root);
-  if (visited.has(resolved)) return [];
+  if (visited.has(resolved)) {
+    return [];
+  }
   visited.add(resolved);
 
   const matches: JsonObject[] = [];
@@ -86,15 +97,20 @@ function propertySchemas(
   ) {
     const properties = resolved.properties as JsonObject;
     const candidate = properties[property];
-    if (candidate && !Array.isArray(candidate) && typeof candidate === "object")
+    if (candidate && !Array.isArray(candidate) && typeof candidate === "object") {
       matches.push(candidate as JsonObject);
+    }
   }
 
   for (const keyword of ["oneOf", "anyOf", "allOf"] as const) {
     const variants = resolved[keyword];
-    if (!Array.isArray(variants)) continue;
+    if (!Array.isArray(variants)) {
+      continue;
+    }
     for (const variant of variants) {
-      if (!variant || Array.isArray(variant) || typeof variant !== "object") continue;
+      if (!variant || Array.isArray(variant) || typeof variant !== "object") {
+        continue;
+      }
       matches.push(...propertySchemas(variant as JsonObject, property, root, new Set(visited)));
     }
   }
@@ -105,17 +121,29 @@ function schemasAtPath(root: JsonObject, path: string[]): JsonObject[] {
   let current = [root];
   for (const segment of path) {
     current = current.flatMap((schema) => propertySchemas(schema, segment, root));
-    if (current.length === 0) return [];
+    if (current.length === 0) {
+      return [];
+    }
   }
   return current;
 }
 
 function scalarTypeMatches(type: string, value: string | number | boolean | null): boolean {
-  if (type === "null") return value === null;
-  if (type === "string") return typeof value === "string";
-  if (type === "boolean") return typeof value === "boolean";
-  if (type === "number") return typeof value === "number";
-  if (type === "integer") return typeof value === "number" && Number.isInteger(value);
+  if (type === "null") {
+    return value === null;
+  }
+  if (type === "string") {
+    return typeof value === "string";
+  }
+  if (type === "boolean") {
+    return typeof value === "boolean";
+  }
+  if (type === "number") {
+    return typeof value === "number";
+  }
+  if (type === "integer") {
+    return typeof value === "number" && Number.isInteger(value);
+  }
   return true;
 }
 
@@ -124,7 +152,9 @@ function sameScalar(left: JsonValue | undefined, right: string | number | boolea
 }
 
 function schemaVariants(value: JsonValue | undefined): JsonObject[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   return value.filter(
     (variant): variant is JsonObject =>
       Boolean(variant) && !Array.isArray(variant) && typeof variant === "object",
@@ -141,30 +171,43 @@ function acceptsScalar(
   const oneOf = schemaVariants(resolved.oneOf);
   if (oneOf.length > 0) {
     const matches = oneOf.filter((variant) => acceptsScalar(variant, value, root)).length;
-    if (matches !== 1) return false;
+    if (matches !== 1) {
+      return false;
+    }
   }
 
   const anyOf = schemaVariants(resolved.anyOf);
-  if (anyOf.length > 0 && !anyOf.some((variant) => acceptsScalar(variant, value, root)))
+  if (anyOf.length > 0 && !anyOf.some((variant) => acceptsScalar(variant, value, root))) {
     return false;
+  }
 
   const allOf = schemaVariants(resolved.allOf);
-  if (allOf.some((variant) => !acceptsScalar(variant, value, root))) return false;
-
-  if (resolved.const !== undefined && !sameScalar(resolved.const, value)) return false;
-  if (Array.isArray(resolved.enum) && !resolved.enum.some((entry) => sameScalar(entry, value)))
+  if (allOf.some((variant) => !acceptsScalar(variant, value, root))) {
     return false;
+  }
+
+  if (resolved.const !== undefined && !sameScalar(resolved.const, value)) {
+    return false;
+  }
+  if (Array.isArray(resolved.enum) && !resolved.enum.some((entry) => sameScalar(entry, value))) {
+    return false;
+  }
 
   const rawType = resolved.type;
-  if (typeof rawType === "string" && !scalarTypeMatches(rawType, value)) return false;
+  if (typeof rawType === "string" && !scalarTypeMatches(rawType, value)) {
+    return false;
+  }
   if (
     Array.isArray(rawType) &&
     rawType.every((entry) => typeof entry !== "string" || !scalarTypeMatches(entry, value))
-  )
+  ) {
     return false;
+  }
 
   if (typeof resolved.pattern === "string" && typeof value === "string") {
-    if (!new RegExp(resolved.pattern).test(value)) return false;
+    if (!new RegExp(resolved.pattern).test(value)) {
+      return false;
+    }
   }
   return true;
 }
@@ -191,7 +234,9 @@ function guaranteedIntersection(
   const result = new Map<string, OutputBinding>();
   for (const [output, leftBinding] of left) {
     const rightBinding = right.get(output);
-    if (rightBinding?.contractId === leftBinding.contractId) result.set(output, leftBinding);
+    if (rightBinding?.contractId === leftBinding.contractId) {
+      result.set(output, leftBinding);
+    }
   }
   return result;
 }
@@ -203,7 +248,9 @@ function mergeParallelEnvironments(
 ): BindingEnvironment {
   const result = new Map(base);
   for (const branch of branches) {
-    for (const [output, binding] of branch) addBinding(result, output, binding, capabilityId);
+    for (const [output, binding] of branch) {
+      addBinding(result, output, binding, capabilityId);
+    }
   }
   return result;
 }
@@ -215,8 +262,9 @@ function collectContractDeclarations(
 ): void {
   for (const step of steps) {
     if (step.kind === "invoke") {
-      if (step.outputContract && !step.output)
+      if (step.outputContract && !step.output) {
         throw new Error(`invoke step ${step.id} declares output-contract without output`);
+      }
       if (step.output && step.outputContract) {
         contractIds.add(step.outputContract);
         outputNames.add(step.output);
@@ -225,7 +273,9 @@ function collectContractDeclarations(
       collectContractDeclarations(step.steps, contractIds, outputNames);
     } else if (step.kind === "branch") {
       collectContractDeclarations(step.whenTrue, contractIds, outputNames);
-      if (step.whenFalse) collectContractDeclarations(step.whenFalse, contractIds, outputNames);
+      if (step.whenFalse) {
+        collectContractDeclarations(step.whenFalse, contractIds, outputNames);
+      }
     }
   }
 }
@@ -249,8 +299,9 @@ function validateCondition(
   }
 
   const schema = schemas.get(binding.contractId);
-  if (!schema)
+  if (!schema) {
     throw new Error(`${capabilityId} output contract ${binding.contractId} is unresolved`);
+  }
   const candidates = fieldPath.length === 0 ? [schema] : schemasAtPath(schema, fieldPath);
   if (candidates.length === 0) {
     throw new Error(
@@ -328,15 +379,20 @@ export function validateContractBoundFlowConditions(
   const outputsByCapability = new Map<string, Set<string>>();
 
   for (const capability of catalog.capabilities) {
-    if (!capability.flow) continue;
+    if (!capability.flow) {
+      continue;
+    }
     const outputs = new Set<string>();
     collectContractDeclarations(capability.flow.steps, requiredContractIds, outputs);
     outputsByCapability.set(capability.id, outputs);
   }
 
-  if (requiredContractIds.size === 0) return;
-  if (!contractsRoot)
+  if (requiredContractIds.size === 0) {
+    return;
+  }
+  if (!contractsRoot) {
     throw new Error("contract-bound capability outputs require an explicit agent-contracts root");
+  }
 
   const entries = contractEntries(contractsRoot);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
@@ -345,19 +401,24 @@ export function validateContractBoundFlowConditions(
 
   for (const contractId of requiredContractIds) {
     const entry = byId.get(contractId);
-    if (!entry) throw new Error(`agent-contracts catalog does not contain ${contractId}`);
+    if (!entry) {
+      throw new Error(`agent-contracts catalog does not contain ${contractId}`);
+    }
     const schemaPath = resolve(root, entry.schema);
     if (
       schemaPath !== root &&
       !schemaPath.startsWith(`${root}/`) &&
       !schemaPath.startsWith(`${root}\\`)
-    )
+    ) {
       throw new Error(`agent-contracts schema path escapes root: ${entry.schema}`);
+    }
     schemas.set(contractId, readJson(schemaPath, `${contractId} schema`));
   }
 
   for (const capability of catalog.capabilities) {
-    if (!capability.flow) continue;
+    if (!capability.flow) {
+      continue;
+    }
     validateSequence(
       capability.flow.steps,
       new Map(),

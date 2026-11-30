@@ -47,21 +47,31 @@ export function isTestCapability(capability: Capability): boolean {
 }
 
 function packageScriptName(command: readonly string[]): string | undefined {
-  if (command.length < 3) return undefined;
-  if ((command[0] === "bun" || command[0] === "npm") && command[1] === "run") return command[2];
+  if (command.length < 3) {
+    return undefined;
+  }
+  if ((command[0] === "bun" || command[0] === "npm") && command[1] === "run") {
+    return command[2];
+  }
   return undefined;
 }
 
 function directRunner(command: string): NativeTestRunner | undefined {
   const value = command.trim();
-  if (/^bun\s+test(?:\s|$)/.test(value)) return "bun";
-  if (/^(?:bunx\s+|npx\s+)?vitest(?:\s+run)?(?:\s|$)/.test(value)) return "vitest";
+  if (/^bun\s+test(?:\s|$)/.test(value)) {
+    return "bun";
+  }
+  if (/^(?:bunx\s+|npx\s+)?vitest(?:\s+run)?(?:\s|$)/.test(value)) {
+    return "vitest";
+  }
   return undefined;
 }
 
 function simpleCommandTokens(command: string): string[] | null {
   const value = command.trim();
-  if (!value || /["'`$;&|<>\\\r\n]/.test(value)) return null;
+  if (!value || /["'`$;&|<>\\\r\n]/.test(value)) {
+    return null;
+  }
   const tokens = value.split(/\s+/).filter(Boolean);
   return tokens.length > 0 ? tokens : null;
 }
@@ -73,7 +83,9 @@ type PackageScriptWrapper = {
 
 function wrapperScript(command: string): PackageScriptWrapper | undefined {
   const match = /^(?:bun|npm)\s+run\s+([A-Za-z0-9:_-]+)(\s+--(?:\s+.*)?)?$/.exec(command.trim());
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
   return { script: match[1]!, forwardsArguments: Boolean(match[2]) };
 }
 
@@ -82,8 +94,9 @@ function resolveScriptRunner(
   script: string,
   seen = new Set<string>(),
 ): TestRunnerResolution {
-  if (seen.has(script))
+  if (seen.has(script)) {
     return { runner: null, script, command: null, reason: "package-script-cycle" };
+  }
   const command = scripts[script];
   if (typeof command !== "string" || !command.trim()) {
     return { runner: null, script, command: null, reason: "package-script-missing" };
@@ -100,8 +113,9 @@ function resolveScriptRunner(
   }
 
   const wrapped = wrapperScript(command);
-  if (!wrapped)
+  if (!wrapped) {
     return { runner: null, script, command: null, reason: "package-script-runner-unrecognized" };
+  }
   const nextSeen = new Set(seen);
   nextSeen.add(script);
   const resolved = resolveScriptRunner(scripts, wrapped.script, nextSeen);
@@ -127,20 +141,22 @@ export function resolveTestRunner(cwd: string, command: readonly string[]): Test
   }
 
   const script = packageScriptName(command);
-  if (!script)
+  if (!script) {
     return {
       runner: null,
       script: null,
       command: null,
       reason: "test-command-runner-unrecognized",
     };
+  }
   const manifestPath = join(cwd, "package.json");
   if (!existsSync(manifestPath)) {
     return { runner: null, script, command: null, reason: "package-manifest-unavailable" };
   }
   const manifest = readJson<PackageManifest>(manifestPath);
-  if (!manifest?.scripts)
+  if (!manifest?.scripts) {
     return { runner: null, script, command: null, reason: "package-scripts-unavailable" };
+  }
   const resolved = resolveScriptRunner(manifest.scripts, script);
   if (command.length > 3 && resolved.runner) {
     return {
@@ -154,7 +170,9 @@ export function resolveTestRunner(cwd: string, command: readonly string[]): Test
 
 function count(text: string, pattern: RegExp): number | null {
   let value: number | null = null;
-  for (const match of text.matchAll(pattern)) value = Number.parseInt(match[1]!, 10);
+  for (const match of text.matchAll(pattern)) {
+    value = Number.parseInt(match[1]!, 10);
+  }
   return value;
 }
 
@@ -291,7 +309,9 @@ function vitestEvidence(text: string, script: string | null): TestExecutionEvide
 export function collectTestExecutionEvidence(
   input: TestExecutionInput,
 ): TestExecutionEvidence | undefined {
-  if (!isTestCapability(input.capability)) return undefined;
+  if (!isTestCapability(input.capability)) {
+    return undefined;
+  }
   const resolution = resolveTestRunner(input.cwd, input.command);
   if (!resolution.runner) {
     return {

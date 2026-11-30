@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 
-import { analyzeProvider } from "./analysis.ts";
 import type { AnalysisAction, AnalysisFileReplacement } from "./analysis-model.ts";
+import { analyzeProvider } from "./analysis.ts";
 
 export const analysisActionIdPattern = /^CTA-[A-F0-9]{12}$/;
 
@@ -68,7 +68,9 @@ function assertNoSymlinkComponents(root: string, path: string, logicalPath: stri
   let current = absoluteRoot;
   for (const segment of local.split(sep).filter(Boolean)) {
     current = resolve(current, segment);
-    if (!existsSync(current)) break;
+    if (!existsSync(current)) {
+      break;
+    }
     if (lstatSync(current).isSymbolicLink()) {
       throw new AnalysisActionConflict(
         logicalPath,
@@ -155,9 +157,13 @@ function failedResult(
 
 function postconditionSatisfied(root: string, action: AnalysisAction): boolean {
   const postcondition = action.postcondition;
-  if (!postcondition) return true;
+  if (!postcondition) {
+    return true;
+  }
   const provider = analyzeProvider(root, postcondition.provider);
-  if (!provider || provider.status !== "applied") return false;
+  if (!provider || provider.status !== "applied") {
+    return false;
+  }
   return !provider.diagnostics.some(
     (diagnostic) =>
       diagnostic.code === postcondition.code &&
@@ -188,7 +194,9 @@ export function applyAnalysisAction(
   try {
     prepared = action.replacements.map((replacement) => prepareReplacement(root, replacement));
   } catch (error) {
-    if (error instanceof AnalysisActionConflict) return conflictResult(action, error);
+    if (error instanceof AnalysisActionConflict) {
+      return conflictResult(action, error);
+    }
     return failedResult(action, error instanceof Error ? error.message : String(error));
   }
 

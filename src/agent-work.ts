@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
-import { check, declaredComponents } from "./core.ts";
 import {
   normalizeProductAcceptance,
   selectMergeVerification,
@@ -10,17 +9,17 @@ import {
   type ProductAcceptance,
   type MergeVerificationDecision,
 } from "./agent-product-evidence.ts";
+import { check, declaredComponents } from "./core.ts";
 import { expectedEnvironmentFingerprint } from "./environment-fingerprint.ts";
 import { findingsCommand } from "./expectations.ts";
 import { parseAuthorityBoundaries } from "./fleet-authority-graph.ts";
-import type { Capability, Diagnostic, ResultEnvelope, ResultStatus } from "./model.ts";
-import { capabilities } from "./model.ts";
-import { collectTestDiscoveryEvidence, isolatedTestCommand } from "./test-discovery-evidence.ts";
 import {
-  collectTestExecutionEvidence,
-  isTestCapability,
-  resolveTestRunner,
-} from "./test-execution-evidence.ts";
+  type Capability,
+  type Diagnostic,
+  type ResultEnvelope,
+  type ResultStatus,
+  capabilities,
+} from "./model.ts";
 import { remediationPlanCommand } from "./remediation-plan.ts";
 import {
   forbiddenAuthorityClaims,
@@ -29,6 +28,12 @@ import {
 import { readRepositoryMetadata } from "./repository-metadata.ts";
 import { type CommandResult, runCommand } from "./shared.ts";
 import { sourceRevision } from "./source-context.ts";
+import { collectTestDiscoveryEvidence, isolatedTestCommand } from "./test-discovery-evidence.ts";
+import {
+  collectTestExecutionEvidence,
+  isTestCapability,
+  resolveTestRunner,
+} from "./test-execution-evidence.ts";
 
 export const TASK_PACKET_VERSION = "coding-tooling/task-packet/v1" as const;
 export const AGENT_VERIFICATION_VERSION = "coding-tooling/agent-verification/v1" as const;
@@ -185,7 +190,9 @@ export function normalizeTaskPacket(value: unknown): PacketRead {
   const goal = typeof source.goal === "string" ? source.goal.trim() : "";
   const ownedCapability =
     typeof source.ownedCapability === "string" ? source.ownedCapability.trim() : "";
-  if (!goal) diagnostics.push({ code: "task-packet-goal-missing", message: "goal is required" });
+  if (!goal) {
+    diagnostics.push({ code: "task-packet-goal-missing", message: "goal is required" });
+  }
   if (!ownedCapability) {
     diagnostics.push({
       code: "task-packet-capability-missing",
@@ -264,7 +271,9 @@ export function normalizeTaskPacket(value: unknown): PacketRead {
             code: "task-packet-review-requirements-invalid",
             message: "acceptance.reviewRequirements must contain non-empty strings",
           });
-        } else reviewRequirements = evidence;
+        } else {
+          reviewRequirements = evidence;
+        }
       }
     }
   }
@@ -299,12 +308,19 @@ export function normalizeTaskPacket(value: unknown): PacketRead {
   };
   if (requiredCapabilities.length > 0 || reviewRequirements.length > 0 || product) {
     packet.acceptance = {};
-    if (requiredCapabilities.length > 0)
+    if (requiredCapabilities.length > 0) {
       packet.acceptance.requiredCapabilities = requiredCapabilities;
-    if (reviewRequirements.length > 0) packet.acceptance.reviewRequirements = reviewRequirements;
-    if (product) packet.acceptance.product = product;
+    }
+    if (reviewRequirements.length > 0) {
+      packet.acceptance.reviewRequirements = reviewRequirements;
+    }
+    if (product) {
+      packet.acceptance.product = product;
+    }
   }
-  if (integrationCondition) packet.integrationCondition = integrationCondition;
+  if (integrationCondition) {
+    packet.integrationCondition = integrationCondition;
+  }
 
   const digest = createHash("sha256").update(JSON.stringify(packet)).digest("hex");
   return { packet, digest, diagnostics: [] };
@@ -335,11 +351,15 @@ function independenceFromPacket(packet: TaskPacket) {
 function readTaskPacket(root: string, packetPath: string): PacketRead {
   try {
     const result = normalizeTaskPacket(JSON.parse(readFileSync(resolve(root, packetPath), "utf8")));
-    if (!result.packet) return result;
+    if (!result.packet) {
+      return result;
+    }
     const metadata = existsSync(resolve(root, ".repository.toml"))
       ? readRepositoryMetadata(root)
       : undefined;
-    if (metadata && !metadata.metadata) return { diagnostics: metadata.diagnostics };
+    if (metadata && !metadata.metadata) {
+      return { diagnostics: metadata.diagnostics };
+    }
     const agentsPath = resolve(root, "AGENTS.md");
     const authority = existsSync(agentsPath)
       ? parseAuthorityBoundaries(readFileSync(agentsPath, "utf8"))
@@ -359,7 +379,7 @@ function readTaskPacket(root: string, packetPath: string): PacketRead {
     const violations = architecture
       ? forbiddenAuthorityClaims(architecture, [result.packet.ownedCapability])
       : [];
-    if (violations.length)
+    if (violations.length) {
       return {
         diagnostics: violations.map((violation) => ({
           code: "task-packet-forbidden-repository-authority",
@@ -367,6 +387,7 @@ function readTaskPacket(root: string, packetPath: string): PacketRead {
           path: ".repository.toml",
         })),
       };
+    }
     return {
       ...result,
       repositoryBoundaries: { purpose: metadata?.metadata?.summary ?? null, architecture },
@@ -442,9 +463,13 @@ function verifyAcceptanceFileExecution(
   command: string[],
 ): boolean {
   const resolution = resolveTestRunner(cwd, command);
-  if (!resolution.command) return false;
+  if (!resolution.command) {
+    return false;
+  }
   const isolated = isolatedTestCommand(resolution.command, local);
-  if (!isolated) return false;
+  if (!isolated) {
+    return false;
+  }
   const discovered = collectTestDiscoveryEvidence({
     cwd,
     capability,
@@ -455,10 +480,13 @@ function verifyAcceptanceFileExecution(
     discovered?.status !== "available" ||
     discovered.discoveredFileCount !== 1 ||
     !discovered.provenRequestedFiles?.includes(local)
-  )
+  ) {
     return false;
+  }
   const executed = runCommand(isolated[0]!, isolated.slice(1), cwd);
-  if (executed.error || executed.status !== 0) return false;
+  if (executed.error || executed.status !== 0) {
+    return false;
+  }
   const evidence = collectTestExecutionEvidence({
     cwd,
     capability,
@@ -644,7 +672,9 @@ export function agentVerificationCommand(
     try {
       for (const component of declaredComponents(root)) {
         for (const capability of Object.keys(component.capabilities) as Capability[]) {
-          if (isTestCapability(capability)) requiredCapabilities.add(capability);
+          if (isTestCapability(capability)) {
+            requiredCapabilities.add(capability);
+          }
         }
       }
     } catch (error) {
@@ -660,7 +690,9 @@ export function agentVerificationCommand(
     capability,
     result: check(root, capability),
   }));
-  if (mergeVerification) mergeVerification.execution = "full-capability-checks";
+  if (mergeVerification) {
+    mergeVerification.execution = "full-capability-checks";
+  }
   const endingSha = sourceRevision(root, runner);
   if (endingSha !== candidateSha || (product && !exactCheckout(root, candidateSha, runner))) {
     return envelope(
@@ -754,14 +786,20 @@ export function agentVerificationCommand(
             if (
               check.testDiscovery?.status !== "available" ||
               check.testScope?.status !== "matched"
-            )
+            ) {
               return false;
+            }
             const cwd = resolve(root, check.path);
             const local = relative(cwd, resolve(root, path)).replaceAll("\\", "/");
-            if (local.startsWith("../") || local === ".." || local === "") return false;
-            if (check.testDiscovery.discoveredFiles?.includes(local))
+            if (local.startsWith("../") || local === ".." || local === "") {
+              return false;
+            }
+            if (check.testDiscovery.discoveredFiles?.includes(local)) {
               return verifyAcceptanceFileExecution(cwd, local, entry.capability, check.command);
-            if (!check.testDiscovery.truncated) return false;
+            }
+            if (!check.testDiscovery.truncated) {
+              return false;
+            }
             const prefix = check.path === "." ? "" : check.path + "/";
             const excludedSubtrees = componentPaths
               .filter(
@@ -787,12 +825,13 @@ export function agentVerificationCommand(
             );
           }),
       );
-      if (!discovered)
+      if (!discovered) {
         contractDiagnostics.push({
           code: "verification-acceptance-test-unproven",
           path,
           message: "No passed capability proves this new or pinned acceptance test was executed",
         });
+      }
     }
   }
   // Isolated acceptance execution can also mutate the checkout.
@@ -819,13 +858,7 @@ export function agentVerificationCommand(
     ]);
   }
   const statuses = results.map((entry) => entry.result.status);
-  const status: ResultStatus = statuses.includes("error")
-    ? "error"
-    : statuses.includes("failed")
-      ? "failed"
-      : statuses.includes("unavailable") || contractDiagnostics.length > 0
-        ? "unavailable"
-        : "passed";
+  const status = verificationStatus(statuses, contractDiagnostics.length);
   const diagnostics = [
     ...contractDiagnostics,
     ...results.flatMap((entry) =>
@@ -1025,21 +1058,24 @@ export function agentHandoffCommand(
     : [];
   const actionableCandidate = candidates.find((candidate) => candidate.fullyDeferred !== true);
   const deferredCandidate = candidates.find((candidate) => candidate.fullyDeferred === true);
-  const strongestNextAction = actionableCandidate
-    ? {
-        kind: "remediation",
-        candidate: actionableCandidate,
-      }
-    : deferredCandidate
-      ? {
-          kind: "deferred-remediation",
-          candidate: deferredCandidate,
-        }
-      : {
-          kind: "integration-review",
-          condition:
-            read.packet.integrationCondition ?? "review exact-head evidence before integration",
-        };
+  let strongestNextAction: Record<string, unknown>;
+  if (actionableCandidate) {
+    strongestNextAction = {
+      kind: "remediation",
+      candidate: actionableCandidate,
+    };
+  } else if (deferredCandidate) {
+    strongestNextAction = {
+      kind: "deferred-remediation",
+      candidate: deferredCandidate,
+    };
+  } else {
+    strongestNextAction = {
+      kind: "integration-review",
+      condition:
+        read.packet.integrationCondition ?? "review exact-head evidence before integration",
+    };
+  }
   const verificationSummary = {
     path: verificationReportPath,
     sha256: verification.sha256,
@@ -1069,4 +1105,20 @@ export function agentHandoffCommand(
     unresolvedFindings,
     strongestNextAction,
   });
+}
+
+function verificationStatus(
+  statuses: readonly ResultStatus[],
+  contractDiagnosticCount: number,
+): ResultStatus {
+  if (statuses.includes("error")) {
+    return "error";
+  }
+  if (statuses.includes("failed")) {
+    return "failed";
+  }
+  if (statuses.includes("unavailable") || contractDiagnosticCount > 0) {
+    return "unavailable";
+  }
+  return "passed";
 }

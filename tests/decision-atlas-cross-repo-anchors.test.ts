@@ -108,7 +108,11 @@ const localTs = "export function localFn(): void {}\n";
 
 function lineOf(text: string, needle: string): number {
   const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) if (lines[i]!.includes(needle)) return i + 1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i]!.includes(needle)) {
+      return i + 1;
+    }
+  }
   throw new Error("missing line " + needle);
 }
 
@@ -116,7 +120,9 @@ function lineOf(text: string, needle: string): number {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 type Repo = {
@@ -144,8 +150,12 @@ function repo(root: string, origin: string | undefined, files: Record<string, st
   git("config", "commit.gpgsign", "false");
   git("config", "user.name", "Atlas cross-repo acceptance");
   git("config", "user.email", "atlas@example.invalid");
-  if (origin) git("remote", "add", "origin", origin);
-  for (const [path, content] of Object.entries(files)) write(path, content);
+  if (origin) {
+    git("remote", "add", "origin", origin);
+  }
+  for (const [path, content] of Object.entries(files)) {
+    write(path, content);
+  }
   commit("fixture");
   return { root, git, write, commit };
 }
@@ -196,12 +206,14 @@ function world(kind: SiblingKind = "git", originHead = true): World {
     mkdirSync(join(siblingRoot, dirname(engine)), { recursive: true });
     writeFileSync(join(siblingRoot, engine), engineC2, "utf8");
   } else if (kind !== "missing") {
-    const origin =
-      kind === "wrong-origin"
-        ? "https://github.com/someone-else/farm-engine.git"
-        : kind === "no-origin"
-          ? undefined
-          : `https://github.com/${otherRepository}.git`;
+    let origin: string | undefined;
+    if (kind === "wrong-origin") {
+      origin = "https://github.com/someone-else/farm-engine.git";
+    } else if (kind === "no-origin") {
+      origin = undefined;
+    } else {
+      origin = `https://github.com/${otherRepository}.git`;
+    }
     sibling = repo(siblingRoot, origin, { [engine]: engineC1 });
     c1 = sibling.git("rev-parse", "HEAD");
     sibling.write(engine, engineC2);
@@ -212,8 +224,9 @@ function world(kind: SiblingKind = "git", originHead = true): World {
     sibling.git("update-ref", "refs/remotes/origin/trunk", c2);
     // Decoy: an implementation that hard-codes origin/main reads the wrong commit.
     sibling.git("update-ref", "refs/remotes/origin/main", c3);
-    if (originHead)
+    if (originHead) {
       sibling.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
+    }
   }
   const atlas = repo(join(parent, "atlas-checkout"), `https://github.com/${atlasRepository}.git`, {
     "src/local.ts": localTs,
@@ -243,8 +256,9 @@ async function resolveAll(w: World): Promise<Resolution[]> {
 
 function result(results: Resolution[], evidence: string): Resolution {
   const matches = results.filter((r) => r.evidence === evidence);
-  if (matches.length !== 1)
+  if (matches.length !== 1) {
     throw new Error(`expected one result for ${evidence}, got ${matches.length}`);
+  }
   return matches[0]!;
 }
 
@@ -273,7 +287,9 @@ function expectRead(
         ? undefined
         : otherLink(expected.revision, expected.path!, expected.line),
   });
-  if (expected.status !== "resolved") expect(r.reason?.trim()).toBeTruthy();
+  if (expected.status !== "resolved") {
+    expect(r.reason?.trim()).toBeTruthy();
+  }
 }
 
 function expectUnresolved(r: Resolution, reason: RegExp): void {

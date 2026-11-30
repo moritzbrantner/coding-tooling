@@ -102,10 +102,13 @@ export function safeScope(root: string, directory: string): boolean {
     if (
       !lstatSync(current, { throwIfNoEntry: false })?.isDirectory() ||
       lstatSync(join(current, ".git"), { throwIfNoEntry: false })
-    )
+    ) {
       return false;
+    }
     const parent = dirname(current);
-    if (parent === current) return false;
+    if (parent === current) {
+      return false;
+    }
     current = parent;
   }
   return true;
@@ -114,8 +117,12 @@ export function safeScope(root: string, directory: string): boolean {
 /** Current content of a single-link regular file, `null` when absent, or `unsafe` otherwise. */
 export function regularFile(path: string): string | null | "unsafe" {
   const entry = lstatSync(path, { throwIfNoEntry: false });
-  if (!entry) return null;
-  if (!entry.isFile() || entry.nlink !== 1) return "unsafe";
+  if (!entry) {
+    return null;
+  }
+  if (!entry.isFile() || entry.nlink !== 1) {
+    return "unsafe";
+  }
   return readFileSync(path, "utf8");
 }
 
@@ -137,20 +144,25 @@ export function substantiveLines(content: string): InstructionLine[] {
       fenced = !fenced;
       continue;
     }
-    if (fenced || !trimmed || /^#{1,6}\s/.test(trimmed) || /^@\S+$/.test(trimmed)) continue;
+    if (fenced || !trimmed || /^#{1,6}\s/.test(trimmed) || /^@\S+$/.test(trimmed)) {
+      continue;
+    }
     lines.push({ line: index + 1, text: raw, normalized: normalizeLine(raw) });
   }
   return lines;
 }
 
 function claudeRole(content: string): InstructionFile["role"] {
-  if (content.trim() === "@AGENTS.md") return "adapter";
+  if (content.trim() === "@AGENTS.md") {
+    return "adapter";
+  }
   const imports = content
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => /^@\S+$/.test(line));
-  if (substantiveLines(content).length === 0 && imports.some((line) => line !== "@AGENTS.md"))
+  if (substantiveLines(content).length === 0 && imports.some((line) => line !== "@AGENTS.md")) {
     return "import-mismatch";
+  }
   return "substantive-claude";
 }
 
@@ -165,8 +177,9 @@ function gitState(root: string): { available: boolean; tracked: Set<string>; dir
     "--untracked-files=all",
   ]);
   const prefix = runCommand("git", ["-C", root, "rev-parse", "--show-prefix"]);
-  if (tracked.status !== 0 || status.status !== 0 || prefix.status !== 0)
+  if (tracked.status !== 0 || status.status !== 0 || prefix.status !== 0) {
     return { available: false, tracked: new Set(), dirty: new Set() };
+  }
   // Porcelain status paths are relative to the git top level; ls-files paths to `root`.
   const base = prefix.stdout.trim();
   const local = (path: string) => (path.startsWith(base) ? path.slice(base.length) : "");
@@ -174,10 +187,14 @@ function gitState(root: string): { available: boolean; tracked: Set<string>; dir
   const entries = status.stdout.split("\0");
   for (let index = 0; index < entries.length; index++) {
     const entry = entries[index]!;
-    if (entry.length < 4) continue;
+    if (entry.length < 4) {
+      continue;
+    }
     dirty.add(local(entry.slice(3)));
     // Renames and copies carry the original path as a second NUL-separated field.
-    if (/^[RC]/.test(entry)) dirty.add(local(entries[++index] ?? ""));
+    if (/^[RC]/.test(entry)) {
+      dirty.add(local(entries[++index] ?? ""));
+    }
   }
   return {
     available: true,
@@ -188,7 +205,9 @@ function gitState(root: string): { available: boolean; tracked: Set<string>; dir
 
 function crateName(content: string): string | null {
   const section = /^\s*\[package\]\s*(?:#.*)?$/m.exec(content);
-  if (!section) return null;
+  if (!section) {
+    return null;
+  }
   const rest = content.slice(section.index + section[0].length);
   const end = rest.search(/^\s*\[/m);
   const body = end === -1 ? rest : rest.slice(0, end);
@@ -207,7 +226,9 @@ function boundaryValidation(
       // oxlint-disable-next-line unicorn/no-array-sort -- Sort a fresh entry list under ES2022.
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([, command]) => command ?? []);
-    if (commands.length) return commands;
+    if (commands.length) {
+      return commands;
+    }
   }
   const crate = manifests.find((manifest) => manifest.kind === "crate" && manifest.name);
   if (crate?.name) {
@@ -230,12 +251,18 @@ function referenceTargets(
       fenced = !fenced;
       continue;
     }
-    if (fenced) continue;
+    if (fenced) {
+      continue;
+    }
     const imported = /^@(\S+)$/.exec(trimmed)?.[1];
-    if (imported) references.push({ line: index + 1, target: imported, kind: "import" });
+    if (imported) {
+      references.push({ line: index + 1, target: imported, kind: "import" });
+    }
     for (const match of raw.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
       const target = match[1]!;
-      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#")) continue;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#")) {
+        continue;
+      }
       references.push({ line: index + 1, target, kind: "link" });
     }
   }
@@ -245,11 +272,15 @@ function referenceTargets(
 /** Resolve a markdown link or import against its file; `null` when it escapes the repository. */
 function resolveReference(file: InstructionFile, target: string): string | null {
   const withoutFragment = decodeURI(target.replace(/[?#].*$/, ""));
-  if (!withoutFragment) return file.path;
+  if (!withoutFragment) {
+    return file.path;
+  }
   const joined = withoutFragment.startsWith("/")
     ? posix.normalize(withoutFragment.slice(1))
     : posix.normalize(posix.join(file.scope, withoutFragment));
-  if (joined === ".." || joined.startsWith("../") || posix.isAbsolute(joined)) return null;
+  if (joined === ".." || joined.startsWith("../") || posix.isAbsolute(joined)) {
+    return null;
+  }
   return joined === "" ? "." : joined;
 }
 
@@ -264,12 +295,18 @@ export function conventionLineIndex(
     let ruleId: string | null = null;
     for (const raw of content.split("\n")) {
       const heading = /^#{2,3}\s+([A-Z][A-Z0-9]*-\d+)\b/.exec(raw.trim());
-      if (heading) ruleId = heading[1]!;
-      else if (/^#{1,2}\s/.test(raw.trim())) ruleId = null;
-      if (!ruleId) continue;
+      if (heading) {
+        ruleId = heading[1]!;
+      } else if (/^#{1,2}\s/.test(raw.trim())) {
+        ruleId = null;
+      }
+      if (!ruleId) {
+        continue;
+      }
       const normalized = normalizeLine(raw.replace(/^#{1,6}\s+/, ""));
-      if (normalized.length >= MIN_SHARED_RULE_LENGTH && !index.has(normalized))
+      if (normalized.length >= MIN_SHARED_RULE_LENGTH && !index.has(normalized)) {
         index.set(normalized, { ruleId, source: path });
+      }
     }
   }
   return index;
@@ -297,11 +334,15 @@ export function inventoryInstructions(
   // oxlint-disable-next-line unicorn/no-array-sort -- walkFiles returns a fresh array.
   for (const file of files.sort()) {
     const path = relativePosix(root, file);
-    if (path.startsWith(".conventions/")) continue;
+    if (path.startsWith(".conventions/")) {
+      continue;
+    }
     const name = basename(file);
     const depth = path.split("/").length - 1;
     const manifest = (name === "package.json" || name === "Cargo.toml") && depth <= MANIFEST_DEPTH;
-    if (!manifest && name !== "AGENTS.md" && name !== "CLAUDE.md") continue;
+    if (!manifest && name !== "AGENTS.md" && name !== "CLAUDE.md") {
+      continue;
+    }
     if (
       !safeScope(root, dirname(file)) ||
       (manifest && !lstatSync(file, { throwIfNoEntry: false })?.isFile())
@@ -324,8 +365,9 @@ export function inventoryInstructions(
     let entry: Boundary["manifests"][number] | undefined;
     if (name === "Cargo.toml") {
       const crate = crateName(content);
-      if (crate !== null)
+      if (crate !== null) {
         entry = { path, kind: "crate", name: crate || null, sha256: digest(content) };
+      }
     } else {
       const parsed = readJson<unknown>(file);
       if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
@@ -338,7 +380,9 @@ export function inventoryInstructions(
         };
       }
     }
-    if (entry) manifestsByScope.set(scope, [...(manifestsByScope.get(scope) ?? []), entry]);
+    if (entry) {
+      manifestsByScope.set(scope, [...(manifestsByScope.get(scope) ?? []), entry]);
+    }
   }
 
   const inventory: InstructionFile[] = [];
@@ -403,42 +447,47 @@ function findingsFor(
 ): void {
   const boundaryScopes = new Set(boundaries.map((boundary) => boundary.scope));
 
-  if (!files.some((file) => file.path === "AGENTS.md"))
+  if (!files.some((file) => file.path === "AGENTS.md")) {
     review.push({
       code: "adoption-root-agents-missing",
       path: "AGENTS.md",
       message:
         "No root AGENTS.md; author repository-wide invariants, ownership and validation gates explicitly",
     });
+  }
 
   for (const file of files) {
-    if (file.tracked === false)
+    if (file.tracked === false) {
       review.push({
         code: "adoption-instruction-untracked",
         path: file.path,
         message:
           "Instruction file is not tracked by git; its ownership is unknown and it is not edited",
       });
-    if (file.dirty)
+    }
+    if (file.dirty) {
       review.push({
         code: "adoption-instruction-dirty",
         path: file.path,
         message:
           "Instruction file has uncommitted changes; commit or discard them before migrating it",
       });
-    if (file.name === "AGENTS.md" && file.scope !== "." && !boundaryScopes.has(file.scope))
+    }
+    if (file.name === "AGENTS.md" && file.scope !== "." && !boundaryScopes.has(file.scope)) {
       review.push({
         code: "adoption-scope-unevidenced",
         path: file.path,
         message:
           "Nested AGENTS.md without package or crate manifest evidence; confirm it marks a meaningful boundary",
       });
-    if (file.role === "import-mismatch")
+    }
+    if (file.role === "import-mismatch") {
       review.push({
         code: "adoption-claude-import-mismatch",
         path: file.path,
         message: "CLAUDE.md imports something other than its colocated AGENTS.md",
       });
+    }
     for (const reference of referenceTargets(file)) {
       const resolved = resolveReference(file, reference.target);
       const label = `${file.path}:${reference.line}`;
@@ -458,30 +507,34 @@ function findingsFor(
         });
         continue;
       }
-      for (const context of canonicalContext)
-        if (resolved === context.path || resolved.startsWith(`${context.path}/`))
+      for (const context of canonicalContext) {
+        if (resolved === context.path || resolved.startsWith(`${context.path}/`)) {
           context.linkedFrom.push(file.path);
+        }
+      }
     }
 
     for (const line of file.lines) {
       const rule = conventionLines.get(line.normalized);
-      if (rule)
+      if (rule) {
         review.push({
           code: "adoption-shared-rule-copy",
           path: `${file.path}:${line.line}`,
           message: `Literal copy of shared convention ${rule.ruleId} (${rule.source}); select the module and reference the rule instead`,
         });
+      }
     }
   }
 
   for (const context of canonicalContext) {
     context.linkedFrom = sortedUnique(context.linkedFrom);
-    if (context.linkedFrom.length === 0)
+    if (context.linkedFrom.length === 0) {
       review.push({
         code: "adoption-canonical-context-unlinked",
         path: context.path,
         message: "Canonical context exists but no instruction file links to it",
       });
+    }
   }
 
   // Literal duplicates across instruction authorities (AGENTS.md and substantive CLAUDE.md).
@@ -492,7 +545,9 @@ function findingsFor(
   for (const file of authorities) {
     const seen = new Set<string>();
     for (const line of file.lines) {
-      if (line.normalized.length < MIN_DUPLICATE_LENGTH || seen.has(line.normalized)) continue;
+      if (line.normalized.length < MIN_DUPLICATE_LENGTH || seen.has(line.normalized)) {
+        continue;
+      }
       seen.add(line.normalized);
       occurrences.set(line.normalized, [
         ...(occurrences.get(line.normalized) ?? []),
@@ -512,7 +567,9 @@ function findingsFor(
     pairs.set(key, pair);
   };
   for (const entries of occurrences.values()) {
-    if (entries.length < 2) continue;
+    if (entries.length < 2) {
+      continue;
+    }
     for (const entry of entries) {
       const inherited = entries.find((other) => ancestorScope(other.file.scope, entry.file.scope));
       if (inherited) {
@@ -531,7 +588,7 @@ function findingsFor(
           other.file.scope !== entry.file.scope &&
           !ancestorScope(entry.file.scope, other.file.scope),
       );
-      if (sibling && entry.file.path < sibling.file.path)
+      if (sibling && entry.file.path < sibling.file.path) {
         note(
           "adoption-duplicate-sibling-instruction",
           entry.file.path,
@@ -539,6 +596,7 @@ function findingsFor(
           sibling.file.path,
           sibling.line,
         );
+      }
     }
   }
   for (const key of sortedUnique(pairs.keys())) {
@@ -600,7 +658,9 @@ function rootScaffold(boundaries: Boundary[], canonicalContext: { path: string }
     .filter((boundary) => boundary.scope !== ".")
     .map((boundary) => `- [\`${boundary.scope}\`](${boundary.scope})`);
   const context = canonicalContext.map((entry) => `- [\`${entry.path}\`](${entry.path})`);
-  if (!validation.length && !nested.length && !context.length) return null;
+  if (!validation.length && !nested.length && !context.length) {
+    return null;
+  }
   return [
     "# Repository agent guidance",
     "",
@@ -633,21 +693,26 @@ export function instructionEdits(inventory: InstructionInventory): {
   const review: Diagnostic[] = [];
   const files = new Map(inventory.files.map((file) => [file.path, file]));
   const scopes = new Set<string>([".", ...inventory.boundaries.map((boundary) => boundary.scope)]);
-  for (const file of inventory.files) scopes.add(file.scope);
+  for (const file of inventory.files) {
+    scopes.add(file.scope);
+  }
 
   for (const scope of sortedUnique(scopes)) {
     const agentsPath = scopePath(scope, "AGENTS.md");
     const claudePath = scopePath(scope, "CLAUDE.md");
     const agents = files.get(agentsPath);
     const claude = files.get(claudePath);
-    if (inventory.unsafePaths.includes(agentsPath) || inventory.unsafePaths.includes(claudePath))
+    if (inventory.unsafePaths.includes(agentsPath) || inventory.unsafePaths.includes(claudePath)) {
       continue;
+    }
     const boundary = inventory.boundaries.find((candidate) => candidate.scope === scope);
     let agentsWillExist = Boolean(agents);
     let target = instructions;
 
     if (claude?.role === "substantive-claude") {
-      if (!editable(claude)) continue;
+      if (!editable(claude)) {
+        continue;
+      }
       const unique = uniqueClaudeGuidance(claude, inventory.files);
       if (agents && unique.length === 0) {
         instructions.push({
@@ -695,17 +760,27 @@ export function instructionEdits(inventory: InstructionInventory): {
       }
       continue;
     }
-    if (claude?.role === "import-mismatch") continue;
+    if (claude?.role === "import-mismatch") {
+      continue;
+    }
 
     if (!agents) {
-      const content =
-        scope === "."
-          ? rootScaffold(inventory.boundaries, inventory.canonicalContext)
-          : boundary
-            ? scaffoldFor(boundary)
-            : null;
+      let content: string | null;
+      let provenanceBoundaries: Boundary[];
+      if (scope === ".") {
+        content = rootScaffold(inventory.boundaries, inventory.canonicalContext);
+        provenanceBoundaries = inventory.boundaries;
+      } else if (boundary) {
+        content = scaffoldFor(boundary);
+        provenanceBoundaries = [boundary];
+      } else {
+        content = null;
+        provenanceBoundaries = [];
+      }
       if (content !== null) {
-        if (scope !== ".") target = scaffolds;
+        if (scope !== ".") {
+          target = scaffolds;
+        }
         target.push({
           path: agentsPath,
           beforeSha256: null,
@@ -714,7 +789,7 @@ export function instructionEdits(inventory: InstructionInventory): {
             scope === "."
               ? "Root scaffold from discovered validation commands, package boundaries and canonical context"
               : "Package or crate boundary evidenced by its manifest",
-          provenance: (scope === "." ? inventory.boundaries : boundary ? [boundary] : [])
+          provenance: provenanceBoundaries
             .flatMap((item) => item.manifests)
             .map((manifest) => ({ path: manifest.path, sha256: manifest.sha256 })),
         });
@@ -824,8 +899,9 @@ export function validateProposal(
     }
     const provenance = (raw.provenance as { path: string }[]).map((entry) => {
       const source = regularFile(join(root, entry.path));
-      if (source === null || source === "unsafe")
+      if (source === null || source === "unsafe") {
         fail("Provenance source is missing or unsafe", entry.path);
+      }
       return {
         path: entry.path,
         sha256: typeof source === "string" ? digest(source) : null,
@@ -847,32 +923,47 @@ export function validateProposal(
       typeof entry.text !== "string" ||
       typeof entry.reason !== "string" ||
       !entry.reason.trim()
-    )
+    ) {
       fail("Retired guidance needs path, text and a reason");
-    else retired.push({ path: entry.path, text: entry.text, reason: entry.reason });
+    } else {
+      retired.push({ path: entry.path, text: entry.text, reason: entry.reason });
+    }
   }
-  if (diagnostics.length) return { edits: [], diagnostics, retired };
+  if (diagnostics.length) {
+    return { edits: [], diagnostics, retired };
+  }
 
   // Guidance preservation: where does each removed line land after the proposal?
   const after = new Map(inventory.files.map((file) => [file.path, file.lines]));
-  for (const edit of edits) after.set(edit.path, substantiveLines(edit.after));
+  for (const edit of edits) {
+    after.set(edit.path, substantiveLines(edit.after));
+  }
   const landing = new Map<string, Set<string>>();
-  for (const [path, lines] of after)
-    for (const line of lines)
+  for (const [path, lines] of after) {
+    for (const line of lines) {
       landing.set(line.normalized, (landing.get(line.normalized) ?? new Set()).add(scopeOf(path)));
+    }
+  }
   const retiredKeys = new Set(
     retired.map((entry) => `${entry.path}\0${normalizeLine(entry.text)}`),
   );
   for (const edit of edits) {
     const before = files.get(edit.path);
-    if (!before) continue;
+    if (!before) {
+      continue;
+    }
     const kept = new Set(substantiveLines(edit.after).map((line) => line.normalized));
     for (const line of before.lines) {
-      if (kept.has(line.normalized)) continue;
-      if (retiredKeys.has(`${edit.path}\0${line.normalized}`)) continue;
-      const scopes = [...(landing.get(line.normalized) ?? [])];
-      if (scopes.some((scope) => scope === before.scope || ancestorScope(scope, before.scope)))
+      if (kept.has(line.normalized)) {
         continue;
+      }
+      if (retiredKeys.has(`${edit.path}\0${line.normalized}`)) {
+        continue;
+      }
+      const scopes = [...(landing.get(line.normalized) ?? [])];
+      if (scopes.some((scope) => scope === before.scope || ancestorScope(scope, before.scope))) {
+        continue;
+      }
       diagnostics.push(
         scopes.length
           ? {

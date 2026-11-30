@@ -17,14 +17,14 @@ import {
   type InstructionInventory,
 } from "./adoption-instructions.ts";
 import { repositoryFoundationRecommendation } from "./bootstrap.ts";
-import { prepareConventionAdoption } from "./convention-registry.ts";
-import { resolveConventions } from "./conventions.ts";
-import { declaredComponents, loadConfig, runPlan } from "./core.ts";
 import {
   installedEnforcementRuleIds,
   previewConventionEnforcement,
   type EnforcementPreview,
 } from "./convention-enforcement.ts";
+import { prepareConventionAdoption } from "./convention-registry.ts";
+import { resolveConventions } from "./conventions.ts";
+import { declaredComponents, loadConfig, runPlan } from "./core.ts";
 import { foundationAudit } from "./foundation-audit.ts";
 import type {
   Component,
@@ -87,7 +87,9 @@ function markdownFiles(base: string, directory: string, include: (path: string) 
 
 function conventionTexts(root: string, sourceRoot: string | undefined) {
   const cached = markdownFiles(root, ".conventions", (path) => path !== ".conventions/index.md");
-  if (cached.length || !sourceRoot) return cached;
+  if (cached.length || !sourceRoot) {
+    return cached;
+  }
   return ["principles", "conventions", "technologies"].flatMap((directory) =>
     markdownFiles(sourceRoot, directory, () => true),
   );
@@ -109,8 +111,9 @@ function instructionGroup(
           !safeScope(root, dirname(path)) ||
           current === "unsafe" ||
           (current === null ? null : digest(current)) !== edit.beforeSha256
-        )
+        ) {
           throw new Error(`Instruction destination changed after planning: ${edit.path}`);
+        }
       }
       const diff = edits.map((edit) => {
         const path = join(root, edit.path);
@@ -142,12 +145,14 @@ export function unifiedDiff(path: string, before: string | null, after: string):
   const table: number[][] = Array.from({ length: left.length + 1 }, () =>
     Array.from({ length: right.length + 1 }, () => 0),
   );
-  for (let i = left.length - 1; i >= 0; i--)
-    for (let j = right.length - 1; j >= 0; j--)
+  for (let i = left.length - 1; i >= 0; i--) {
+    for (let j = right.length - 1; j >= 0; j--) {
       table[i]![j] =
         left[i] === right[j]
           ? table[i + 1]![j + 1]! + 1
           : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
+    }
+  }
   const lines: string[] = [];
   let i = 0;
   let j = 0;
@@ -228,17 +233,29 @@ function exceptionStatus(
   return (config.taskKnowledge?.exceptions ?? []).map((exception) => {
     const sourceAvailable = containedTaskPath(root, exception.source);
     const ruleKnown = ruleSources ? exception.ruleId in ruleSources : null;
-    if (!sourceAvailable || ruleKnown === false)
+    if (!sourceAvailable || ruleKnown === false) {
       review.push({
         code: "adoption-exception-unresolved",
         path: exception.source,
         message: `Local exception for ${exception.ruleId} ${!sourceAvailable ? "cites a missing source" : "names a rule the selected conventions do not define"}; it is preserved unchanged`,
       });
+    }
     return { ...exception, sourceAvailable, ruleKnown, preserved: true };
   });
 }
 
 /** Compute the full read-only adoption state shared by plan, apply and portfolio. */
+function moduleRecommendation(
+  module: string,
+  detected: ReadonlySet<string>,
+  recommendedModules: readonly string[],
+): "technology" | "discretionary" | null {
+  if (detected.has(module)) {
+    return "technology";
+  }
+  return recommendedModules.includes(module) ? "discretionary" : null;
+}
+
 export function adoptionState(root: string, options: AdoptionOptions = {}): AdoptionState {
   const review: Diagnostic[] = [];
   let config: ToolingConfig = { schemaVersion: 1 };
@@ -275,23 +292,26 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
   review.push(...edits.review);
   const groups: Group[] = [];
   const evidence = instructionEvidence(inventory);
-  if (edits.instructions.length)
+  if (edits.instructions.length) {
     groups.push(instructionGroup(root, "instructions", edits.instructions, { evidence }));
-  if (edits.scaffolds.length)
+  }
+  if (edits.scaffolds.length) {
     groups.push(instructionGroup(root, "boundary-scaffolds", edits.scaffolds, { evidence }));
-  if (edits.migration.length)
+  }
+  if (edits.migration.length) {
     groups.push(instructionGroup(root, "claude-migration", edits.migration, { evidence }));
+  }
 
   if (options.proposalPath) {
     const proposal = readJson<unknown>(resolve(options.proposalPath));
     const validated = validateProposal(root, proposal, inventory);
     review.push(...validated.diagnostics);
-    if (proposal === undefined)
+    if (proposal === undefined) {
       review.push({
         code: "adoption-proposal-invalid",
         message: "Proposal file is not readable JSON",
       });
-    else if (!validated.diagnostics.length)
+    } else if (!validated.diagnostics.length) {
       groups.push(
         instructionGroup(root, "proposal", validated.edits, {
           rationale: (proposal as { rationale: string }).rationale,
@@ -299,6 +319,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
           evidence,
         }),
       );
+    }
   }
 
   // Convention modules: recommendation vs approved selection vs installed vs enforced.
@@ -307,12 +328,14 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
     (path) => CONVENTION_FILES.includes(path) || path.startsWith(".conventions/"),
   );
   try {
-    if (inventory.unsafeManifest)
+    if (inventory.unsafeManifest) {
       throw new Error("Unsafe package boundary prevents convention recommendations");
-    if (dirtyConventionFiles.length)
+    }
+    if (dirtyConventionFiles.length) {
       throw new Error(
         `Convention selection or cache has uncommitted changes: ${dirtyConventionFiles.join(", ")}`,
       );
+    }
     const recommendation = repositoryFoundationRecommendation(root);
     const detected = new Set(recommendation.technologies);
     const technology = recommendation.modules.filter((module) => detected.has(module));
@@ -349,11 +372,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
       authority: registry.authority,
       modules: modules.map((module) => ({
         module,
-        recommendation: detected.has(module)
-          ? "technology"
-          : recommendation.modules.includes(module)
-            ? "discretionary"
-            : null,
+        recommendation: moduleRecommendation(module, detected, recommendation.modules),
         evidence: moduleEvidence(module),
         selected: registry.selected.includes(module),
         installed: registry.installed.includes(module),
@@ -361,19 +380,20 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
     };
     groups.push(...registry.groups);
     const { authority } = registry;
-    if (authority.status === "behind" || authority.status === "diverged")
+    if (authority.status === "behind" || authority.status === "diverged") {
       review.push({
         code: "adoption-authority-behind",
         path: authority.root,
         message: `Convention authority checkout is ${authority.behind} commit(s) behind ${authority.upstream}${authority.status === "diverged" ? ` and ${authority.ahead} ahead` : ""} (last fetched state); update it before applying convention groups (REPO-018)`,
       });
-    else if (authority.status === "dirty")
+    } else if (authority.status === "dirty") {
       review.push({
         code: "adoption-authority-dirty",
         path: authority.root,
         message:
           "Convention authority checkout has uncommitted changes; convention groups would install an unpublished snapshot",
       });
+    }
   } catch (error) {
     conventions = {
       status: "blocked",
@@ -401,7 +421,9 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
   const installedRules = new Set(installedEnforcementRuleIds(root));
   const previews = new Map<Group, EnforcementPreview[]>();
   for (const group of groups) {
-    if (!group.enforcement) continue;
+    if (!group.enforcement) {
+      continue;
+    }
     const added = group.enforcement.filter(
       (value) =>
         typeof value === "object" &&
@@ -413,18 +435,20 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
     });
     previews.set(group, preview);
     for (const rule of preview) {
-      if (rule.missingTools.length)
+      if (rule.missingTools.length) {
         review.push({
           code: "adoption-enforcement-prerequisite-missing",
           path: group.preview.id,
           message: `${rule.ruleId} needs ${rule.missingTools.join(", ")}, which is not installed; add it before applying ${group.preview.id}`,
         });
-      if (rule.status === "failed")
+      }
+      if (rule.status === "failed") {
         review.push({
           code: "adoption-enforcement-would-fail",
           path: group.preview.id,
           message: `Applying ${group.preview.id} enforces ${rule.ruleId}, which currently reports ${rule.violations} violation(s)`,
         });
+      }
     }
   }
 
@@ -489,7 +513,9 @@ export function adoptionCommand(
       throw new Error("Select a real repository directory, not a symlink");
     }
     const state = adoptionState(root, options);
-    if (action === "plan") return result("passed", state.data, state.review);
+    if (action === "plan") {
+      return result("passed", state.data, state.review);
+    }
     const index = state.plans.findIndex((plan) => plan.id === options.group);
     const plan = state.plans[index];
     const group = state.groups[index];

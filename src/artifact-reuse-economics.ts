@@ -53,7 +53,9 @@ function nonNegativeInteger(value: unknown): value is number {
 
 function parseMetrics(receipt: Receipt): ArtifactReuseMetrics | undefined {
   const value = receipt.metrics?.artifactReuse;
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   if (
     !Number.isInteger(value.expectedConsumers) ||
     Number(value.expectedConsumers) < 1 ||
@@ -66,8 +68,9 @@ function parseMetrics(receipt: Receipt): ArtifactReuseMetrics | undefined {
     typeof value.recommended !== "boolean" ||
     typeof value.reason !== "string" ||
     value.reason.length === 0
-  )
+  ) {
     return undefined;
+  }
   return value as ArtifactReuseMetrics;
 }
 
@@ -81,13 +84,14 @@ export function artifactReuseEconomics(
     options.receiptPath ?? ".artifacts/reusable-workflows/build-artifact-receipt.json",
   );
 
-  if (!existsSync(receiptPath))
+  if (!existsSync(receiptPath)) {
     return envelope("unavailable", started, { profile: "ci-artifact-reuse/v1", receiptPath }, [
       {
         code: "artifact-reuse-evidence-missing",
         message: `No build-artifact receipt at ${receiptPath}`,
       },
     ]);
+  }
 
   let receipt: Receipt;
   try {
@@ -107,32 +111,36 @@ export function artifactReuseEconomics(
     receipt.kind !== "reusable-workflows/execution-receipt" ||
     receipt.capability?.name !== "build-artifact" ||
     receipt.capability?.interfaceVersion !== 1
-  )
+  ) {
     diagnostics.push({
       code: "artifact-reuse-evidence-wrong-contract",
       message: "Receipt is not a reusable-workflows build-artifact/v1 execution receipt.",
     });
+  }
 
-  if (receipt.result?.outcome !== "success")
+  if (receipt.result?.outcome !== "success") {
     diagnostics.push({
       code: "artifact-reuse-evidence-not-successful",
       message: "Artifact reuse economics require a successful producer receipt.",
     });
+  }
 
   const metrics = parseMetrics(receipt);
-  if (!metrics)
+  if (!metrics) {
     diagnostics.push({
       code: "artifact-reuse-economics-missing",
       message: "Receipt does not contain a valid metrics.artifactReuse payload.",
     });
+  }
 
   const sourceSha = typeof receipt.source?.sha === "string" ? receipt.source.sha.toLowerCase() : "";
   const expectedHead = (options.expectedHeadSha ?? currentHead(root)).toLowerCase();
-  if (!/^[0-9a-f]{40}$/.test(sourceSha) || sourceSha !== expectedHead)
+  if (!/^[0-9a-f]{40}$/.test(sourceSha) || sourceSha !== expectedHead) {
     diagnostics.push({
       code: "artifact-reuse-evidence-stale",
       message: `Receipt source ${sourceSha || "unknown"} does not match exact HEAD ${expectedHead}.`,
     });
+  }
 
   const artifacts = Array.isArray(receipt.evidence)
     ? receipt.evidence.filter((entry) => entry?.role === "built-artifact")
@@ -140,33 +148,39 @@ export function artifactReuseEconomics(
   const identities = Array.isArray(receipt.evidence)
     ? receipt.evidence.filter((entry) => entry?.role === "artifact-identity")
     : [];
-  if (artifacts.length !== 1 || identities.length !== 1)
+  if (artifacts.length !== 1 || identities.length !== 1) {
     diagnostics.push({
       code: "artifact-reuse-evidence-identity-invalid",
       message:
         "Receipt must contain exactly one built-artifact and one artifact-identity evidence entry.",
     });
+  }
 
-  if (diagnostics.length > 0)
+  if (diagnostics.length > 0) {
     return envelope(
       "unavailable",
       started,
       { profile: "ci-artifact-reuse/v1", receiptPath },
       diagnostics,
     );
+  }
 
-  const classification = metrics!.recommended
-    ? "recommended"
-    : metrics!.expectedConsumers < 3
-      ? "insufficient-fan-out"
-      : "not-cost-effective";
+  let classification: "recommended" | "insufficient-fan-out" | "not-cost-effective";
+  if (metrics!.recommended) {
+    classification = "recommended";
+  } else if (metrics!.expectedConsumers < 3) {
+    classification = "insufficient-fan-out";
+  } else {
+    classification = "not-cost-effective";
+  }
   const estimatedNetAvoidedMs = metrics!.estimatedAvoidedBuildMs - metrics!.producerOverheadMs;
 
-  if (!metrics!.recommended)
+  if (!metrics!.recommended) {
     diagnostics.push({
       code: "artifact-reuse-not-recommended",
       message: `Artifact reuse is advisory-only and currently ${classification}: ${metrics!.reason}.`,
     });
+  }
 
   return envelope(
     "passed",

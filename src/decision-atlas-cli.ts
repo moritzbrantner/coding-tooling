@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { renderAtlasPreview } from "./decision-atlas-preview.ts";
 import {
   buildAtlasIndex,
   supportedAtlasIndexSchemaVersions,
@@ -10,7 +11,6 @@ import {
   type AtlasIndex,
   type AtlasSource,
 } from "./decision-atlas.ts";
-import { renderAtlasPreview } from "./decision-atlas-preview.ts";
 
 const maxBytes = 2 * 1024 * 1024;
 const formats = new Set<AtlasFormat>(["my-farm-tree", "numbered-list"]);
@@ -32,9 +32,12 @@ function sourcePaths(root: string, relativeSource: string): string[] {
     throw new Error("source must be a repository-relative Markdown file inside docs");
   }
   const path = join(root, relativeSource);
-  if (!existsSync(path)) throw new Error(`missing source: ${relativeSource}`);
-  if (!lstatSync(path).isFile())
+  if (!existsSync(path)) {
+    throw new Error(`missing source: ${relativeSource}`);
+  }
+  if (!lstatSync(path).isFile()) {
     throw new Error("decision source must be a regular Markdown file (no symlinks or directories)");
+  }
   return [relativeSource];
 }
 
@@ -52,24 +55,32 @@ export type AtlasCommandOptions = {
 export function indexRepository(options: AtlasCommandOptions): AtlasIndex {
   const root = resolve(options.root);
   const actual = git(root, "rev-parse", "HEAD").trim();
-  if (actual !== options.revision)
+  if (actual !== options.revision) {
     throw new Error(`stale source revision: expected ${options.revision}, checkout is ${actual}`);
+  }
   const remote = git(root, "config", "--get", "remote.origin.url").trim();
   const normalizedRemote = remote
     .replace(/^git@github\.com:/, "https://github.com/")
     .replace(/\.git$/, "");
-  if (normalizedRemote !== `https://github.com/${options.repository}`)
+  if (normalizedRemote !== `https://github.com/${options.repository}`) {
     throw new Error(`repository identity mismatch: origin is ${remote}`);
+  }
   const paths = sourcePaths(root, options.source);
   let bytes = 0;
   const sources: AtlasSource[] = paths.map((path) => {
     const file = join(root, path);
-    if (!lstatSync(file).isFile()) throw new Error(`unsafe source file: ${path}`);
+    if (!lstatSync(file).isFile()) {
+      throw new Error(`unsafe source file: ${path}`);
+    }
     const actualText = readFileSync(file, "utf8");
     const committed = git(root, "show", `${actual}:${path}`);
-    if (committed !== actualText) throw new Error(`uncommitted or stale decision source: ${path}`);
+    if (committed !== actualText) {
+      throw new Error(`uncommitted or stale decision source: ${path}`);
+    }
     bytes += Buffer.byteLength(actualText, "utf8");
-    if (bytes > maxBytes) throw new Error("decision text budget exceeded");
+    if (bytes > maxBytes) {
+      throw new Error("decision text budget exceeded");
+    }
     return { path, format: options.format, text: committed };
   });
   let previous: AtlasIndex | undefined;
@@ -79,20 +90,24 @@ export function indexRepository(options: AtlasCommandOptions): AtlasIndex {
       !previous ||
       !supportedAtlasIndexSchemaVersions.includes(previous.schemaVersion) ||
       !Array.isArray(previous.decisions)
-    )
+    ) {
       throw new Error("previous index has an unsupported schema");
+    }
     validateAtlasIndex(previous);
   }
   const index = buildAtlasIndex(options.repository, actual, sources, previous);
-  if (options.minDecisions !== undefined && index.decisions.length < options.minDecisions)
+  if (options.minDecisions !== undefined && index.decisions.length < options.minDecisions) {
     throw new Error(
       `incomplete index: expected at least ${options.minDecisions}, found ${index.decisions.length}`,
     );
+  }
   return index;
 }
 
 function writeIfChanged(path: string, content: string): void {
-  if (existsSync(path) && readFileSync(path, "utf8") === content) return;
+  if (existsSync(path) && readFileSync(path, "utf8") === content) {
+    return;
+  }
   writeFileSync(path, content, "utf8");
 }
 
@@ -104,7 +119,9 @@ function usage(): never {
 
 export function decisionAtlasCommand(argv: string[]): number {
   try {
-    if (argv[0] !== "index") usage();
+    if (argv[0] !== "index") {
+      usage();
+    }
     const options = new Map<string, string>();
     const allowed = new Set([
       "--root",
@@ -119,7 +136,9 @@ export function decisionAtlasCommand(argv: string[]): number {
     for (let i = 1; i < argv.length; i += 2) {
       const key = argv[i]!;
       const value = argv[i + 1];
-      if (!allowed.has(key) || !value || value.startsWith("--") || options.has(key)) usage();
+      if (!allowed.has(key) || !value || value.startsWith("--") || options.has(key)) {
+        usage();
+      }
       options.set(key, value);
     }
     const root = options.get("--root");
@@ -127,11 +146,14 @@ export function decisionAtlasCommand(argv: string[]): number {
     const source = options.get("--source");
     const format = options.get("--format") as AtlasFormat | undefined;
     const revision = options.get("--revision");
-    if (!root || !repository || !source || !format || !formats.has(format) || !revision) usage();
+    if (!root || !repository || !source || !format || !formats.has(format) || !revision) {
+      usage();
+    }
     const threshold = options.get("--min-decisions");
     const minDecisions = threshold === undefined ? undefined : Number(threshold);
-    if (minDecisions !== undefined && (!Number.isInteger(minDecisions) || minDecisions < 1))
+    if (minDecisions !== undefined && (!Number.isInteger(minDecisions) || minDecisions < 1)) {
       usage();
+    }
     const index = indexRepository({
       root,
       repository,

@@ -105,8 +105,12 @@ function packageRoot(root: string, target: string): string | undefined {
   const absoluteRoot = resolve(root);
   let current = resolve(absoluteRoot, target === "." ? "" : target);
   while (withinRoot(absoluteRoot, current)) {
-    if (existsSync(join(current, "package.json"))) return current;
-    if (current === absoluteRoot) break;
+    if (existsSync(join(current, "package.json"))) {
+      return current;
+    }
+    if (current === absoluteRoot) {
+      break;
+    }
     current = dirname(current);
   }
   return undefined;
@@ -132,13 +136,19 @@ function packageVersionMatches(
   declared: string | undefined,
   installed: string | undefined,
 ): boolean {
-  if (!prerequisite.version && !prerequisite.range) return true;
+  if (!prerequisite.version && !prerequisite.range) {
+    return true;
+  }
   if (prerequisite.version) {
     return installed === prerequisite.version || declared === prerequisite.version;
   }
   const range = prerequisite.range!;
-  if (declared === range) return true;
-  if (!installed) return false;
+  if (declared === range) {
+    return true;
+  }
+  if (!installed) {
+    return false;
+  }
   try {
     return Bun.semver.satisfies(installed, range);
   } catch {
@@ -318,11 +328,21 @@ function prerequisiteCheck(root: string, plan: GeneratorPlan, raw: unknown): Pre
     };
   }
   const prerequisite = raw as SupportedPrerequisite;
-  if (prerequisite.kind === "package") return packageCheck(root, plan.target, prerequisite);
-  if (prerequisite.kind === "convention-module") return moduleCheck(root, prerequisite);
-  if (prerequisite.kind === "technology") return technologyCheck(root, prerequisite);
-  if (prerequisite.kind === "tool") return toolCheck(prerequisite);
-  if (prerequisite.kind === "file") return fileCheck(root, prerequisite);
+  if (prerequisite.kind === "package") {
+    return packageCheck(root, plan.target, prerequisite);
+  }
+  if (prerequisite.kind === "convention-module") {
+    return moduleCheck(root, prerequisite);
+  }
+  if (prerequisite.kind === "technology") {
+    return technologyCheck(root, prerequisite);
+  }
+  if (prerequisite.kind === "tool") {
+    return toolCheck(prerequisite);
+  }
+  if (prerequisite.kind === "file") {
+    return fileCheck(root, prerequisite);
+  }
   if (
     prerequisite.kind === "network" ||
     prerequisite.kind === "native" ||
@@ -352,7 +372,9 @@ export function evaluateGeneratorPrerequisites(
   for (const prerequisite of plan.prerequisites) {
     const result = prerequisiteCheck(root, plan, prerequisite);
     checks.push(result);
-    if (result.status !== "passed") break;
+    if (result.status !== "passed") {
+      break;
+    }
   }
   const diagnostics = checks
     .filter((item) => item.status !== "passed")
@@ -382,7 +404,9 @@ function targetComponent(root: string, target: string): string | undefined {
       name: typeof component.name === "string" ? component.name : undefined,
     }))
     .filter(({ path }) => {
-      if (path === ".") return true;
+      if (path === ".") {
+        return true;
+      }
       return normalizedTarget === path || normalizedTarget.startsWith(`${path}/`);
     })
     .sort((left, right) => right.path.length - left.path.length);
@@ -405,7 +429,9 @@ export function verifyGeneratorPostconditions(
       durationMs: result.durationMs,
       diagnostics: result.diagnostics,
     });
-    if (result.status !== "passed") break;
+    if (result.status !== "passed") {
+      break;
+    }
   }
   const diagnostics = checks
     .filter((item) => item.status !== "passed")

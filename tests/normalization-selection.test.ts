@@ -11,7 +11,9 @@ import type { CommandResult } from "../src/shared.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function git(root: string, ...args: string[]): string {
@@ -20,7 +22,9 @@ function git(root: string, ...args: string[]): string {
     ["-c", "user.name=fixture", "-c", "user.email=fixture@example.test", ...args],
     { cwd: root, encoding: "utf8" },
   );
-  if (result.status !== 0) throw new Error(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(result.stderr);
+  }
   return result.stdout;
 }
 

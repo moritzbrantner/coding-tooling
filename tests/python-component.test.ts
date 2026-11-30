@@ -1,7 +1,7 @@
+import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { discoverComponents, planChecks } from "../src/core.ts";
 import { foundationAudit } from "../src/foundation-audit.ts";

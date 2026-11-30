@@ -1,14 +1,14 @@
 import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { resolveConventions } from "./conventions.ts";
 import { conventionModuleReferences } from "./convention-registry.ts";
+import { resolveConventions } from "./conventions.ts";
 import { declaredComponents, loadConfig } from "./core.ts";
 import { generatorCatalog } from "./generators.ts";
 import { defaultTiers, type Diagnostic, type ResultEnvelope } from "./model.ts";
 import { readRepositoryMetadata } from "./repository-metadata.ts";
-import { defaultSourceDependencyConfigPath, readSourceDependencyConfig } from "./source-deps.ts";
 import { relativePosix, walkFiles } from "./shared.ts";
+import { defaultSourceDependencyConfigPath, readSourceDependencyConfig } from "./source-deps.ts";
 import { containedTaskPath, selectTaskScope } from "./task-scope-selection.ts";
 
 export type TaskInspectionOptions = {
@@ -36,7 +36,10 @@ function ordered<T>(values: readonly T[], key: (value: T) => string): T[] {
   return [...values].sort((left, right) => {
     const a = key(left);
     const b = key(right);
-    return a < b ? -1 : a > b ? 1 : 0;
+    if (a < b) {
+      return -1;
+    }
+    return a > b ? 1 : 0;
   });
 }
 
@@ -52,12 +55,13 @@ export function inspectTaskContext(
   }
   function pointer(path: string, kind: string) {
     const available = containedTaskPath(resolved, path);
-    if (!available)
+    if (!available) {
       gap(
         "task-reference-unresolved",
         `${kind} pointer is missing or outside the repository: ${path}`,
         path,
       );
+    }
     return { path, kind, status: available ? "available" : "unavailable" };
   }
   try {
@@ -78,16 +82,19 @@ export function inspectTaskContext(
           const entry = lstatSync(path, { throwIfNoEntry: false });
           if (entry?.isFile() || entry?.isSymbolicLink()) {
             instructionPaths.add(path);
-            if (!statSync(path, { throwIfNoEntry: false })?.isFile())
+            if (!statSync(path, { throwIfNoEntry: false })?.isFile()) {
               gap(
                 "task-ancestor-instruction-unavailable",
                 `Applicable instruction pointer cannot be read as a regular file: ${path}`,
                 path,
               );
+            }
           }
         }
         const parent = dirname(current);
-        if (parent === current) break;
+        if (parent === current) {
+          break;
+        }
         current = parent;
       }
     }
@@ -111,7 +118,9 @@ export function inspectTaskContext(
             relativePosix(resolved, path),
           ),
       })) {
-        if (/\/(?:AGENTS|CLAUDE)\.md$/.test(path.replaceAll("\\", "/"))) instructionPaths.add(path);
+        if (/\/(?:AGENTS|CLAUDE)\.md$/.test(path.replaceAll("\\", "/"))) {
+          instructionPaths.add(path);
+        }
       }
     }
     const declaredInstructions = strings([
@@ -152,14 +161,18 @@ export function inspectTaskContext(
       typeof policyData.sourceRoot === "string" &&
       typeof policyData.sourceRevision === "string" &&
       record(policyData.ruleSources);
-    if (!policyIdentity)
+    if (!policyIdentity) {
       gap(
         "task-policy-context-unsupported",
         "Policy context must be a convention-resolution envelope for this repository with ruleSources and source provenance",
       );
-    if (policy.status !== "passed") diagnostics.push(...policy.diagnostics);
-    if (policy.status !== "passed" && !policy.diagnostics.length)
+    }
+    if (policy.status !== "passed") {
+      diagnostics.push(...policy.diagnostics);
+    }
+    if (policy.status !== "passed" && !policy.diagnostics.length) {
       gap("task-policy-context-unavailable", "Convention resolution did not pass");
+    }
     const ruleSources =
       policyIdentity && record(policyData.ruleSources) ? policyData.ruleSources : {};
     const alwaysRules = Object.entries(ruleSources)
@@ -184,12 +197,13 @@ export function inspectTaskContext(
       }
       const sourceRoot = typeof policyData.sourceRoot === "string" ? policyData.sourceRoot : "";
       const available = containedTaskPath(sourceRoot, path);
-      if (!available)
+      if (!available) {
         gap(
           "task-convention-source-unavailable",
           `Convention source is missing or outside its declared root: ${id}`,
           path,
         );
+      }
       return {
         id,
         path,
@@ -236,7 +250,9 @@ export function inspectTaskContext(
     );
     const generators = requestedGenerators.map((id) => {
       const generator = catalog.find((entry) => entry.id === id);
-      if (!generator) gap("task-generator-unresolved", `Existing generator is unavailable: ${id}`);
+      if (!generator) {
+        gap("task-generator-unresolved", `Existing generator is unavailable: ${id}`);
+      }
       return {
         id,
         status: generator ? "available" : "unavailable",
@@ -250,7 +266,9 @@ export function inspectTaskContext(
     const metadata = existsSync(join(resolved, ".repository.toml"))
       ? readRepositoryMetadata(resolved)
       : undefined;
-    if (metadata && !metadata.metadata) diagnostics.push(...metadata.diagnostics);
+    if (metadata && !metadata.metadata) {
+      diagnostics.push(...metadata.diagnostics);
+    }
     const sourceDependencies = ordered(
       existsSync(join(resolved, defaultSourceDependencyConfigPath))
         ? readSourceDependencyConfig(resolved).sourceRepositories.map((repository) => ({
@@ -296,11 +314,12 @@ export function inspectTaskContext(
         `${command.path}\0${command.component}\0${command.capability}\0${JSON.stringify(command.command)}`,
     );
     for (const capability of focusedCapabilities) {
-      if (!focusedCommands.some((command) => command.capability === capability))
+      if (!focusedCommands.some((command) => command.capability === capability)) {
         gap(
           "task-focused-capability-unavailable",
           `Declared focused capability is unavailable: ${capability}`,
         );
+      }
     }
     const completion = knowledge?.completion;
     let completionGate;
@@ -314,13 +333,15 @@ export function inspectTaskContext(
     } else {
       const tier = completion?.tier ?? "full";
       const selected = config.tiers?.[tier] ?? defaultTiers[tier];
-      if (!selected)
+      if (!selected) {
         gap("task-completion-tier-unresolved", `Completion tier does not exist: ${tier}`);
-      if (!completion)
+      }
+      if (!completion) {
         gap(
           "task-completion-gate-undeclared",
           "No explicit completion declaration; retain the conservative full-tier pointer",
         );
+      }
       completionGate = {
         kind: "tier",
         tier,
@@ -331,11 +352,12 @@ export function inspectTaskContext(
         execution: "not-run",
       };
     }
-    if (!focusedCommands.length)
+    if (!focusedCommands.length) {
       gap(
         "task-focused-commands-unavailable",
         "No declared commands cover the selected scope; completion gate remains visible",
       );
+    }
     const stableInstructions = strings(
       [...instructionPaths].map((path) => relativePosix(resolved, path)),
     );
@@ -431,16 +453,18 @@ export function readTaskPolicyContext(path: string): ResultEnvelope<Record<strin
       value.status !== "failed" &&
       value.status !== "unavailable" &&
       value.status !== "error")
-  )
+  ) {
     throw new Error("Unsupported resolved policy context envelope");
+  }
   const diagnostics = value.diagnostics.map((diagnostic): Diagnostic => {
     if (
       !record(diagnostic) ||
       typeof diagnostic.message !== "string" ||
       (diagnostic.code !== undefined && typeof diagnostic.code !== "string") ||
       (diagnostic.path !== undefined && typeof diagnostic.path !== "string")
-    )
+    ) {
       throw new Error("Unsupported resolved policy diagnostics");
+    }
     return {
       message: diagnostic.message,
       ...(typeof diagnostic.code === "string" ? { code: diagnostic.code } : {}),

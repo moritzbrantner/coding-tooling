@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 
+import { csharpExplicitControlFlowFailures } from "./csharp-source-shape.ts";
 import {
   capabilities,
   type Capability,
@@ -18,7 +19,6 @@ import {
   type Diagnostic,
   type ResultStatus,
 } from "./model.ts";
-import { csharpExplicitControlFlowFailures } from "./csharp-source-shape.ts";
 import { rustSourceOrderingOutcome } from "./rust-source-ordering.ts";
 import { commandAvailable, findNearestFile, readJson, runCommand, walkFiles } from "./shared.ts";
 import { csharpMemberOrderingFailures, reactPropsAdjacencyFailures } from "./source-ordering.ts";
@@ -179,8 +179,12 @@ const ambientEnvironmentKeys = new Set([
   "TMP",
   "TMPDIR",
   "USER",
+  "PATHEXT",
   "USERNAME",
   "XDG_CACHE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
 ]);
 
 function isAmbientEnvironmentKey(key: string): boolean {
@@ -204,11 +208,17 @@ function validTechnologies(value: unknown): boolean {
 }
 
 function parseEnforcement(value: unknown): ConventionEnforcement | undefined {
-  if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.ruleId !== "string") return;
+  if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.ruleId !== "string") {
+    return;
+  }
   const enforcement = value.enforcement;
-  if (!isRecord(enforcement) || typeof enforcement.kind !== "string") return;
+  if (!isRecord(enforcement) || typeof enforcement.kind !== "string") {
+    return;
+  }
   // Older managed convention snapshots still contain this retired check.
-  if (value.ruleId === "GIT-004" && enforcement.check === "ci-action-pins") return;
+  if (value.ruleId === "GIT-004" && enforcement.check === "ci-action-pins") {
+    return;
+  }
 
   if (enforcement.kind === "capability") {
     if (
@@ -220,7 +230,9 @@ function parseEnforcement(value: unknown): ConventionEnforcement | undefined {
       return;
     }
   } else if (enforcement.kind === "oxlint") {
-    if (!isRecord(enforcement.config) || !validTechnologies(enforcement.technologies)) return;
+    if (!isRecord(enforcement.config) || !validTechnologies(enforcement.technologies)) {
+      return;
+    }
   } else if (enforcement.kind === "clippy") {
     if (
       !Array.isArray(enforcement.args) ||
@@ -230,7 +242,9 @@ function parseEnforcement(value: unknown): ConventionEnforcement | undefined {
       return;
     }
   } else if (enforcement.kind === "builtin") {
-    if (!builtinChecks.has(String(enforcement.check))) return;
+    if (!builtinChecks.has(String(enforcement.check))) {
+      return;
+    }
   } else {
     return;
   }
@@ -241,14 +255,18 @@ function enforcementsFrom(values: unknown[]): ConventionEnforcement[] {
   const byRule = new Map<string, ConventionEnforcement>();
   for (const value of values) {
     const parsed = parseEnforcement(value);
-    if (parsed) byRule.set(parsed.ruleId, parsed);
+    if (parsed) {
+      byRule.set(parsed.ruleId, parsed);
+    }
   }
   return [...byRule.values()].sort((left, right) => left.ruleId.localeCompare(right.ruleId));
 }
 
 function loadEnforcements(root: string): ConventionEnforcement[] {
   const installRoot = join(root, ".conventions", "modules");
-  if (!existsSync(installRoot)) return [];
+  if (!existsSync(installRoot)) {
+    return [];
+  }
   return enforcementsFrom(
     walkFiles(installRoot, 20)
       .filter((file) => file.endsWith(".json"))
@@ -310,18 +328,55 @@ export function conventionEnforcementExecutableRequirements(
   return requirements;
 }
 
-function executable(root: string, componentRoot: string, name: string): string | undefined {
+// Tools are named by package; the oxlint-tsgolint package installs its binary as `tsgolint`,
+// which is also the name oxlint resolves for type-aware rules.
+const toolExecutableNames: Record<string, string> = { "oxlint-tsgolint": "tsgolint" };
+
+function executable(root: string, componentRoot: string, tool: string): string | undefined {
+  const name = toolExecutableNames[tool] ?? tool;
   for (const directory of [componentRoot, root]) {
     const unix = join(directory, "node_modules", ".bin", name);
-    if (existsSync(unix)) return unix;
+    if (existsSync(unix)) {
+      return unix;
+    }
     const windows = `${unix}.cmd`;
-    if (existsSync(windows)) return windows;
+    if (existsSync(windows)) {
+      return windows;
+    }
   }
   return commandAvailable(name) ? name : undefined;
 }
 
 function resultStatus(status: number, error?: string): ResultStatus {
-  return error ? "error" : status === 0 ? "passed" : "failed";
+  if (error) {
+    return "error";
+  }
+  return status === 0 ? "passed" : "failed";
+}
+
+/**
+ * Convention rules run with a generated config outside the repository, so oxlint would not see the
+ * component's own `.oxlintrc.json` ignore boundary (for example test fixtures). Its patterns are
+ * relative to the component root, which is also the oxlint working directory, so they carry over
+ * unchanged as `--ignore-pattern` arguments.
+ */
+function repositoryIgnoreArgs(componentRoot: string): string[] {
+  const path = join(componentRoot, ".oxlintrc.json");
+  if (!existsSync(path)) {
+    return [];
+  }
+  try {
+    const patterns = (JSON.parse(readFileSync(path, "utf8")) as { ignorePatterns?: unknown })
+      .ignorePatterns;
+    if (!Array.isArray(patterns)) {
+      return [];
+    }
+    return patterns
+      .filter((pattern): pattern is string => typeof pattern === "string" && pattern.length > 0)
+      .map((pattern) => `--ignore-pattern=${pattern}`);
+  } catch {
+    return [];
+  }
 }
 
 function runOxlint(
@@ -347,7 +402,14 @@ function runOxlint(
   const config = join(temporary, "config.json");
   try {
     writeFileSync(config, `${JSON.stringify(enforcement.config, null, 2)}\n`);
-    const command = [oxlint, "--config", config, ...extraArgs, "."];
+    const command = [
+      oxlint,
+      "--config",
+      config,
+      ...repositoryIgnoreArgs(componentRoot),
+      ...extraArgs,
+      ".",
+    ];
     const outcome = runCommand(command[0], command.slice(1), componentRoot);
     return {
       ruleId,
@@ -401,24 +463,35 @@ type RepositoryFile = {
 };
 
 function sortRepositoryFiles(files: RepositoryFile[]): RepositoryFile[] {
-  return files.sort((left, right) =>
-    left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0,
-  );
+  return files.sort((left, right) => {
+    if (left.relativePath < right.relativePath) {
+      return -1;
+    }
+    return left.relativePath > right.relativePath ? 1 : 0;
+  });
 }
 
 function trackedRepositoryFiles(root: string): RepositoryFile[] | undefined {
   const tracked = runCommand("git", ["ls-files", "--stage", "-z"], root);
-  if (tracked.status !== 0) return undefined;
+  if (tracked.status !== 0) {
+    return undefined;
+  }
 
   const files: RepositoryFile[] = [];
   for (const entry of tracked.stdout.split("\0")) {
-    if (!entry) continue;
+    if (!entry) {
+      continue;
+    }
     const separator = entry.indexOf("\t");
-    if (separator < 0) continue;
+    if (separator < 0) {
+      continue;
+    }
     const metadata = entry.slice(0, separator);
     const relativePath = entry.slice(separator + 1);
     const match = metadata.match(/^(\d{6}) [0-9a-f]+ \d+$/);
-    if (!match || !relativePath) continue;
+    if (!match || !relativePath) {
+      continue;
+    }
     const [, gitMode] = match;
     files.push({
       absolutePath: join(root, ...relativePath.split("/")),
@@ -437,18 +510,24 @@ function repositoryFiles(root: string): RepositoryFile[] {
     }))
     .filter((file) => !file.relativePath.startsWith(".conventions/"));
   const tracked = trackedRepositoryFiles(root);
-  if (!tracked) return sortRepositoryFiles(walked);
+  if (!tracked) {
+    return sortRepositoryFiles(walked);
+  }
 
   const files = new Map(walked.map((file) => [file.relativePath, file]));
   for (const file of tracked) {
-    if (!file.relativePath.startsWith(".conventions/")) files.set(file.relativePath, file);
+    if (!file.relativePath.startsWith(".conventions/")) {
+      files.set(file.relativePath, file);
+    }
   }
   return sortRepositoryFiles([...files.values()]);
 }
 
 function textHygieneFiles(root: string): RepositoryFile[] {
   const tracked = trackedRepositoryFiles(root);
-  if (tracked) return tracked.filter((file) => !file.relativePath.startsWith(".conventions/"));
+  if (tracked) {
+    return tracked.filter((file) => !file.relativePath.startsWith(".conventions/"));
+  }
 
   return sortRepositoryFiles(
     walkFiles(root, 20, {
@@ -483,14 +562,18 @@ function bunDefault(
     const rootManager = readJson<{ packageManager?: string }>(
       join(root, "package.json"),
     )?.packageManager;
-    if (rootManager) declarations.set("repository", rootManager);
+    if (rootManager) {
+      declarations.set("repository", rootManager);
+    }
   }
   for (const component of packages) {
     const componentRoot = component.path === "." ? root : join(root, component.path);
     const manager = readJson<{ packageManager?: string }>(
       join(componentRoot, "package.json"),
     )?.packageManager;
-    if (manager && component.path !== ".") declarations.set(component.name, manager);
+    if (manager && component.path !== ".") {
+      declarations.set(component.name, manager);
+    }
   }
   for (const [owner, manager] of declarations) {
     if (check === "bun-latest") {
@@ -509,7 +592,9 @@ function bunDefault(
       (directory) =>
         existsSync(join(directory, "bun.lock")) || existsSync(join(directory, "bun.lockb")),
     );
-    if (!hasBunLock) failures.push(`${component.name}: no bun.lock or bun.lockb is present`);
+    if (!hasBunLock) {
+      failures.push(`${component.name}: no bun.lock or bun.lockb is present`);
+    }
 
     const conflictingLocks = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].filter((name) =>
       existsSync(join(componentRoot, name)),
@@ -531,17 +616,23 @@ function envKeysFromSource(content: string): string[] {
   ];
   const keys = new Set<string>();
   for (const expression of expressions) {
-    for (const match of content.matchAll(expression)) keys.add(match[1]);
+    for (const match of content.matchAll(expression)) {
+      keys.add(match[1]);
+    }
   }
   return [...keys].filter((key) => !isAmbientEnvironmentKey(key));
 }
 
 function envFileKeys(path: string): Set<string> {
-  if (!existsSync(path)) return new Set();
+  if (!existsSync(path)) {
+    return new Set();
+  }
   const keys = new Set<string>();
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     const match = line.match(/^\s*(?:#\s*)?(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
-    if (match) keys.add(match[1]);
+    if (match) {
+      keys.add(match[1]);
+    }
   }
   return keys;
 }
@@ -560,11 +651,17 @@ function envExample(root: string, ruleId: string): ConventionCheckResult {
 
   for (const file of walkFiles(root, 8)) {
     const relativePath = relative(root, file).replaceAll("\\", "/");
-    if (relativePath.startsWith(".conventions/") || !sourceExtensions.has(extname(file))) continue;
+    if (relativePath.startsWith(".conventions/") || !sourceExtensions.has(extname(file))) {
+      continue;
+    }
     try {
-      if (statSync(file).size > 1_000_000) continue;
+      if (statSync(file).size > 1_000_000) {
+        continue;
+      }
       const keys = envKeysFromSource(readFileSync(file, "utf8"));
-      if (keys.length === 0) continue;
+      if (keys.length === 0) {
+        continue;
+      }
       const example = findNearestFile(dirname(file), root, [".env.example"]);
       if (!example) {
         failures.push(`${relativePath}: uses ${keys.join(", ")} but has no .env.example in scope`);
@@ -587,11 +684,17 @@ function envExample(root: string, ruleId: string): ConventionCheckResult {
 
 function commentText(line: string): string | undefined {
   const lineComment = line.match(/(?:^|[\s;)}\]])\/\/(.*)$/)?.[1];
-  if (lineComment !== undefined) return lineComment;
+  if (lineComment !== undefined) {
+    return lineComment;
+  }
   const hashComment = line.match(/(?:^|\s)#(.*)$/)?.[1];
-  if (hashComment !== undefined) return hashComment;
+  if (hashComment !== undefined) {
+    return hashComment;
+  }
   const blockStart = line.match(/(?:^|[\s;)}\]])\/\*(.*)$/)?.[1];
-  if (blockStart !== undefined) return blockStart;
+  if (blockStart !== undefined) {
+    return blockStart;
+  }
   return line.match(/^\s*\*(.*)$/)?.[1];
 }
 
@@ -599,13 +702,19 @@ function todoFormat(root: string, ruleId: string): ConventionCheckResult {
   const failures: string[] = [];
   for (const file of walkFiles(root, 10)) {
     const relativePath = relative(root, file).replaceAll("\\", "/");
-    if (relativePath.startsWith(".conventions/") || !todoExtensions.has(extname(file))) continue;
+    if (relativePath.startsWith(".conventions/") || !todoExtensions.has(extname(file))) {
+      continue;
+    }
     try {
-      if (statSync(file).size > 1_000_000) continue;
+      if (statSync(file).size > 1_000_000) {
+        continue;
+      }
       const lines = readFileSync(file, "utf8").split(/\r?\n/);
       for (const [index, line] of lines.entries()) {
         const comment = commentText(line);
-        if (!comment || (!/\bTODO\b/.test(comment) && !/\bFIXME\b/.test(comment))) continue;
+        if (!comment || (!/\bTODO\b/.test(comment) && !/\bFIXME\b/.test(comment))) {
+          continue;
+        }
         if (/\bFIXME\b/.test(comment)) {
           failures.push(
             `${relativePath}:${index + 1}: use TODO: ... or TODO(#123): ... instead of FIXME`,
@@ -631,7 +740,9 @@ function textHygiene(root: string, ruleId: string): ConventionCheckResult {
   const decoder = new TextDecoder("utf-8", { fatal: true });
 
   for (const file of textHygieneFiles(root)) {
-    if (file.gitMode === "160000" || file.gitMode === "120000") continue;
+    if (file.gitMode === "160000" || file.gitMode === "120000") {
+      continue;
+    }
 
     let stats;
     try {
@@ -639,25 +750,33 @@ function textHygiene(root: string, ruleId: string): ConventionCheckResult {
     } catch {
       continue;
     }
-    if (!stats.isFile() || stats.isSymbolicLink() || stats.size > 5_000_000) continue;
+    if (!stats.isFile() || stats.isSymbolicLink() || stats.size > 5_000_000) {
+      continue;
+    }
 
     const buffer = readFileSync(file.absolutePath);
     const knownText =
       knownTextExtensions.has(extname(file.absolutePath).toLowerCase()) ||
       knownTextNames.has(basename(file.absolutePath));
-    if (buffer.includes(0) && !knownText) continue;
+    if (buffer.includes(0) && !knownText) {
+      continue;
+    }
 
     try {
       decoder.decode(buffer);
     } catch {
-      if (knownText) failures.push(`${file.relativePath}: text file is not valid UTF-8`);
+      if (knownText) {
+        failures.push(`${file.relativePath}: text file is not valid UTF-8`);
+      }
       continue;
     }
 
     if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
       failures.push(`${file.relativePath}: UTF-8 BOM is not allowed`);
     }
-    if (buffer.includes(0x0d)) failures.push(`${file.relativePath}: use LF line endings`);
+    if (buffer.includes(0x0d)) {
+      failures.push(`${file.relativePath}: use LF line endings`);
+    }
   }
 
   return builtinResult(ruleId, "text-hygiene", failures);
@@ -677,7 +796,9 @@ function symlinkBoundaries(root: string, ruleId: string): ConventionCheckResult 
     } catch {
       continue;
     }
-    if (!stats.isSymbolicLink()) continue;
+    if (!stats.isSymbolicLink()) {
+      continue;
+    }
     const target = resolve(dirname(file.absolutePath), readlinkSync(file.absolutePath));
     if (!withinRoot(absoluteRoot, target)) {
       failures.push(`${file.relativePath}: symlink target escapes repository boundary`);
@@ -717,7 +838,9 @@ function vitestKinds(root: string, components: Component[], ruleId: string): Con
       devDependencies?: Record<string, string>;
     }>(join(componentRoot, "package.json"));
     const dependencies = { ...manifest?.dependencies, ...manifest?.devDependencies };
-    if (!("vitest" in dependencies)) continue;
+    if (!("vitest" in dependencies)) {
+      continue;
+    }
 
     let hasUnit = false;
     let hasIntegration = false;
@@ -725,10 +848,13 @@ function vitestKinds(root: string, components: Component[], ruleId: string): Con
     const generic: string[] = [];
     for (const file of walkFiles(componentRoot, 8)) {
       const name = basename(file);
-      if (/\.unit\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) hasUnit = true;
-      else if (/\.integration\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) hasIntegration = true;
-      else if (/\.bench\.[cm]?[jt]sx?$/.test(name)) hasBenchmark = true;
-      else if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) {
+      if (/\.unit\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) {
+        hasUnit = true;
+      } else if (/\.integration\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) {
+        hasIntegration = true;
+      } else if (/\.bench\.[cm]?[jt]sx?$/.test(name)) {
+        hasBenchmark = true;
+      } else if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name)) {
         generic.push(relative(componentRoot, file));
       }
     }
@@ -804,15 +930,23 @@ function runBuiltin(
 }
 
 function diagnostic(result: ConventionCheckResult): Diagnostic | undefined {
-  if (result.status === "passed") return undefined;
+  if (result.status === "passed") {
+    return undefined;
+  }
+  let detail: string;
+  if (result.error) {
+    detail = `: ${result.error}`;
+  } else if (result.stderr) {
+    detail = `: ${result.stderr}`;
+  } else {
+    detail = "";
+  }
   return {
     code:
       result.status === "unavailable"
         ? "convention-enforcement-unavailable"
         : "convention-enforcement-failed",
-    message: `${result.ruleId} ${result.status} for ${result.component}${
-      result.error ? `: ${result.error}` : result.stderr ? `: ${result.stderr}` : ""
-    }`,
+    message: `${result.ruleId} ${result.status} for ${result.component}${detail}`,
   };
 }
 
@@ -827,12 +961,16 @@ export function runConventionChecks(
   const results: ConventionCheckResult[] = [];
   for (const item of loadEnforcements(root)) {
     const enforcement = item.enforcement;
-    if (enforcement.kind === "capability") continue;
+    if (enforcement.kind === "capability") {
+      continue;
+    }
 
     if (enforcement.kind === "builtin") {
       const result = runBuiltin(root, components, item.ruleId, enforcement.check);
       results.push(result);
-      if (result.status !== "passed") break;
+      if (result.status !== "passed") {
+        break;
+      }
       continue;
     }
 
@@ -850,17 +988,22 @@ export function runConventionChecks(
         break;
       }
     }
-    if (failed) break;
+    if (failed) {
+      break;
+    }
   }
 
   const diagnostics = results.map(diagnostic).filter((item): item is Diagnostic => Boolean(item));
-  const status: ResultStatus = results.some((item) => item.status === "error")
-    ? "error"
-    : results.some((item) => item.status === "failed")
-      ? "failed"
-      : results.some((item) => item.status === "unavailable")
-        ? "unavailable"
-        : "passed";
+  let status: ResultStatus;
+  if (results.some((item) => item.status === "error")) {
+    status = "error";
+  } else if (results.some((item) => item.status === "failed")) {
+    status = "failed";
+  } else if (results.some((item) => item.status === "unavailable")) {
+    status = "unavailable";
+  } else {
+    status = "passed";
+  }
   return { status, results, diagnostics };
 }
 
@@ -873,6 +1016,13 @@ export type EnforcementPreview = {
   violations: number | null;
   sample: string[];
 };
+
+function builtinPreviewStatus(status: ResultStatus): EnforcementPreview["status"] {
+  if (status === "passed") {
+    return "passed";
+  }
+  return status === "failed" ? "failed" : "unavailable";
+}
 
 /**
  * Read-only preview of what enforcing convention rules from a not-yet-installed snapshot would
@@ -888,7 +1038,7 @@ export function previewConventionEnforcement(
   return enforcementsFrom(values).map((item) => {
     const enforcement = item.enforcement;
     const base = { ruleId: item.ruleId, kind: enforcement.kind };
-    if (enforcement.kind === "capability")
+    if (enforcement.kind === "capability") {
       return {
         ...base,
         tools: [],
@@ -899,8 +1049,9 @@ export function previewConventionEnforcement(
           `Requires capability ${enforcement.capability} in tiers ${enforcement.tiers.join(", ")}`,
         ],
       };
+    }
     if (enforcement.kind === "builtin") {
-      if (!options.run)
+      if (!options.run) {
         return {
           ...base,
           tools: [],
@@ -909,18 +1060,14 @@ export function previewConventionEnforcement(
           violations: null,
           sample: [],
         };
+      }
       const result = runBuiltin(root, components, item.ruleId, enforcement.check);
       const lines = `${result.stdout ?? ""}${result.stderr ?? ""}`.split("\n").filter(Boolean);
       return {
         ...base,
         tools: [],
         missingTools: [],
-        status:
-          result.status === "passed"
-            ? "passed"
-            : result.status === "failed"
-              ? "failed"
-              : "unavailable",
+        status: builtinPreviewStatus(result.status),
         violations: result.status === "failed" ? Math.max(lines.length, 1) : 0,
         sample: lines.slice(0, 3),
       };
@@ -932,12 +1079,14 @@ export function previewConventionEnforcement(
       enforcement.kind === "oxlint" &&
       isRecord(enforcement.config.options) &&
       enforcement.config.options.typeAware === true;
-    const tools =
-      enforcement.kind === "oxlint"
-        ? typeAware
-          ? ["oxlint", "oxlint-tsgolint"]
-          : ["oxlint"]
-        : ["cargo"];
+    let tools: string[];
+    if (enforcement.kind !== "oxlint") {
+      tools = ["cargo"];
+    } else if (typeAware) {
+      tools = ["oxlint", "oxlint-tsgolint"];
+    } else {
+      tools = ["oxlint"];
+    }
     const missingTools = tools.filter(
       (tool) =>
         tool !== "cargo" &&
@@ -945,7 +1094,7 @@ export function previewConventionEnforcement(
           executable(root, component.path === "." ? root : join(root, component.path), tool),
         ),
     );
-    if (!applicable.length)
+    if (!applicable.length) {
       return {
         ...base,
         tools,
@@ -954,7 +1103,8 @@ export function previewConventionEnforcement(
         violations: 0,
         sample: [],
       };
-    if (enforcement.kind === "clippy" || !options.run)
+    }
+    if (enforcement.kind === "clippy" || !options.run) {
       return {
         ...base,
         tools,
@@ -963,8 +1113,10 @@ export function previewConventionEnforcement(
         violations: null,
         sample: [],
       };
-    if (missingTools.length)
+    }
+    if (missingTools.length) {
       return { ...base, tools, missingTools, status: "unavailable", violations: null, sample: [] };
+    }
     // Oxlint picks its default text style from the environment; request the compact `unix`
     // format (one `[Error/...]` line per diagnostic) and judge pass/fail by exit status.
     let status: EnforcementPreview["status"] = "passed";
@@ -972,7 +1124,9 @@ export function previewConventionEnforcement(
     const sample: string[] = [];
     for (const component of applicable) {
       const result = runOxlint(root, component, item.ruleId, enforcement, ["--format", "unix"]);
-      if (result.status === "passed") continue;
+      if (result.status === "passed") {
+        continue;
+      }
       if (/ENOBUFS/.test(result.error ?? "")) {
         // Output beyond the capture limit: certainly failing, count unknown.
         status = "failed";
@@ -986,7 +1140,9 @@ export function previewConventionEnforcement(
       }
       status = "failed";
       const errors = (result.stdout ?? "").split("\n").filter((line) => /\[Error\//.test(line));
-      if (violations !== null) violations += errors.length;
+      if (violations !== null) {
+        violations += errors.length;
+      }
       const prefix = component.path === "." ? "" : `${component.path}/`;
       sample.push(...errors.slice(0, 3 - sample.length).map((line) => `${prefix}${line}`));
     }

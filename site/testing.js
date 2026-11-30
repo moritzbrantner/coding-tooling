@@ -26,8 +26,9 @@ const nonProductionSegments = new Set([
 
 export async function testingJson(value, options = {}) {
   const reference = typeof value === "string" ? parseRepositoryReference(value) : value;
-  if (!reference?.owner || !reference?.name)
+  if (!reference?.owner || !reference?.name) {
     throw new Error("Enter owner/repository or a github.com repository URL.");
+  }
 
   const snapshot = await loadSnapshot(reference, options);
   const plan = testingPlan(snapshot, options.now ?? new Date());
@@ -69,7 +70,9 @@ export function testingPlan(snapshot, now = new Date()) {
     const componentSources = sourcePaths.filter((path) =>
       belongsToComponent(path, component.path, packageComponents),
     );
-    if (componentSources.length === 0) continue;
+    if (componentSources.length === 0) {
+      continue;
+    }
 
     const componentPaths = paths.filter((path) => isWithin(path, component.path));
     const reactSources = component.technologies.includes("react")
@@ -215,11 +218,7 @@ export function testingPlan(snapshot, now = new Date()) {
     },
     repository: snapshot.repository,
     summary: {
-      status: incomplete
-        ? "incomplete"
-        : sortedActions.length > 0
-          ? "changes-recommended"
-          : "ready",
+      status: scaffoldPlanStatus(incomplete, sortedActions.length),
       componentCount: components.length,
       typeScriptSourceCount: sourcePaths.length,
       actionCount: sortedActions.length,
@@ -249,7 +248,9 @@ export function testingPlan(snapshot, now = new Date()) {
 }
 
 function belongsToComponent(path, componentPath, components) {
-  if (!isWithin(path, componentPath)) return false;
+  if (!isWithin(path, componentPath)) {
+    return false;
+  }
   return !components.some(
     (candidate) =>
       candidate.path !== componentPath &&
@@ -275,16 +276,26 @@ function packageJsonPath(componentPath) {
 }
 
 function isTypeScriptProductionSource(path) {
-  if (!/\.(?:ts|tsx|mts|cts)$/.test(path) || path.endsWith(".d.ts")) return false;
+  if (!/\.(?:ts|tsx|mts|cts)$/.test(path) || path.endsWith(".d.ts")) {
+    return false;
+  }
   const name = basename(path);
-  if (/\.(?:test|spec|stories?)\.(?:ts|tsx|mts|cts)$/.test(name)) return false;
-  if (/^(?:vite|vitest|next|eslint|storybook|playwright)\.config\./.test(name)) return false;
-  if (/\.config\.(?:ts|mts|cts)$/.test(name)) return false;
+  if (/\.(?:test|spec|stories?)\.(?:ts|tsx|mts|cts)$/.test(name)) {
+    return false;
+  }
+  if (/^(?:vite|vitest|next|eslint|storybook|playwright)\.config\./.test(name)) {
+    return false;
+  }
+  if (/\.config\.(?:ts|mts|cts)$/.test(name)) {
+    return false;
+  }
   return !hasIgnoredSegment(path, nonProductionSegments);
 }
 
 function isReactComponentCandidate(path, componentPath) {
-  if (!path.endsWith(".tsx")) return false;
+  if (!path.endsWith(".tsx")) {
+    return false;
+  }
   const local = relativeToComponent(path, componentPath);
   const segments = local.split("/");
   const file = segments.at(-1) ?? "";
@@ -315,21 +326,13 @@ function sourceIdentity(path, componentPath) {
 
 function testIdentity(path, componentPath) {
   const local = relativeToComponent(path, componentPath);
-  const withoutRoot = local.startsWith("tests/")
-    ? local.slice(6)
-    : local.startsWith("src/")
-      ? local.slice(4)
-      : local;
+  const withoutRoot = stripIdentityRoot(local, "tests/");
   return withoutRoot.match(/^(.*)\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/)?.[1];
 }
 
 function storyIdentity(path, componentPath) {
   const local = relativeToComponent(path, componentPath);
-  const withoutRoot = local.startsWith("stories/")
-    ? local.slice(8)
-    : local.startsWith("src/")
-      ? local.slice(4)
-      : local;
+  const withoutRoot = stripIdentityRoot(local, "stories/");
   return withoutRoot.match(/^(.*)\.stories?\.(?:[cm]?[jt]sx?)$/)?.[1];
 }
 
@@ -357,7 +360,13 @@ function hasIgnoredSegment(path, segments) {
 }
 
 function priorityRank(priority) {
-  return priority === "high" ? 0 : priority === "medium" ? 1 : 2;
+  if (priority === "high") {
+    return 0;
+  }
+  if (priority === "medium") {
+    return 1;
+  }
+  return 2;
 }
 
 function stableId(value) {
@@ -375,4 +384,24 @@ function joinPath(left, right) {
 
 function basename(path) {
   return path.split("/").at(-1) ?? path;
+}
+
+function scaffoldPlanStatus(incomplete, actionCount) {
+  if (incomplete) {
+    return "incomplete";
+  }
+  if (actionCount > 0) {
+    return "changes-recommended";
+  }
+  return "ready";
+}
+
+function stripIdentityRoot(local, root) {
+  if (local.startsWith(root)) {
+    return local.slice(root.length);
+  }
+  if (local.startsWith("src/")) {
+    return local.slice(4);
+  }
+  return local;
 }

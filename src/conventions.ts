@@ -101,7 +101,9 @@ function validConventionsRoot(path: string): boolean {
 }
 
 function registryComponentPath(path: string, component: string): string | undefined {
-  if (!existsSync(path)) return undefined;
+  if (!existsSync(path)) {
+    return undefined;
+  }
   const lines = readFileSync(path, "utf8").split(/\r?\n/);
   const header = `[components.${component}]`;
   let active = false;
@@ -111,7 +113,9 @@ function registryComponentPath(path: string, component: string): string | undefi
       active = trimmed === header;
       continue;
     }
-    if (!active) continue;
+    if (!active) {
+      continue;
+    }
     const match = trimmed.match(/^path\s*=\s*("(?:[^"\\]|\\.)*")\s*$/);
     if (match) {
       try {
@@ -140,14 +144,18 @@ export function resolveConventionSource(
     resolve(options.registryPath ?? defaultRegistryPath()),
     "coding-agent-conventions",
   );
-  if (registered) candidates.push({ root: resolve(registered), source: "registry" });
+  if (registered) {
+    candidates.push({ root: resolve(registered), source: "registry" });
+  }
   candidates.push({ root: resolve(root, "..", "coding-agent-conventions"), source: "sibling" });
   return candidates.find((candidate) => candidate && validConventionsRoot(candidate.root));
 }
 
 function revision(root: string): string {
   const head = runCommand("git", ["rev-parse", "HEAD"], root);
-  if (head.status !== 0 || !head.stdout.trim()) return "unversioned";
+  if (head.status !== 0 || !head.stdout.trim()) {
+    return "unversioned";
+  }
   const status = runCommand("git", ["status", "--porcelain"], root);
   const suffix = status.status === 0 && status.stdout.trim() ? "-dirty" : "";
   return `${head.stdout.trim()}${suffix}`;
@@ -155,7 +163,9 @@ function revision(root: string): string {
 
 function markdownFiles(root: string, directory: string): string[] {
   const path = join(root, directory);
-  if (!existsSync(path)) return [];
+  if (!existsSync(path)) {
+    return [];
+  }
   return walkFiles(path, 8)
     .filter((file) => file.endsWith(".md"))
     .map((file) => relative(root, file).replaceAll("\\", "/"))
@@ -181,7 +191,9 @@ function conventionIdsFromMarkdown(source: string): string[] {
     }
 
     const heading = line.match(/^##\s+([A-Z][A-Z0-9-]*-\d+)\b/);
-    if (heading) ids.push(heading[1]);
+    if (heading) {
+      ids.push(heading[1]);
+    }
   }
 
   return ids;
@@ -211,7 +223,9 @@ function repositoryTechnologies(root: string): string[] {
 
   for (const file of files.filter((path) => basename(path) === "package.json")) {
     const manifest = readJson<PackageManifest>(file);
-    if (!manifest) continue;
+    if (!manifest) {
+      continue;
+    }
     const dependencies = {
       ...manifest.dependencies,
       ...manifest.devDependencies,
@@ -219,7 +233,9 @@ function repositoryTechnologies(root: string): string[] {
       ...manifest.optionalDependencies,
     };
     for (const [dependency, technology] of Object.entries(dependencyTechnologies)) {
-      if (dependency in dependencies) technologies.add(technology);
+      if (dependency in dependencies) {
+        technologies.add(technology);
+      }
     }
     if (
       manifest.packageManager?.startsWith("bun@") ||
@@ -246,10 +262,16 @@ function repositoryTechnologies(root: string): string[] {
       name === "compose.yaml"
     );
   });
-  if (hasDockerfile || hasCompose) technologies.add("docker");
-  if (hasDockerfile) technologies.add("dockerfile");
+  if (hasDockerfile || hasCompose) {
+    technologies.add("docker");
+  }
+  if (hasDockerfile) {
+    technologies.add("dockerfile");
+  }
 
-  if (technologies.has("postgres")) technologies.add("databases");
+  if (technologies.has("postgres")) {
+    technologies.add("databases");
+  }
   if (
     [...technologies].some((technology) =>
       technologyConventionPaths[technology]?.startsWith("technologies/tooling/"),
@@ -277,7 +299,9 @@ function addFile(
   reason: ConventionFile["reason"],
 ): void {
   const absolutePath = join(conventionsRoot, path);
-  if (!existsSync(absolutePath)) return;
+  if (!existsSync(absolutePath)) {
+    return;
+  }
   const existing = files.get(path);
   if (!existing || existing.reason === "technology") {
     files.set(path, { path, absolutePath, reason });
@@ -319,7 +343,9 @@ export function resolveConventions(
 
     for (const technology of technologies) {
       const path = technologyConventionPaths[technology];
-      if (path) addFile(files, source.root, path, "technology");
+      if (path) {
+        addFile(files, source.root, path, "technology");
+      }
     }
 
     const ids = conventionIds(source.root);

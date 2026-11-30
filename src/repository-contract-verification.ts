@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { fleetAuthorityGraph, parseAuthorityBoundaries } from "./fleet-authority-graph.ts";
 import type { Diagnostic, ResultEnvelope, ResultStatus } from "./model.ts";
@@ -71,8 +71,9 @@ function sourceRequirements(report: ResultEnvelope<Record<string, unknown>> | nu
       typeof value !== "object" ||
       !("repository" in value) ||
       typeof value.repository !== "string"
-    )
+    ) {
       return [];
+    }
     const revisions =
       "declaredRevisions" in value && Array.isArray(value.declaredRevisions)
         ? value.declaredRevisions.filter((entry): entry is string => typeof entry === "string")
@@ -90,12 +91,20 @@ export function repositoryCommandEnvironment(
   windows = process.platform === "win32",
 ): NodeJS.ProcessEnv {
   const result = { ...environment };
-  if (!windows) return result;
+  if (!windows) {
+    return result;
+  }
   const keys = Object.keys(result).filter((key) => key.toLowerCase() === "path");
   let pathKey = keys[0] ?? "PATH";
-  for (const key of keys) if (key < pathKey) pathKey = key;
+  for (const key of keys) {
+    if (key < pathKey) {
+      pathKey = key;
+    }
+  }
   const path = result[pathKey];
-  for (const key of keys) delete result[key];
+  for (const key of keys) {
+    delete result[key];
+  }
   result.PATH = path;
   return result;
 }
@@ -106,14 +115,17 @@ function nativeRunner(sourceRoot: string): ContractRunner {
   env.PATH = (env.PATH ?? "")
     .split(delimiter)
     .filter((entry) => {
-      if (!isAbsolute(entry)) return false;
+      if (!isAbsolute(entry)) {
+        return false;
+      }
       const path = relative(fleetRoot, entry);
       if (
         isAbsolute(path) ||
         path === ".." ||
         path.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)
-      )
+      ) {
         return true;
+      }
       const repository = join(fleetRoot, path.split(/[\\/]/)[0]!);
       return repository !== sourceRoot && !existsSync(join(repository, ".git"));
     })
@@ -146,15 +158,17 @@ function resultStatus(
   bootstrap: LifecycleResult,
   pages: LifecycleResult,
 ): ResultStatus {
-  if (diagnostics.length > 0 || bootstrap.status === "failed" || pages.status === "failed")
+  if (diagnostics.length > 0 || bootstrap.status === "failed" || pages.status === "failed") {
     return "failed";
+  }
   if (
     missing.length > 0 ||
     bootstrap.status === "unavailable" ||
     pages.status === "unavailable" ||
     pages.status === "blocked"
-  )
+  ) {
     return "unavailable";
+  }
   return "passed";
 }
 
@@ -256,17 +270,20 @@ export function repositoryContractCommand(
         return { status: result.error || result.signal ? "unavailable" : "failed", commands };
       }
       const head = runner(["git", "rev-parse", "HEAD"], checkout, 30);
-      if (head.status !== 0)
+      if (head.status !== 0) {
         return { status: "unavailable", commands, reason: "Could not inspect checkout revision" };
-      if (head.stdout.trim().toLowerCase() !== revision)
+      }
+      if (head.stdout.trim().toLowerCase() !== revision) {
         return {
           status: "failed",
           commands,
           reason: `${phase} changed the captured source revision`,
         };
+      }
       const state = runner(["git", "status", "--porcelain", "--untracked-files=all"], checkout, 30);
-      if (state.status !== 0)
+      if (state.status !== 0) {
         return { status: "unavailable", commands, reason: "Could not inspect checkout mutations" };
+      }
       if (state.stdout.trim()) {
         return {
           status: "failed",
@@ -378,8 +395,9 @@ export function repositoryContractCommand(
       reason: "Bootstrap did not pass in a clean checkout",
     };
   }
-  if (sourceDependencies && sourceDependencies.status !== "passed")
+  if (sourceDependencies && sourceDependencies.status !== "passed") {
     diagnostics.push(...sourceDependencies.diagnostics);
+  }
 
   return {
     schemaVersion: 1,
@@ -427,8 +445,9 @@ export function fleetRepositoryContracts(
       typeof entry !== "object" ||
       !("root" in entry) ||
       typeof entry.root !== "string"
-    )
+    ) {
       return [];
+    }
     return [repositoryContractCommand(entry.root, options)];
   });
   const owners = new Map<string, Set<string>>();
@@ -440,13 +459,22 @@ export function fleetRepositoryContracts(
   const graphOwners = graph.data.authorityOwners;
   if (graphOwners && typeof graphOwners === "object") {
     for (const [capability, ids] of Object.entries(graphOwners)) {
-      if (Array.isArray(ids)) for (const id of ids) if (typeof id === "string") own(capability, id);
+      if (Array.isArray(ids)) {
+        for (const id of ids) {
+          if (typeof id === "string") {
+            own(capability, id);
+          }
+        }
+      }
     }
   }
   for (const report of reports) {
     const metadata = report.data.declarations;
-    if (metadata)
-      for (const capability of metadata.architecture?.owns ?? []) own(capability, metadata.id);
+    if (metadata) {
+      for (const capability of metadata.architecture?.owns ?? []) {
+        own(capability, metadata.id);
+      }
+    }
   }
   const ownershipConflicts = [...owners.entries()]
     .filter(([, ids]) => ids.size > 1)
@@ -461,7 +489,9 @@ export function fleetRepositoryContracts(
   for (const report of reports) {
     for (const requirement of sourceRequirements(report.data.sourceDependencies)) {
       const current = revisionsByRepository.get(requirement.repository) ?? new Set<string>();
-      for (const revision of requirement.revisions) current.add(revision);
+      for (const revision of requirement.revisions) {
+        current.add(revision);
+      }
       revisionsByRepository.set(requirement.repository, current);
     }
   }
@@ -475,24 +505,30 @@ export function fleetRepositoryContracts(
     // oxlint-disable-next-line unicorn/no-array-sort -- Sort a fresh result array under the ES2022 target.
     .sort((a, b) => a.repository.localeCompare(b.repository));
   const diagnostics = [...graph.diagnostics, ...reports.flatMap((report) => report.diagnostics)];
-  for (const conflict of ownershipConflicts)
+  for (const conflict of ownershipConflicts) {
     diagnostics.push({
       code: "fleet-competing-authority-owners",
       message: `${conflict.capability}: ${conflict.repositories.join(", ")}`,
     });
-  for (const conflict of sourceRevisionConflicts)
+  }
+  for (const conflict of sourceRevisionConflicts) {
     diagnostics.push({
       code: "fleet-source-revision-conflict",
       message: `${conflict.repository}: ${conflict.revisions.join(", ")}`,
     });
-  const status: ResultStatus =
+  }
+  let status: ResultStatus;
+  if (
     ownershipConflicts.length ||
     sourceRevisionConflicts.length ||
     reports.some((report) => report.status === "failed")
-      ? "failed"
-      : !reports.length || reports.some((report) => report.status !== "passed")
-        ? "unavailable"
-        : "passed";
+  ) {
+    status = "failed";
+  } else if (!reports.length || reports.some((report) => report.status !== "passed")) {
+    status = "unavailable";
+  } else {
+    status = "passed";
+  }
   return {
     schemaVersion: 1,
     operation: "fleet-repository-contracts",

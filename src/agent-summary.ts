@@ -165,7 +165,9 @@ function worktreeState(root: string, runner: Runner): string | undefined {
 }
 
 function reconciliationIssueCount(value: unknown): number {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return 0;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return 0;
+  }
   return Object.values(value as Record<string, unknown>).reduce<number>(
     (count, item) => count + (Array.isArray(item) ? item.length : 0),
     0,
@@ -277,11 +279,14 @@ export function agentSummaryCommand(
     activeBaseline.length > 0 ||
     candidates.length > 0 ||
     expectationReconciliationIssues > 0;
-  const decision: AgentSummaryDecision = hasError
-    ? "blocked"
-    : hasOutstandingWork
-      ? "partial"
-      : "clean";
+  let decision: AgentSummaryDecision;
+  if (hasError) {
+    decision = "blocked";
+  } else if (hasOutstandingWork) {
+    decision = "partial";
+  } else {
+    decision = "clean";
+  }
   const status: ResultStatus = decision === "blocked" ? "failed" : "passed";
   const strongestEvidence = evidenceGroups[0] ?? null;
   const actionableCandidate = candidates.find((candidate) => !candidate.fullyDeferred);

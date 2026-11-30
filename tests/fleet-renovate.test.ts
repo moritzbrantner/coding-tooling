@@ -249,7 +249,9 @@ function checkout(root: string, dir: string, options: { id?: string; origin?: st
   const path = join(root, dir);
   mkdirSync(path, { recursive: true });
   git(path, "init", "-q");
-  if (options.origin) git(path, "remote", "add", "origin", options.origin);
+  if (options.origin) {
+    git(path, "remote", "add", "origin", options.origin);
+  }
   if (options.id) {
     writeFileSync(
       join(path, ".repository.toml"),

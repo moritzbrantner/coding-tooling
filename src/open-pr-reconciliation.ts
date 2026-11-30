@@ -56,7 +56,9 @@ export type OpenPullRequestReconciliationOptions = {
 };
 
 function parseJson<T>(result: CommandResult): T | undefined {
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   try {
     return JSON.parse(result.stdout) as T;
   } catch {
@@ -133,6 +135,16 @@ function mergedParentForBase(
         Boolean(stringValue(entry.mergedAt)),
     ),
   };
+}
+
+function reconciliationState(
+  blockingReasons: string[],
+  advisoryReasons: string[],
+): PullRequestReconciliationState {
+  if (blockingReasons.length > 0) {
+    return "needs-reconciliation";
+  }
+  return advisoryReasons.length > 0 ? "refresh-recommended" : "clean";
 }
 
 export function openPullRequestReconciliation(
@@ -266,12 +278,10 @@ export function openPullRequestReconciliation(
     }
 
     const reasons = [...blockingReasons, ...advisoryReasons];
-    const state: PullRequestReconciliationState =
-      blockingReasons.length > 0
-        ? "needs-reconciliation"
-        : advisoryReasons.length > 0
-          ? "refresh-recommended"
-          : "clean";
+    const state: PullRequestReconciliationState = reconciliationState(
+      blockingReasons,
+      advisoryReasons,
+    );
 
     return { ...entry, number: entry.number, state, reasons };
   });

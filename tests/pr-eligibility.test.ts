@@ -89,7 +89,9 @@ function fakeRunner(options: FakeOptions = {}) {
   const unresolvedThreads = options.unresolvedThreads ?? 0;
   const complete = options.threadEvidenceComplete ?? true;
   return (command: string, args: string[] = []): CommandResult => {
-    if (command !== "gh") throw new Error(`Unexpected command: ${command} ${args.join(" ")}`);
+    if (command !== "gh") {
+      throw new Error(`Unexpected command: ${command} ${args.join(" ")}`);
+    }
 
     if (args[0] === "pr" && args[1] === "view" && args[2] === "42") {
       return result(

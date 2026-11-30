@@ -1,8 +1,8 @@
+import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { runConventionChecks } from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
@@ -88,7 +88,7 @@ describe("installed convention enforcement", () => {
     const root = repository();
     writeFileSync(
       join(root, "src", "ambient.ts"),
-      "export const ci = process.env.CI;\nexport const home = process.env.HOME;\nexport const nodeEnv = process.env.NODE_ENV;\nexport const nextPhase = process.env.NEXT_PHASE;\n",
+      "export const ci = process.env.CI;\nexport const home = process.env.HOME;\nexport const nodeEnv = process.env.NODE_ENV;\nexport const nextPhase = process.env.NEXT_PHASE;\nexport const config = process.env.XDG_CONFIG_HOME;\nexport const extensions = process.env.PATHEXT;\n",
     );
     writeFileSync(
       join(root, "src", "ambient.rs"),
@@ -246,7 +246,9 @@ describe("installed convention enforcement", () => {
     const caseVariants = readdirSync(join(root, "src")).filter(
       (name) => name.toLowerCase() === "user.ts",
     );
-    if (caseVariants.length < 2) return;
+    if (caseVariants.length < 2) {
+      return;
+    }
 
     const failed = runConventionChecks(root, discoverComponents(root));
     expect(failed.status).toBe("failed");
@@ -260,7 +262,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(root, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(root, "Foo", "a.ts"), "export {};\n");
@@ -279,7 +283,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(root, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(root, "Foo", "a.ts"), "export {};\n");
@@ -298,7 +304,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(dist, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(dist, "Foo", "a.ts"), "export {};\n");

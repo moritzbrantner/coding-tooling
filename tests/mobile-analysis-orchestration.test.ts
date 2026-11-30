@@ -19,7 +19,9 @@ const deploymentRevisionExpression =
 const deploymentHeadShaExpression = "${{ github.event.workflow_run.head_sha }}";
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(): string {

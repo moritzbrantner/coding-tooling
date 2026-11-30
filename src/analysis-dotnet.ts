@@ -46,7 +46,9 @@ function insideRoot(root: string, path: string): boolean {
 
 function normalizedPath(root: string, projectPath: string, sourcePath: string): string {
   const value = sourcePath.trim();
-  if (!value || value === "CSC" || value === "MSBUILD") return relativePosix(root, projectPath);
+  if (!value || value === "CSC" || value === "MSBUILD") {
+    return relativePosix(root, projectPath);
+  }
   const absolute = isAbsolute(value) ? resolve(value) : resolve(dirname(projectPath), value);
   if (insideRoot(root, absolute)) {
     return relativePosix(canonicalPath(root), canonicalPath(absolute));
@@ -56,15 +58,23 @@ function normalizedPath(root: string, projectPath: string, sourcePath: string): 
 
 function stripProjectSuffix(line: string): { text: string; project?: string } {
   const match = line.match(projectSuffixPattern);
-  if (!match) return { text: line };
+  if (!match) {
+    return { text: line };
+  }
   return { text: match[1]!, project: match[2]! };
 }
 
 function appendContinuation(diagnostic: AnalysisDiagnostic, line: string): void {
   const continuation = line.trim();
-  if (!continuation || /^Build (?:FAILED|succeeded)\.?$/i.test(continuation)) return;
-  if (/^\d+ Warning\(s\)$/.test(continuation) || /^\d+ Error\(s\)$/.test(continuation)) return;
-  if (continuation.startsWith("Time Elapsed ")) return;
+  if (!continuation || /^Build (?:FAILED|succeeded)\.?$/i.test(continuation)) {
+    return;
+  }
+  if (/^\d+ Warning\(s\)$/.test(continuation) || /^\d+ Error\(s\)$/.test(continuation)) {
+    return;
+  }
+  if (continuation.startsWith("Time Elapsed ")) {
+    return;
+  }
   diagnostic.message = `${diagnostic.message}\n${continuation}`;
 }
 
@@ -119,7 +129,9 @@ function parseBuildDiagnostics(
       continue;
     }
 
-    if (current && /^\s/.test(rawLine)) appendContinuation(current, rawLine);
+    if (current && /^\s/.test(rawLine)) {
+      appendContinuation(current, rawLine);
+    }
   }
 
   return diagnostics;
@@ -141,7 +153,9 @@ function diagnosticKey(diagnostic: AnalysisDiagnostic): string {
 
 function sdkVersion(): string | undefined {
   const result = runCommand("dotnet", ["--version"]);
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   return result.stdout.trim() || result.stderr.trim() || undefined;
 }
 
@@ -157,7 +171,9 @@ function defaultAssetsPrerequisite(root: string, projectPath: string): string | 
   // repository gives us no evidence that MSBuild can redirect intermediate/project
   // assets. Imported or directory-level build configuration stays delegated to
   // the SDK invocation rather than being interpreted here.
-  if (customAssetsPathPattern.test(source) || /<Import\b/i.test(source)) return undefined;
+  if (customAssetsPathPattern.test(source) || /<Import\b/i.test(source)) {
+    return undefined;
+  }
 
   let directory = dirname(projectPath);
   const boundary = resolve(root);
@@ -168,9 +184,13 @@ function defaultAssetsPrerequisite(root: string, projectPath: string): string | 
     ) {
       return undefined;
     }
-    if (resolve(directory) === boundary) break;
+    if (resolve(directory) === boundary) {
+      break;
+    }
     const parent = dirname(directory);
-    if (parent === directory) break;
+    if (parent === directory) {
+      break;
+    }
     directory = parent;
   }
 
@@ -273,8 +293,12 @@ export const dotNetRoslynAnalysisProvider: AnalysisProvider = {
     for (const project of projects) {
       const result = projectDiagnostics(root, project);
       diagnostics.push(...result.diagnostics);
-      if (result.unavailable) unavailable.push(result.unavailable);
-      if (result.failed) failed.push(result.failed);
+      if (result.unavailable) {
+        unavailable.push(result.unavailable);
+      }
+      if (result.failed) {
+        failed.push(result.failed);
+      }
     }
 
     const unique = new Map(
@@ -296,7 +320,7 @@ export const dotNetRoslynAnalysisProvider: AnalysisProvider = {
       id: providerId,
       displayName: "Roslyn via .NET SDK",
       version,
-      status: failed.length > 0 ? "failed" : unavailable.length > 0 ? "unavailable" : "applied",
+      status: providerStatus(failed.length, unavailable.length),
       capabilities: ["semantic", "diagnostics"],
       projects: projects.map((path) => relativePosix(root, path)),
       diagnostics: normalizedDiagnostics,
@@ -305,3 +329,16 @@ export const dotNetRoslynAnalysisProvider: AnalysisProvider = {
     };
   },
 };
+
+function providerStatus(
+  failedCount: number,
+  unavailableCount: number,
+): "failed" | "unavailable" | "applied" {
+  if (failedCount > 0) {
+    return "failed";
+  }
+  if (unavailableCount > 0) {
+    return "unavailable";
+  }
+  return "applied";
+}

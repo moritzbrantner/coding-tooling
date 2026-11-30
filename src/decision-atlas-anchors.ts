@@ -3,11 +3,6 @@ import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import {
-  crossRepositoryAnchorPrefix,
-  type AtlasAnchor,
-  type AtlasIndex,
-} from "./decision-atlas.ts";
-import {
   loadCaseReports,
   runAnchoredTest,
   selectReportExecution,
@@ -15,6 +10,11 @@ import {
   type CaseReports,
   type RevisionHistory,
 } from "./decision-atlas-execution.ts";
+import {
+  crossRepositoryAnchorPrefix,
+  type AtlasAnchor,
+  type AtlasIndex,
+} from "./decision-atlas.ts";
 import { rustDeclarations, type RustItemsResult } from "./rust-items.ts";
 import {
   matchTypeScriptSymbol,
@@ -74,8 +74,12 @@ const maxSourceBytes = 2 * 1024 * 1024;
 type Language = "rust" | "typescript";
 
 function languageOf(path: string): Language | undefined {
-  if (path.endsWith(".rs")) return "rust";
-  if (/\.(?:ts|tsx|mts|cts)$/u.test(path)) return "typescript";
+  if (path.endsWith(".rs")) {
+    return "rust";
+  }
+  if (/\.(?:ts|tsx|mts|cts)$/u.test(path)) {
+    return "typescript";
+  }
   return undefined;
 }
 
@@ -96,7 +100,9 @@ class GitObjects {
 
   /** Commits reachable from `of` but not from `revision`; undefined unless `revision` is an ancestor. */
   distance(revision: string, of: string): number | undefined {
-    if (!/^[0-9a-f]{7,40}$/iu.test(revision)) return undefined;
+    if (!/^[0-9a-f]{7,40}$/iu.test(revision)) {
+      return undefined;
+    }
     const key = revision + ".." + of;
     if (!this.distances.has(key)) {
       let distance: number | undefined;
@@ -148,19 +154,23 @@ class GitObjects {
       .split("\0")
       .map((line) => line.match(/^(\d+) (\w+) ([0-9a-f]+) +(-|\d+)\t(.*)$/su))
       .find((match) => match?.[5] === path);
-    if (!entry)
+    if (!entry) {
       return { ok: false, status: "stale", reason: `file ${path} is not present at ${revision}` };
+    }
     const [, mode, type, object, size] = entry;
-    if (mode === "120000")
+    if (mode === "120000") {
       return {
         ok: false,
         status: "unresolved",
         reason: `${path} is a symbolic link; links are not followed`,
       };
-    if (type !== "blob")
+    }
+    if (type !== "blob") {
       return { ok: false, status: "stale", reason: `${path} is not a file at ${revision}` };
-    if (Number(size) > maxSourceBytes)
+    }
+    if (Number(size) > maxSourceBytes) {
       return { ok: false, status: "unresolved", reason: `${path} exceeds the 2 MiB source budget` };
+    }
     return { ok: true, text: this.git(["cat-file", "blob", object!], maxSourceBytes + 1024) };
   }
 
@@ -230,11 +240,12 @@ function revParse(objects: GitObjects, ref: string): string | undefined {
 function openSibling(root: string, repository: string): SiblingTarget {
   const name = repository.split("/")[1]!;
   const label = "../" + name;
-  if (name === "." || name === "..")
+  if (name === "." || name === "..") {
     return {
       ok: false,
       reason: `cross-repository anchor into ${repository} has no sibling checkout name`,
     };
+  }
   const directory = join(dirname(root), name);
   let isDirectory = false;
   try {
@@ -242,11 +253,12 @@ function openSibling(root: string, repository: string): SiblingTarget {
   } catch {
     isDirectory = false;
   }
-  if (!isDirectory)
+  if (!isDirectory) {
     return {
       ok: false,
       reason: `cross-repository sibling checkout ${label} for ${repository} not found; nothing is fetched`,
     };
+  }
   const objects = new GitObjects(directory);
   let topLevel: string | undefined;
   try {
@@ -257,28 +269,31 @@ function openSibling(root: string, repository: string): SiblingTarget {
   // A plain directory inside some other repository must not borrow that repository.
   const expected = statSync(directory);
   const actual = topLevel ? statSync(topLevel) : undefined;
-  if (!actual || actual.dev !== expected.dev || actual.ino !== expected.ino)
+  if (!actual || actual.dev !== expected.dev || actual.ino !== expected.ino) {
     return {
       ok: false,
       reason: `cross-repository sibling checkout ${label} for ${repository} is not a git repository (reported root: ${topLevel ?? "unavailable"})`,
     };
+  }
   let originUrl = "";
   try {
     originUrl = objects.git(["config", "--get", "remote.origin.url"]).trim();
   } catch {
     originUrl = "";
   }
-  if (!originUrl)
+  if (!originUrl) {
     return {
       ok: false,
       reason: `cross-repository sibling checkout ${label} has no origin remote, so it is not known to be ${repository}`,
     };
+  }
   const origin = githubRepositoryOf(originUrl);
-  if (origin?.toLowerCase() !== repository.toLowerCase())
+  if (origin?.toLowerCase() !== repository.toLowerCase()) {
     return {
       ok: false,
       reason: `cross-repository sibling checkout ${label} has origin ${origin ?? originUrl}, not ${repository}`,
     };
+  }
   let defaultRef: string | undefined;
   try {
     defaultRef =
@@ -290,17 +305,19 @@ function openSibling(root: string, repository: string): SiblingTarget {
     ? defaultRef.slice("refs/remotes/origin/".length)
     : undefined;
   const defaultHead = defaultBranch ? revParse(objects, defaultRef!) : undefined;
-  if (defaultHead)
+  if (defaultHead) {
     return {
       ok: true,
       target: { objects, repository, head: defaultHead, source: "origin/" + defaultBranch, label },
     };
+  }
   const head = revParse(objects, "HEAD");
-  if (!head)
+  if (!head) {
     return {
       ok: false,
       reason: `cross-repository sibling checkout ${label} for ${repository} has no commit at origin/HEAD or HEAD`,
     };
+  }
   return { ok: true, target: { objects, repository, head, source: "HEAD", label } };
 }
 
@@ -308,7 +325,9 @@ function openSibling(root: string, repository: string): SiblingTarget {
 function matchLines(anchor: AtlasAnchor, parsed: Parsed): number[] | { reason: string } {
   const symbol = anchor.symbol!;
   if (parsed.language === "rust") {
-    if (!parsed.result.ok) return { reason: parsed.result.reason };
+    if (!parsed.result.ok) {
+      return { reason: parsed.result.reason };
+    }
     const wanted = symbol.split("::").map((part) => part.replace(/^r#/u, ""));
     return parsed.result.declarations
       .filter(
@@ -349,38 +368,44 @@ function resolveFields(
   anchor: AtlasAnchor,
   used: (target: AnchorTarget) => void,
 ): ResolutionFields {
-  if (anchor.kind === "proof")
+  if (anchor.kind === "proof") {
     return {
       status: "unresolved",
       reason:
         "proof URLs are recorded with their immutable revision but never fetched; a proof link is not checked here",
     };
+  }
   let path = anchor.path!;
   const other = path.match(crossRepositoryAnchorPrefix);
-  if (other) path = path.slice(other[0].length);
+  if (other) {
+    path = path.slice(other[0].length);
+  }
   const language = languageOf(path);
-  if (!language)
+  if (!language) {
     return {
       status: "unresolved",
       reason: `unsupported language for ${path}; only Rust (.rs) and TypeScript (.ts, .tsx, .mts, .cts) are resolved`,
     };
+  }
   let target = local;
   if (other && other[1]!.toLowerCase() !== local.repository.toLowerCase()) {
     const opened = sibling(other[1]!);
-    if (!opened.ok) return { status: "unresolved", reason: opened.reason };
+    if (!opened.ok) {
+      return { status: "unresolved", reason: opened.reason };
+    }
     target = opened.target;
   }
   used(target);
   const { objects, repository } = target;
-  if (anchor.revision && !objects.isCommit(anchor.revision))
+  if (anchor.revision && !objects.isCommit(anchor.revision)) {
     return {
       status: "unresolved",
       reason: `pinned revision ${anchor.revision} is not a commit in ${target.label ? `${target.label} (${repository})` : "this repository"}`,
     };
+  }
   const revision = anchor.revision ?? target.head;
   // Only cross-repository reads record their source; same-repository output is unchanged.
-  const source =
-    target.source === undefined ? undefined : anchor.revision ? "pinned" : target.source;
+  const source = target.source === undefined || !anchor.revision ? target.source : "pinned";
   const read = (fields: Omit<ResolutionFields, "revision" | "source">): ResolutionFields => {
     const { status, reason, ...rest } = fields;
     return {
@@ -392,24 +417,33 @@ function resolveFields(
     };
   };
   const file = objects.read(revision, path);
-  if (!file.ok)
+  if (!file.ok) {
     return file.status === "stale"
       ? read({ status: "stale", reason: file.reason })
       : { status: file.status, reason: file.reason };
+  }
   const lines = matchLines(anchor, objects.parse(revision, path, language, file.text));
-  if (!Array.isArray(lines)) return { status: "unresolved", reason: lines.reason };
-  const what =
-    anchor.kind === "test" ? (language === "rust" ? "#[test] fn" : "test case") : "declaration";
-  if (lines.length === 0)
+  if (!Array.isArray(lines)) {
+    return { status: "unresolved", reason: lines.reason };
+  }
+  let what: string;
+  if (anchor.kind === "test") {
+    what = language === "rust" ? "#[test] fn" : "test case";
+  } else {
+    what = "declaration";
+  }
+  if (lines.length === 0) {
     return read({
       status: "stale",
       reason: `no ${what} ${anchor.symbol} in ${path} at ${revision} (renamed, moved or removed)`,
     });
-  if (lines.length > 1)
+  }
+  if (lines.length > 1) {
     return read({
       status: "ambiguous",
       reason: `${lines.length} ${what}s named ${anchor.symbol} in ${path} (lines ${lines.join(", ")})`,
     });
+  }
   const line = lines[0]!;
   return read({
     status: "resolved",
@@ -436,10 +470,11 @@ export function resolveAtlasAnchors(
 ): AnchorResolution[] {
   const objects = new GitObjects(resolve(root));
   const origin = originRepository(objects);
-  if (origin !== index.repository)
+  if (origin !== index.repository) {
     throw new Error(
       `Decision Atlas anchors: checkout origin ${origin ?? "(none)"} is not ${index.repository}`,
     );
+  }
   const head = objects.git(["rev-parse", "--verify", "HEAD^{commit}"]).trim();
   const local: AnchorTarget = { objects, repository: index.repository, head };
   const siblings = new Map<string, SiblingTarget>();
@@ -460,8 +495,10 @@ export function resolveAtlasAnchors(
     ));
   const results: AnchorResolution[] = [];
   for (const decision of index.decisions) {
-    if (options.decisionIds && !options.decisionIds.has(decision.id)) continue;
-    for (const evidence of decision.evidence ?? [])
+    if (options.decisionIds && !options.decisionIds.has(decision.id)) {
+      continue;
+    }
+    for (const evidence of decision.evidence ?? []) {
       for (const anchor of evidence.anchors ?? []) {
         const { fields, target } = resolveAnchor(local, sibling, anchor);
         const result: AnchorResolution = {
@@ -470,10 +507,12 @@ export function resolveAtlasAnchors(
           anchor: { ...anchor },
           ...fields,
         };
-        if (anchor.kind === "test")
+        if (anchor.kind === "test") {
           result.execution = execution(root, local, anchor, result, target, caseReports(), options);
+        }
         results.push(result);
       }
+    }
   }
   return results;
 }
@@ -496,10 +535,14 @@ function execution(
   const id = anchor.path! + "::" + anchor.symbol!;
   const history = target?.objects ?? noHistory;
   const reported = selectReportExecution(reports.get(id), result.revision, history);
-  if (reported.current || !options.runTests) return reported;
+  if (reported.current || !options.runTests) {
+    return reported;
+  }
   // Running covers only resolved, unpinned anchors in this checkout (cross-repository
   // and pinned test anchors are out of scope).
-  if (result.status !== "resolved" || anchor.revision || target !== local) return reported;
+  if (result.status !== "resolved" || anchor.revision || target !== local) {
+    return reported;
+  }
   const path = anchor.path!.replace(crossRepositoryAnchorPrefix, "");
   const ran = runAnchoredTest(resolve(root), local.head, path, anchor.symbol!);
   return ran.status === "not-run" ? reported : ran;

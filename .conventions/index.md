@@ -50,6 +50,8 @@ Read this section first. Open the linked managed source when a rule is relevant,
 - **REPO-019 — Update documentation with the behavior it describes** — A change that alters documented behavior, commands, boundaries, or vocabulary updates the affected `README.md`, `CONTEXT.md`, `AGENTS.md`, or `docs/` in the same change. ([details](modules/base/conventions/repository/README.md))
 - **REPO-020 — Record consequential decisions with the change** — Implementation does not require a separate planning issue first. ([details](modules/base/conventions/repository/README.md))
 - **REPO-021 — Converge maintained repositories on canonical workflow profiles** — Maintained repositories that use GitHub Actions select a canonical workflow profile from the shared `reusable-workflows` profile catalog rather than independently inventing top-level GitHub workflow topology. ([details](modules/base/conventions/repository/README.md))
+- **REPO-022 — Scope agent instructions by repository hierarchy** — Keep root `AGENTS.md` concise: repository-wide invariants, ownership boundaries, entry points, validation gates, and links to canonical context. ([details](modules/base/conventions/repository/README.md))
+- **REPO-023 — Keep repository workspaces bounded and reclaimable** — At task completion and during routine local maintenance, remove verified disposable worktrees and task-owned generated artifacts no longer needed. Do not leave a completed task's workspace behind without a reason. ([details](modules/base/conventions/repository/README.md))
 - **REP-001 — Green verification introduces no new warnings** — New and cleaned repositories should treat compiler and linter warnings as failures. ([details](modules/base/conventions/reproducibility/README.md))
 - **REP-002 — Mechanize stable preferences before instructing agents** — Prefer ecosystem-native compiler options, formatters, linters, analyzers, schemas, tests, and configuration over prose instructions for mechanically decidable policy. ([details](modules/base/conventions/reproducibility/README.md))
 - **REP-003 — Generated outputs are disposable local state by default** — Do not commit generated artifacts when source inputs plus a deterministic generator can reproduce them. ([details](modules/base/conventions/reproducibility/README.md))
@@ -115,6 +117,14 @@ Read this section first. Open the linked managed source when a rule is relevant,
 - **RUST-001 — Encode invariants in types** — Prefer types that make invalid domain states unrepresentable. ([details](modules/rust/technologies/rust/README.md))
 - **RUST-002 — Avoid `unwrap` and `expect` in normal production control flow** — Handle or propagate recoverable errors explicitly. ([details](modules/rust/technologies/rust/README.md))
 - **RUST-003 — Do not clone merely to satisfy the borrow checker** — Treat unnecessary cloning as a signal to inspect ownership boundaries first. ([details](modules/rust/technologies/rust/README.md))
+- **TS-001 — Prefer TypeScript over JavaScript for authored code** — Use TypeScript for application code, libraries, tests, build tooling, scripts, and configuration code whenever the selected runtime or tool supports TypeScript directly or through the repository's normal build pipeline. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-002 — Model invalid states out of the type system** — Prefer types, especially discriminated unions, that make invalid combinations unrepresentable. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-003 — Prefer type over interface** — Use type aliases instead of interfaces for TypeScript models and declarations. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-004 — Use strict compiler options that expose missing-state mistakes** — Enable `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, and `noFallthroughCasesInSwitch` by default. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-005 — Enforce exhaustive owned variants in TypeScript** — TypeScript code applies `REP-010` to application-owned enums and discriminated unions. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-006 — Enforce owned asynchronous work in TypeScript** — TypeScript code applies `REL-006`: promises are observed unless an explicit abstraction owns detached work. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-007 — Use structurally explicit control flow and side effects** — Require braces around control-flow bodies. ([details](modules/typescript/technologies/typescript/README.md))
+- **TS-008 — Keep imports mechanically canonical** — Combine duplicate compatible imports from the same resolved module; namespace imports may remain separate when syntax requires it. ([details](modules/typescript/technologies/typescript/README.md))
 
 ## Installed modules
 
@@ -140,6 +150,20 @@ Read this section first. Open the linked managed source when a rule is relevant,
 - [modules/rust/technologies/rust/README.md](modules/rust/technologies/rust/README.md)
 - [modules/rust/technologies/rust/RUST-002.json](modules/rust/technologies/rust/RUST-002.json)
 
+### typescript
+
+- [modules/typescript/technologies/typescript/README.md](modules/typescript/technologies/typescript/README.md)
+- [modules/typescript/technologies/typescript/TS-003.json](modules/typescript/technologies/typescript/TS-003.json)
+- [modules/typescript/technologies/typescript/TS-005.json](modules/typescript/technologies/typescript/TS-005.json)
+- [modules/typescript/technologies/typescript/TS-006.json](modules/typescript/technologies/typescript/TS-006.json)
+- [modules/typescript/technologies/typescript/TS-007.json](modules/typescript/technologies/typescript/TS-007.json)
+- [modules/typescript/technologies/typescript/TS-008.json](modules/typescript/technologies/typescript/TS-008.json)
+
 ## Companion configuration assets
 
-No companion configuration assets are installed.
+### typescript
+
+- [modules/typescript/technologies/typescript/TS-003.oxlint.json](modules/typescript/technologies/typescript/TS-003.oxlint.json)
+- [modules/typescript/technologies/typescript/TS-007.oxlint.json](modules/typescript/technologies/typescript/TS-007.oxlint.json)
+- [modules/typescript/technologies/typescript/TS-008.oxlint.json](modules/typescript/technologies/typescript/TS-008.oxlint.json)
+- [modules/typescript/technologies/typescript/TS-008.oxfmt.json](modules/typescript/technologies/typescript/TS-008.oxfmt.json)

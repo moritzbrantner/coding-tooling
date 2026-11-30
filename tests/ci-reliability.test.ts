@@ -112,18 +112,21 @@ class Fixture {
         this.runs[listedIndex],
       );
       this.runs[listedIndex] = run;
-    } else this.runs.unshift(run);
+    } else {
+      this.runs.unshift(run);
+    }
     this.responses.set(
       `repos/${repo}/actions/runs/${spec.id}/attempts/${attempt}/jobs?per_page=100&page=1`,
       {
         jobs: jobs.map(apiJob),
       },
     );
-    for (const job of jobs)
+    for (const job of jobs) {
       this.responses.set(
         `repos/${repo}/check-runs/${job.id}/annotations?per_page=50`,
         annotations.map((message) => ({ annotation_level: "failure", message })),
       );
+    }
     return this;
   }
 
@@ -140,12 +143,16 @@ class Fixture {
       repo,
       ...window,
       api: (path) => {
-        if (!this.responses.has(path)) throw new Error(`HTTP 404: ${path}`);
+        if (!this.responses.has(path)) {
+          throw new Error(`HTTP 404: ${path}`);
+        }
         return this.responses.get(path);
       },
       text: (path) => {
         const id = Number(/jobs\/(\d+)\/logs/.exec(path)?.[1]);
-        if (!this.logs.has(id)) throw new Error("HTTP 410: logs expired");
+        if (!this.logs.has(id)) {
+          throw new Error("HTTP 410: logs expired");
+        }
         return this.logs.get(id)!;
       },
       ...options,
@@ -777,8 +784,12 @@ describe("ci reliability attribution and coverage", () => {
       undefined,
     );
     const api = (path: string) => {
-      if (path.includes("/pulls?")) throw new Error("HTTP 403");
-      if (!fixture.responses.has(path)) throw new Error(`HTTP 404: ${path}`);
+      if (path.includes("/pulls?")) {
+        throw new Error("HTTP 403");
+      }
+      if (!fixture.responses.has(path)) {
+        throw new Error(`HTTP 404: ${path}`);
+      }
       return fixture.responses.get(path);
     };
     const noPulls = ciReliability("/", { repo, ...window, api, text: () => "" });

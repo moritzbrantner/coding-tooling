@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
-import { analyzeProvider } from "./analysis.ts";
 import type { AnalysisProviderResult } from "./analysis-model.ts";
+import { analyzeProvider } from "./analysis.ts";
 import { readJson, relativePosix, walkFiles } from "./shared.ts";
 
 export type PackageManifest = {
@@ -40,9 +40,15 @@ export function normalizePath(path: string): string {
 }
 
 function isProductionSource(local: string, sourcePattern: RegExp): boolean {
-  if (!local.startsWith("src/") || !sourcePattern.test(local)) return false;
-  if (testFilePattern.test(local)) return false;
-  if (storyFilePattern.test(local) || fixtureFilePattern.test(local)) return false;
+  if (!local.startsWith("src/") || !sourcePattern.test(local)) {
+    return false;
+  }
+  if (testFilePattern.test(local)) {
+    return false;
+  }
+  if (storyFilePattern.test(local) || fixtureFilePattern.test(local)) {
+    return false;
+  }
   return !supportDirectoryPattern.test(local);
 }
 
@@ -63,7 +69,9 @@ function packageInfos(root: string): PackageInfo[] {
   const result: PackageInfo[] = [];
   for (const manifestPath of manifestPaths) {
     const manifest = readJson<PackageManifest>(manifestPath);
-    if (!manifest) continue;
+    if (!manifest) {
+      continue;
+    }
     const directory = dirname(manifestPath);
     const packageFiles = files.filter((path) => {
       const owner = packageDirectories.find(
@@ -103,7 +111,9 @@ export function createDetectorContext(root: string): DetectorContext {
     root,
     packages: packageInfos(root),
     analysisProvider(id: string) {
-      if (!cache.has(id)) cache.set(id, analyzeProvider(root, id));
+      if (!cache.has(id)) {
+        cache.set(id, analyzeProvider(root, id));
+      }
       return cache.get(id);
     },
   };

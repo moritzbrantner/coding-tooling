@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { repositoryEvidenceCommand } from "../src/repository-evidence.ts";
 import type { ResultEnvelope } from "../src/model.ts";
+import { repositoryEvidenceCommand } from "../src/repository-evidence.ts";
 import type { CommandResult } from "../src/shared.ts";
 
 const revision = "1111111111111111111111111111111111111111";

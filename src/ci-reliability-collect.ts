@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 
+import type { GitHubApi } from "./ci-durations.ts";
 import {
   describeFailure,
   failedStepLines,
@@ -9,7 +10,6 @@ import {
   type FailureDescription,
   type LogAccess,
 } from "./ci-reliability-attribution.ts";
-import type { GitHubApi } from "./ci-durations.ts";
 
 /** Returns a GitHub REST response body as text (job logs are not JSON). */
 export type GitHubTextApi = (path: string) => string;
@@ -107,7 +107,9 @@ export function ghText(path: string, flags: string[] = []): string {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
-  if (result.status !== 0) throw new Error((result.error?.message ?? result.stderr).trim());
+  if (result.status !== 0) {
+    throw new Error((result.error?.message ?? result.stderr).trim());
+  }
   return result.stdout;
 }
 
@@ -116,7 +118,9 @@ export function ghLog(path: string): string {
   try {
     return ghText(path, ["--allow-escape-sequences"]);
   } catch (error) {
-    if ((error as Error).message.includes("unknown flag")) return ghText(path);
+    if ((error as Error).message.includes("unknown flag")) {
+      return ghText(path);
+    }
     throw error;
   }
 }
@@ -124,16 +128,28 @@ export function ghLog(path: string): string {
 const failedConclusions = new Set(["failure", "timed_out", "startup_failure"]);
 
 export function attemptState(status: string, conclusion: string | null): AttemptState {
-  if (status !== "completed") return "pending";
-  if (conclusion === "success") return "success";
-  if (conclusion !== null && failedConclusions.has(conclusion)) return "failure";
-  if (conclusion === "cancelled") return "cancelled";
-  if (conclusion === "skipped") return "skipped";
+  if (status !== "completed") {
+    return "pending";
+  }
+  if (conclusion === "success") {
+    return "success";
+  }
+  if (conclusion !== null && failedConclusions.has(conclusion)) {
+    return "failure";
+  }
+  if (conclusion === "cancelled") {
+    return "cancelled";
+  }
+  if (conclusion === "skipped") {
+    return "skipped";
+  }
   return "not-applicable";
 }
 
 export function matchesWorkflow(run: { name: string; path: string }, wanted?: string): boolean {
-  if (!wanted) return true;
+  if (!wanted) {
+    return true;
+  }
   const lower = wanted.toLowerCase();
   const file = run.path.split("@")[0]!.split("/").pop()?.toLowerCase();
   return run.name.toLowerCase() === lower || file === lower;
@@ -155,11 +171,17 @@ export function listRuns(
       ) as { workflow_runs: ApiRun[] }
     ).workflow_runs;
     for (const run of listed) {
-      if (!matchesWorkflow(run, workflow)) continue;
-      if (runs.length === maxRuns) return { runs, truncated: true };
+      if (!matchesWorkflow(run, workflow)) {
+        continue;
+      }
+      if (runs.length === maxRuns) {
+        return { runs, truncated: true };
+      }
       runs.push(run);
     }
-    if (listed.length < 100) return { runs, truncated: false };
+    if (listed.length < 100) {
+      return { runs, truncated: false };
+    }
   }
   return { runs, truncated: true };
 }
@@ -173,7 +195,9 @@ function listJobs(context: CollectContext, runId: number, attempt: number): ApiJ
       ) as { jobs: ApiJob[] }
     ).jobs;
     jobs.push(...listed);
-    if (listed.length < 100) return jobs;
+    if (listed.length < 100) {
+      return jobs;
+    }
   }
   context.tally.add(
     "ci-reliability-jobs-truncated",
@@ -255,12 +279,16 @@ function describeAttemptFailure(
 }
 
 function actorKind(actor: ApiRun["actor"]): Attempt["actorKind"] {
-  if (!actor) return "unknown";
+  if (!actor) {
+    return "unknown";
+  }
   return actor.type === "Bot" || actor.login.endsWith("[bot]") ? "bot" : "human";
 }
 
 function scopeOf(run: ApiRun, defaultBranch: string): Attempt["scope"] {
-  if (run.event.startsWith("pull_request")) return "pull-request";
+  if (run.event.startsWith("pull_request")) {
+    return "pull-request";
+  }
   return run.head_branch === defaultBranch ? "default-branch" : "other";
 }
 
@@ -309,7 +337,9 @@ export function collectAttempts(
     }
     let runnerSeconds = 0;
     for (const job of jobs) {
-      if (job.conclusion === "skipped") continue;
+      if (job.conclusion === "skipped") {
+        continue;
+      }
       if (!job.started_at || !job.completed_at) {
         context.tally.add(
           "ci-reliability-job-timestamps-missing",
@@ -319,7 +349,9 @@ export function collectAttempts(
         continue;
       }
       const key = `${job.name}\0${job.started_at}\0${job.completed_at}`;
-      if (counted.has(key)) continue;
+      if (counted.has(key)) {
+        continue;
+      }
       counted.add(key);
       runnerSeconds += (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000;
     }

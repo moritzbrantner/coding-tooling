@@ -1,7 +1,7 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
 
 import { check, discoverComponents, inspect, planChecks, runPlan } from "../src/core.ts";
 
@@ -24,7 +24,9 @@ function repository(configPath = ".coding-tooling.json", exitCode = 0): string {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("explicit repository capabilities", () => {

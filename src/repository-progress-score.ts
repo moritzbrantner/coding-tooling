@@ -3,6 +3,10 @@ import { resolve } from "node:path";
 
 import type { ResultStatus } from "./model.ts";
 import {
+  repositoryScoreDefinition,
+  type RepositoryScoreDefinition,
+} from "./repository-score-definition.ts";
+import {
   repositoryScoreCommand as structuralRepositoryScoreCommand,
   type RepositoryAuditScore,
   type RepositoryCategoryScore,
@@ -10,10 +14,6 @@ import {
   type RepositoryScoreDocument as StructuralScoreDocument,
   type RepositoryScoreRating,
 } from "./repository-score.ts";
-import {
-  repositoryScoreDefinition,
-  type RepositoryScoreDefinition,
-} from "./repository-score-definition.ts";
 
 export const REPOSITORY_SCORE_PROFILE_VERSION =
   "coding-tooling/repository-score-profile/v1" as const;
@@ -94,9 +94,15 @@ type ValidationReport = {
 };
 
 function rating(score: number | null): RepositoryScoreRating {
-  if (score === null) return "unavailable";
-  if (score >= 90) return "good";
-  if (score >= 50) return "needs-improvement";
+  if (score === null) {
+    return "unavailable";
+  }
+  if (score >= 90) {
+    return "good";
+  }
+  if (score >= 50) {
+    return "needs-improvement";
+  }
   return "poor";
 }
 
@@ -113,7 +119,9 @@ function validationScore(root: string, reportPath: string): RepositoryVerificati
     throw new Error(`${reportPath} is not a coding-tooling run report`);
   }
   const status = resultStatus(parsed.status);
-  if (!status) throw new Error(`${reportPath} has an invalid run status`);
+  if (!status) {
+    throw new Error(`${reportPath} has an invalid run status`);
+  }
   if (!parsed.data || typeof parsed.data.root !== "string") {
     throw new Error(`${reportPath} does not identify its repository root`);
   }
@@ -155,14 +163,18 @@ function normalizeStructuralCompleteness(score: StructuralScoreDocument): Struct
     (audit) => audit.coverageStatus === "applied" && audit.scoreModel === "unavailable",
   ).length;
   const modeledDetectors = score.audits.filter((audit) => audit.scoreModel === "subject-v1").length;
-  const completeness: RepositoryScoreCompleteness =
-    score.score === null
-      ? "unavailable"
-      : score.coverage.incompleteDetectors > 0 ||
-          unmodeledDetectors > 0 ||
-          score.coverage.unsupportedTechnologies.length > 0
-        ? "incomplete"
-        : "complete";
+  let completeness: RepositoryScoreCompleteness;
+  if (score.score === null) {
+    completeness = "unavailable";
+  } else if (
+    score.coverage.incompleteDetectors > 0 ||
+    unmodeledDetectors > 0 ||
+    score.coverage.unsupportedTechnologies.length > 0
+  ) {
+    completeness = "incomplete";
+  } else {
+    completeness = "complete";
+  }
   return {
     ...score,
     completeness,
@@ -179,18 +191,26 @@ export function combineRepositoryScore(
   verification: RepositoryVerificationScore | null,
 ): RepositoryProgressScoreDocument {
   const structural = normalizeStructuralCompleteness(structuralInput);
-  const overall =
-    structural.score === null
-      ? null
-      : verification?.score === null || verification === null
-        ? structural.score
-        : Math.round((structural.score + verification.score) / 2);
-  const completeness: RepositoryScoreCompleteness =
-    overall === null
-      ? "unavailable"
-      : structural.completeness !== "complete" || verification?.score === null || !verification
-        ? "incomplete"
-        : "complete";
+  let overall: number | null;
+  if (structural.score === null) {
+    overall = null;
+  } else if (verification?.score === null || verification === null) {
+    overall = structural.score;
+  } else {
+    overall = Math.round((structural.score + verification.score) / 2);
+  }
+  let completeness: RepositoryScoreCompleteness;
+  if (overall === null) {
+    completeness = "unavailable";
+  } else if (
+    structural.completeness !== "complete" ||
+    verification?.score === null ||
+    !verification
+  ) {
+    completeness = "incomplete";
+  } else {
+    completeness = "complete";
+  }
   const categories: RepositoryProgressCategoryScore[] = [...structural.categories];
   if (verification?.score !== null && verification) {
     categories.push({ id: "verification", score: verification.score, auditCount: 1 });

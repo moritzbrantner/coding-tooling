@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
-import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
 import { digest } from "../src/adoption-instructions.ts";
+import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
+import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
 import type { ResultStatus } from "../src/model.ts";
 import { runCommand } from "../src/shared.ts";
@@ -86,7 +86,9 @@ function git(root: string, ...args: string[]): void {
     "user.email=test@example.invalid",
     ...args,
   ]);
-  if (result.status !== 0) throw new Error(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(result.stderr);
+  }
 }
 
 function commitAll(root: string): void {
@@ -853,6 +855,21 @@ describe("adoption enforcement preview", () => {
   }
 
   test("plan previews newly enforced rules and missing tool prerequisites", () => {
+    // `bun run test` puts this repository's node_modules/.bin (with tsgolint) on PATH; hide it so
+    // the prerequisite is genuinely missing for the fixture.
+    const path = process.env.PATH;
+    process.env.PATH = (path ?? "")
+      .split(":")
+      .filter((entry) => !entry.includes("node_modules"))
+      .join(":");
+    try {
+      previewsMissingPrerequisites();
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  function previewsMissingPrerequisites(): void {
     fixture((root, source) => {
       enforcedFixture(root, source);
       const result = planResult(root, source);
@@ -896,6 +913,43 @@ describe("adoption enforcement preview", () => {
       expect(fixed.newEnforcement).toContainEqual(
         expect.objectContaining({ ruleId: "TS-002", status: "passed" }),
       );
+    });
+  }
+
+  test("finds oxlint-tsgolint through its tsgolint binary", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      symlinkSync(
+        realpathSync(join(import.meta.dir, "../node_modules/.bin/tsgolint")),
+        join(root, "node_modules/.bin/tsgolint"),
+      );
+      const technology = (
+        planResult(root, source).data.groups as (Plan & {
+          newEnforcement: { ruleId: string; missingTools: string[] }[];
+        })[]
+      ).find((item) => item.id === "technology-conventions")!;
+      expect(technology.newEnforcement).toContainEqual(
+        expect.objectContaining({ ruleId: "TS-003", missingTools: [] }),
+      );
+    });
+  });
+
+  test("enforcement honours the repository's oxlint ignore boundary", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      write(root, "src/index.ts", "export function f(): void {}\n");
+      write(root, "fixtures/sample/index.ts", "export function g(): void {\n  debugger;\n}\n");
+      const preview = () =>
+        (
+          planResult(root, source).data.groups as (Plan & {
+            newEnforcement: { ruleId: string; status: string; violations: number | null }[];
+          })[]
+        )
+          .find((item) => item.id === "technology-conventions")!
+          .newEnforcement.find((item) => item.ruleId === "TS-002");
+      expect(preview()).toMatchObject({ status: "failed", violations: 1 });
+      write(root, ".oxlintrc.json", JSON.stringify({ ignorePatterns: ["fixtures/**"] }));
+      expect(preview()).toMatchObject({ status: "passed", violations: 0 });
     });
   });
 

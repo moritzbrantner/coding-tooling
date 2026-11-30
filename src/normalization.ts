@@ -9,13 +9,13 @@ import {
   type ConvergenceRuleMode,
 } from "./convergence-rule-policy.ts";
 import { discoverComponents, loadConfig } from "./core.ts";
+import type { Capability, Component, ResultEnvelope, ResultStatus } from "./model.ts";
 import {
   restageNormalizedFiles,
   scopeNormalizers,
   selectNormalizationFiles,
   type NormalizationSelectionRequest,
 } from "./normalization-selection.ts";
-import type { Capability, Component, ResultEnvelope, ResultStatus } from "./model.ts";
 import { readJson, relativePosix, runCommand, walkFiles, type CommandResult } from "./shared.ts";
 
 type NormalizationCapability = Extract<Capability, "format:check" | "lint">;
@@ -93,9 +93,13 @@ function packageManifest(root: string, component: Component): PackageManifest {
 
 function safeToolScript(source: string, tool: "oxfmt" | "oxlint"): string[] | undefined {
   const trimmed = source.trim();
-  if (!trimmed || shellSyntax.test(trimmed) || /["'\\]/.test(trimmed)) return undefined;
+  if (!trimmed || shellSyntax.test(trimmed) || /["'\\]/.test(trimmed)) {
+    return undefined;
+  }
   const tokens = trimmed.split(/\s+/);
-  if (tokens[0] !== tool) return undefined;
+  if (tokens[0] !== tool) {
+    return undefined;
+  }
   return tokens;
 }
 
@@ -111,22 +115,30 @@ function safeOxfmtWriteScript(source: string): boolean {
 
 function safeOxlintCheckScript(source: string): boolean {
   const tokens = safeToolScript(source, "oxlint");
-  if (!tokens) return false;
+  if (!tokens) {
+    return false;
+  }
   return !tokens.some((token) => token === "--fix" || token.startsWith("--fix-"));
 }
 
 function safeOxlintFixScript(source: string): boolean {
   const tokens = safeToolScript(source, "oxlint");
-  if (!tokens || !tokens.includes("--fix")) return false;
+  if (!tokens || !tokens.includes("--fix")) {
+    return false;
+  }
   return !tokens.some((token) => token.startsWith("--fix-") && token !== "--fix");
 }
 
 function packageScriptInvocation(
   command: string[],
 ): { scriptIndex: number; script: string } | undefined {
-  if (!packageManagers.has(basename(command[0] ?? ""))) return undefined;
+  if (!packageManagers.has(basename(command[0] ?? ""))) {
+    return undefined;
+  }
   const runIndex = command.indexOf("run");
-  if (runIndex < 0) return undefined;
+  if (runIndex < 0) {
+    return undefined;
+  }
   const scriptIndex = runIndex + 1;
   const script = command[scriptIndex];
   return script && !script.startsWith("-") ? { scriptIndex, script } : undefined;
@@ -138,17 +150,25 @@ function packageNormalizer(
   capability: NormalizationCapability,
   command: string[],
 ): Omit<Normalizer, "ruleId" | "mode"> | undefined {
-  if (component.kind !== "package") return undefined;
+  if (component.kind !== "package") {
+    return undefined;
+  }
   const invocation = packageScriptInvocation(command);
-  if (!invocation) return undefined;
+  if (!invocation) {
+    return undefined;
+  }
   const scripts = packageManifest(root, component).scripts ?? {};
   const checkSource = scripts[invocation.script];
-  if (typeof checkSource !== "string") return undefined;
+  if (typeof checkSource !== "string") {
+    return undefined;
+  }
   const compatibleCheck =
     capability === "format:check"
       ? safeOxfmtCheckScript(checkSource)
       : safeOxlintCheckScript(checkSource);
-  if (!compatibleCheck) return undefined;
+  if (!compatibleCheck) {
+    return undefined;
+  }
 
   const candidates =
     capability === "format:check"
@@ -156,12 +176,16 @@ function packageNormalizer(
       : ["lint:fix", "lint:write"];
   const selected = candidates.find((name) => {
     const source = scripts[name];
-    if (typeof source !== "string") return false;
+    if (typeof source !== "string") {
+      return false;
+    }
     return capability === "format:check"
       ? safeOxfmtWriteScript(source)
       : safeOxlintFixScript(source);
   });
-  if (!selected) return undefined;
+  if (!selected) {
+    return undefined;
+  }
   const mutation = [...command];
   mutation[invocation.scriptIndex] = selected;
   const tool: NormalizationTool = capability === "format:check" ? "oxfmt" : "oxlint";
@@ -208,14 +232,18 @@ function directNormalizer(
     tool = "dotnet-format";
     mutation = without(command, "--verify-no-changes");
   } else if (capability === "lint" && executable === "oxlint") {
-    if (command.some((part) => part.startsWith("--fix-") && part !== "--fix")) return undefined;
+    if (command.some((part) => part.startsWith("--fix-") && part !== "--fix")) {
+      return undefined;
+    }
     tool = "oxlint";
     mutation = command.includes("--fix")
       ? [...command]
       : [command[0]!, "--fix", ...command.slice(1)];
   }
 
-  if (!tool || !mutation) return undefined;
+  if (!tool || !mutation) {
+    return undefined;
+  }
   return {
     id: `${component.path}:${capability}:${tool}`,
     component: component.name,
@@ -245,7 +273,9 @@ export function planNormalization(root: string): NormalizationPlan {
   for (const component of effectiveComponents(root)) {
     for (const capability of mutationCapabilities) {
       const command = component.capabilities[capability];
-      if (!command) continue;
+      if (!command) {
+        continue;
+      }
       const normalizer = normalizerFor(root, component, capability, command);
       if (normalizer) {
         const ruleId = normalizerRuleId(normalizer.tool);
@@ -330,6 +360,22 @@ function defaultExecute(root: string, normalizer: Normalizer): CommandResult {
   return runCommand(normalizer.command[0]!, normalizer.command.slice(1), cwd);
 }
 
+function passStatus(results: NormalizationPass["results"]): ResultStatus {
+  if (results.some((result) => result.status === "error")) {
+    return "error";
+  }
+  return results.some((result) => result.status === "failed") ? "failed" : "passed";
+}
+
+function normalizationCoverage(
+  plan: NormalizationPlan,
+): "not-applicable" | "unsupported" | "complete" | "partial" {
+  if (plan.normalizers.length === 0) {
+    return plan.unsupported.length === 0 ? "not-applicable" : "unsupported";
+  }
+  return plan.unsupported.length === 0 ? "complete" : "partial";
+}
+
 function runPass(
   root: string,
   pass: number,
@@ -340,11 +386,12 @@ function runPass(
   for (const normalizer of normalizers) {
     const started = Date.now();
     const executed = execute(root, normalizer);
-    const status: ResultStatus = executed.error
-      ? "error"
-      : executed.status === 0
-        ? "passed"
-        : "failed";
+    let status: ResultStatus;
+    if (executed.error) {
+      status = "error";
+    } else {
+      status = executed.status === 0 ? "passed" : "failed";
+    }
     results.push({
       ...normalizer,
       status,
@@ -354,13 +401,11 @@ function runPass(
       stderr: executed.stderr,
       error: executed.error,
     });
-    if (status !== "passed") break;
+    if (status !== "passed") {
+      break;
+    }
   }
-  const status: ResultStatus = results.some((result) => result.status === "error")
-    ? "error"
-    : results.some((result) => result.status === "failed")
-      ? "failed"
-      : "passed";
+  const status: ResultStatus = passStatus(results);
   return { pass, status, results };
 }
 
@@ -400,14 +445,7 @@ export function normalizeRepository(
     }
     const execute = dependencies.execute ?? defaultExecute;
     const fingerprint = dependencies.fingerprint ?? repositoryContentFingerprint;
-    const coverage =
-      plan.normalizers.length === 0
-        ? plan.unsupported.length === 0
-          ? "not-applicable"
-          : "unsupported"
-        : plan.unsupported.length === 0
-          ? "complete"
-          : "partial";
+    const coverage = normalizationCoverage(plan);
 
     if (appliedNormalizers.length === 0) {
       return {
@@ -531,7 +569,9 @@ export function normalizeRepository(
       };
     }
 
-    if (request?.mode === "staged") restageNormalizedFiles(root, touchedFiles);
+    if (request?.mode === "staged") {
+      restageNormalizedFiles(root, touchedFiles);
+    }
 
     return {
       schemaVersion: 1,

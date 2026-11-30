@@ -142,7 +142,9 @@ export function walkFiles(
 
 export function relativePosix(root: string, path: string): string {
   const value = relative(root, path);
-  if (!value) return ".";
+  if (!value) {
+    return ".";
+  }
   return value.split(sep).join("/");
 }
 
@@ -157,12 +159,18 @@ export function findNearestFile(start: string, root: string, names: string[]): s
   while (true) {
     for (const name of names) {
       const candidate = join(current, name);
-      if (existsSync(candidate)) return candidate;
+      if (existsSync(candidate)) {
+        return candidate;
+      }
     }
 
-    if (current === boundary) return undefined;
+    if (current === boundary) {
+      return undefined;
+    }
     const parent = dirname(current);
-    if (parent === current || !parent.startsWith(boundary)) return undefined;
+    if (parent === current || !parent.startsWith(boundary)) {
+      return undefined;
+    }
     current = parent;
   }
 }

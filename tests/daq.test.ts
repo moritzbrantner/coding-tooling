@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { daqCommand } from "../src/daq-cli.ts";
-import { buildAtlasIndex } from "../src/decision-atlas.ts";
 import { queryDecisionAtlas } from "../src/daq.ts";
+import { buildAtlasIndex } from "../src/decision-atlas.ts";
 
 const repository = "moritzbrantner/daq-fixture";
 const revision = "a".repeat(40);
@@ -32,7 +32,9 @@ function index(text = content) {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 function tempDir(): string {
