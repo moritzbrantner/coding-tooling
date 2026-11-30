@@ -840,7 +840,12 @@ describe("adoption enforcement preview", () => {
         })[]
       ).find((item) => item.id === "technology-conventions")!;
       expect(technology.newEnforcement).toContainEqual(
-        expect.objectContaining({ ruleId: "TS-002", status: "failed", violations: 1 }),
+        expect.objectContaining({
+          ruleId: "TS-002",
+          status: "failed",
+          violations: 1,
+          sample: [expect.stringContaining("src/index.ts:2:3")],
+        }),
       );
       expect(technology.newEnforcement).toContainEqual(
         expect.objectContaining({

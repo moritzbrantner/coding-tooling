@@ -329,6 +329,7 @@ function runOxlint(
   component: Component,
   ruleId: string,
   enforcement: OxlintEnforcement,
+  extraArgs: string[] = [],
 ): ConventionCheckResult {
   const componentRoot = component.path === "." ? root : join(root, component.path);
   const oxlint = executable(root, componentRoot, "oxlint");
@@ -346,7 +347,7 @@ function runOxlint(
   const config = join(temporary, "config.json");
   try {
     writeFileSync(config, `${JSON.stringify(enforcement.config, null, 2)}\n`);
-    const command = [oxlint, "--config", config, "."];
+    const command = [oxlint, "--config", config, ...extraArgs, "."];
     const outcome = runCommand(command[0], command.slice(1), componentRoot);
     return {
       ruleId,
@@ -964,17 +965,31 @@ export function previewConventionEnforcement(
       };
     if (missingTools.length)
       return { ...base, tools, missingTools, status: "unavailable", violations: null, sample: [] };
-    const errors = applicable.flatMap((component) => {
-      const result = runOxlint(root, component, item.ruleId, enforcement);
-      return `${result.stdout ?? ""}`.split("\n").filter((line) => / error /.test(line));
-    });
-    return {
-      ...base,
-      tools,
-      missingTools,
-      status: errors.length ? "failed" : "passed",
-      violations: errors.length,
-      sample: errors.slice(0, 3),
-    };
+    // Oxlint picks its default text style from the environment; request the compact `unix`
+    // format (one `[Error/...]` line per diagnostic) and judge pass/fail by exit status.
+    let status: EnforcementPreview["status"] = "passed";
+    let violations: number | null = 0;
+    const sample: string[] = [];
+    for (const component of applicable) {
+      const result = runOxlint(root, component, item.ruleId, enforcement, ["--format", "unix"]);
+      if (result.status === "passed") continue;
+      if (/ENOBUFS/.test(result.error ?? "")) {
+        // Output beyond the capture limit: certainly failing, count unknown.
+        status = "failed";
+        violations = null;
+        continue;
+      }
+      if (result.status !== "failed") {
+        status = "unavailable";
+        violations = null;
+        break;
+      }
+      status = "failed";
+      const errors = (result.stdout ?? "").split("\n").filter((line) => /\[Error\//.test(line));
+      if (violations !== null) violations += errors.length;
+      const prefix = component.path === "." ? "" : `${component.path}/`;
+      sample.push(...errors.slice(0, 3 - sample.length).map((line) => `${prefix}${line}`));
+    }
+    return { ...base, tools, missingTools, status, violations, sample };
   });
 }
