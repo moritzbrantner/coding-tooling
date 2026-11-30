@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   statSync,
@@ -162,7 +163,10 @@ export function discoverComponents(root = repositoryRoot(), config?: ToolingConf
     const path = relativePosix(root, directory);
     const technologies = ["javascript"];
     const deps = { ...manifest.dependencies, ...manifest.devDependencies };
-    if (existsSync(join(directory, "tsconfig.json"))) {
+    if (
+      "typescript" in deps ||
+      readdirSync(directory).some((name) => /^tsconfig(\.[\w-]+)*\.json$/.test(name))
+    ) {
       technologies.push("typescript");
     }
     if ("react" in deps) {

@@ -69,6 +69,25 @@ describe("coding-tooling plans", () => {
     expect(component.capabilities.lint).toEqual(["npm", "run", "lint"]);
   });
 
+  test("detects TypeScript from tsconfig variants or a typescript dependency", () => {
+    const variant = mkdtempSync(join(tmpdir(), "coding-tooling-"));
+    writeFileSync(join(variant, "package.json"), JSON.stringify({ name: "web" }));
+    writeFileSync(join(variant, "tsconfig.web.json"), "{}");
+    expect(discoverComponents(variant)[0]?.technologies).toContain("typescript");
+
+    const dependency = mkdtempSync(join(tmpdir(), "coding-tooling-"));
+    writeFileSync(
+      join(dependency, "package.json"),
+      JSON.stringify({ name: "web", devDependencies: { typescript: "7.0.2" } }),
+    );
+    expect(discoverComponents(dependency)[0]?.technologies).toContain("typescript");
+
+    const plain = mkdtempSync(join(tmpdir(), "coding-tooling-"));
+    writeFileSync(join(plain, "package.json"), JSON.stringify({ name: "web" }));
+    writeFileSync(join(plain, "jsconfig.json"), "{}");
+    expect(discoverComponents(plain)[0]?.technologies).not.toContain("typescript");
+  });
+
   test("names a root component after the origin remote, not the clone directory", () => {
     const root = mkdtempSync(join(tmpdir(), "scratch-clone-374-"));
     writeFileSync(join(root, "Cargo.toml"), '[package]\nname = "engine"\nversion = "0.1.0"\n');
