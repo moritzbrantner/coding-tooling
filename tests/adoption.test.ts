@@ -369,6 +369,24 @@ describe("explicit repository adoption: instruction inventory", () => {
     });
   });
 
+  test("bounds per-boundary chains in very large monorepos", () => {
+    fixture((root, source) => {
+      write(root, "AGENTS.md", "# Root\n");
+      write(root, "CLAUDE.md", "@AGENTS.md\n");
+      for (let index = 0; index < 52; index += 1) {
+        write(root, `packages/p${index}/package.json`, JSON.stringify({ name: `p${index}` }));
+      }
+      write(root, "packages/p7/AGENTS.md", "# P7\n\n- Local rule.\n");
+      write(root, "packages/p7/CLAUDE.md", "@AGENTS.md\n");
+      const result = planResult(root, source);
+      const chains = (result.data.instructions as { chains: { id: string }[] }).chains;
+      expect(chains.map((entry) => entry.id)).toEqual(["repository", "boundary:packages/p7"]);
+      expect(codes(result)).toContain("adoption-discovery-bounded ");
+      const requested = planResult(root, source, { targets: ["packages/p3"] });
+      expect(chain(requested, "requested")).toEqual(["AGENTS.md", "CLAUDE.md"]);
+    });
+  });
+
   test("resolves inherited chains for sibling and cross-boundary tasks and flags inherited duplicates", () => {
     fixture((root, source) => {
       const invariant = "- Never write migrations by hand; generate them from the schema.\n";

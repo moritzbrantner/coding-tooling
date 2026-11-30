@@ -178,14 +178,43 @@ export function unifiedDiff(path: string, before: string | null, after: string):
   ].join("\n");
 }
 
+/** Each chain runs a full task-context inspection; very large monorepos would take minutes. */
+const MAX_BOUNDARY_CHAINS = 50;
+
+function chainScopes(inventory: InstructionInventory, review: Diagnostic[]): string[] {
+  const nested = inventory.boundaries
+    .map((boundary) => boundary.scope)
+    .filter((scope) => scope !== ".");
+  if (nested.length <= MAX_BOUNDARY_CHAINS) {
+    return nested;
+  }
+  const instructionScopes = inventory.files
+    .map((file) => file.scope)
+    .filter((scope) => scope !== ".");
+  const related = nested.filter((scope) =>
+    instructionScopes.some(
+      (instruction) =>
+        instruction === scope ||
+        ancestorScope(instruction, scope) ||
+        ancestorScope(scope, instruction),
+    ),
+  );
+  const selected = related.slice(0, MAX_BOUNDARY_CHAINS);
+  review.push({
+    code: "adoption-discovery-bounded",
+    message: `${nested.length} nested boundaries exceed the chain bound of ${MAX_BOUNDARY_CHAINS}; resolved chains only for ${selected.length} boundaries related to nested instruction files (use --target for others)`,
+  });
+  return selected;
+}
+
 function instructionChains(
   root: string,
   inventory: InstructionInventory,
   policy: ResultEnvelope<Record<string, unknown>>,
   targets: string[],
+  review: Diagnostic[],
 ) {
-  const scopes = inventory.boundaries.map((boundary) => boundary.scope);
-  const nested = scopes.filter((scope) => scope !== ".");
+  const nested = chainScopes(inventory, review);
   const tasks: { id: string; targets: string[] }[] = [
     { id: "repository", targets: ["."] },
     ...nested.map((scope) => ({ id: `boundary:${scope}`, targets: [scope] })),
@@ -478,7 +507,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
       })),
       boundaries: inventory.boundaries,
       canonicalContext: inventory.canonicalContext,
-      chains: instructionChains(root, inventory, policy, options.targets ?? []),
+      chains: instructionChains(root, inventory, policy, options.targets ?? [], review),
     },
     worktree: inventory.git,
     groups: plans,
