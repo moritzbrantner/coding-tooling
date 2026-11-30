@@ -299,6 +299,43 @@ function appliesTo(component: Component, technologies?: string[]): boolean {
   );
 }
 
+/** Tools a JavaScript/TypeScript package needs to run convention oxlint rules. */
+export type ConventionPackageTool = "oxlint" | "oxlint-tsgolint";
+
+/**
+ * Per package component, the convention tools that installed rules plus `candidates` (rules a
+ * group would add) need. Presence is left to the caller: CI installs only declared dependencies.
+ */
+export function requiredConventionPackageTools(
+  root: string,
+  components: Component[],
+  candidates: unknown[] = [],
+): Map<Component, ConventionPackageTool[]> {
+  const rules = [...loadEnforcements(root), ...enforcementsFrom(candidates)];
+  const required = new Map<Component, ConventionPackageTool[]>();
+  for (const component of components) {
+    if (component.kind !== "package") {
+      continue;
+    }
+    const needed = new Set<ConventionPackageTool>();
+    for (const item of rules) {
+      const enforcement = item.enforcement;
+      if (enforcement.kind !== "oxlint" || !appliesTo(component, enforcement.technologies)) {
+        continue;
+      }
+      needed.add("oxlint");
+      if (isRecord(enforcement.config.options) && enforcement.config.options.typeAware === true) {
+        needed.add("oxlint-tsgolint");
+      }
+    }
+    if (needed.size) {
+      // oxlint-disable-next-line unicorn/no-array-sort -- fresh array from a Set.
+      required.set(component, [...needed].sort());
+    }
+  }
+  return required;
+}
+
 export function conventionEnforcementExecutableRequirements(
   root: string,
   components: Component[],
