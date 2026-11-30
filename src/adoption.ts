@@ -33,6 +33,7 @@ import type {
   ResultStatus,
   ToolingConfig,
 } from "./model.ts";
+import { normalizeRepository } from "./normalization.ts";
 import { readJson, relativePosix, repositoryRoot, walkFiles } from "./shared.ts";
 import { inspectTaskContext } from "./task-inspection.ts";
 import { containedTaskPath } from "./task-scope-selection.ts";
@@ -51,6 +52,8 @@ export type AdoptionOptions = {
   proposalPath?: string;
   /** Run the repository's ordinary `fast` tier after apply (default true). */
   validate?: boolean;
+  /** Run `coding-tooling normalize` (formatter and lint autofixes) after applying, before validation. */
+  normalize?: boolean;
   /** Validation tier used after apply. */
   tier?: string;
   /** Run newly enforced oxlint/builtin rules read-only to preview violations (default true). */
@@ -536,7 +539,22 @@ export function adoptionCommand(
     });
     const afterConventions = after.data.conventions as { status: string; reason?: string };
     const conventionsBlocked = afterConventions.status === "blocked";
+    let normalization: Record<string, unknown> | undefined;
+    if (options.normalize) {
+      const normalized = normalizeRepository(root);
+      const appliedNormalizers = Array.isArray(normalized.data.appliedNormalizers)
+        ? (normalized.data.appliedNormalizers as { id: string }[]).map((item) => item.id)
+        : [];
+      normalization = {
+        status: normalized.status,
+        result: normalized.data.result,
+        changed: normalized.data.changed,
+        normalizers: appliedNormalizers,
+        diagnostics: normalized.diagnostics,
+      };
+    }
     let validation: Record<string, unknown> = { status: "not-run" };
+    let failedCapabilities: string[] = [];
     let status: ResultStatus = "passed";
     if (options.validate !== false) {
       const tier = options.tier ?? "fast";
@@ -555,6 +573,9 @@ export function adoptionCommand(
           ),
         diagnostics: run.diagnostics,
       };
+      failedCapabilities = results
+        .filter((check) => check.status !== "passed")
+        .map((check) => check.capability ?? "unknown");
       status = run.status === "error" ? "unavailable" : run.status;
     }
     return result(
@@ -562,12 +583,21 @@ export function adoptionCommand(
       {
         group: plan.id,
         applied,
+        ...(normalization ? { normalization } : {}),
         validation,
         remainingGroups: after.plans.map((remaining) => remaining.id),
         ...(conventionsBlocked
           ? { blockedGroups: { conventions: afterConventions.reason ?? "blocked" } }
           : {}),
         followUp: [
+          ...(!options.normalize &&
+          failedCapabilities.some(
+            (capability) => capability === "lint" || capability === "format:check",
+          )
+            ? [
+                "coding-tooling normalize (apply formatter and lint autofixes for the new conventions)",
+              ]
+            : []),
           "git diff",
           ...(conventionsBlocked
             ? ["git commit (convention groups are re-planned only from committed selection files)"]
