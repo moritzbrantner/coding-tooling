@@ -119,6 +119,46 @@ function revision(root: string): string {
   return `${head.stdout.trim()}${suffix}`;
 }
 
+/**
+ * Freshness of the convention authority checkout against its upstream tracking branch, using only
+ * local refs (no fetch): REPO-018 requires adopting from the current authority, and a checkout that
+ * is behind its last-fetched upstream would silently install an older snapshot.
+ */
+export type AuthorityFreshness = {
+  revision: string;
+  upstream: string | null;
+  behind: number | null;
+  ahead: number | null;
+  dirty: boolean;
+  status: "current" | "behind" | "diverged" | "dirty" | "untracked" | "unversioned";
+};
+
+export function authorityFreshness(sourceRoot: string): AuthorityFreshness {
+  const current = revision(sourceRoot);
+  const dirty = current.endsWith("-dirty");
+  const base = { revision: current, upstream: null, behind: null, ahead: null, dirty };
+  if (current === "unversioned") return { ...base, status: "unversioned" };
+  const upstream = runCommand(
+    "git",
+    ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+    sourceRoot,
+  );
+  if (upstream.status !== 0 || !upstream.stdout.trim())
+    return { ...base, status: dirty ? "dirty" : "untracked" };
+  const counts = runCommand(
+    "git",
+    ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+    sourceRoot,
+  );
+  const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
+  if (counts.status !== 0 || !Number.isInteger(ahead) || !Number.isInteger(behind))
+    return { ...base, upstream: upstream.stdout.trim(), status: dirty ? "dirty" : "untracked" };
+  let status: AuthorityFreshness["status"] = "current";
+  if (behind > 0) status = ahead > 0 ? "diverged" : "behind";
+  else if (dirty) status = "dirty";
+  return { ...base, upstream: upstream.stdout.trim(), behind, ahead, status };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -784,6 +824,7 @@ export function prepareConventionAdoption(
     selected,
     installed: lock?.resolvedModules ?? [],
     resolved,
+    authority: { root: source.root, ...authorityFreshness(source.root) },
     groups,
   };
 }

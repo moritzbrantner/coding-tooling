@@ -346,6 +346,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
       technologyCandidates: technology,
       reviewCandidates: discretionary,
       stale: registry.groups.some((group) => group.preview.id === "refresh-conventions"),
+      authority: registry.authority,
       modules: modules.map((module) => ({
         module,
         recommendation: detected.has(module)
@@ -359,6 +360,20 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
       })),
     };
     groups.push(...registry.groups);
+    const { authority } = registry;
+    if (authority.status === "behind" || authority.status === "diverged")
+      review.push({
+        code: "adoption-authority-behind",
+        path: authority.root,
+        message: `Convention authority checkout is ${authority.behind} commit(s) behind ${authority.upstream}${authority.status === "diverged" ? ` and ${authority.ahead} ahead` : ""} (last fetched state); update it before applying convention groups (REPO-018)`,
+      });
+    else if (authority.status === "dirty")
+      review.push({
+        code: "adoption-authority-dirty",
+        path: authority.root,
+        message:
+          "Convention authority checkout has uncommitted changes; convention groups would install an unpublished snapshot",
+      });
   } catch (error) {
     conventions = {
       status: "blocked",
