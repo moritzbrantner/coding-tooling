@@ -139,25 +139,32 @@ export function authorityFreshness(sourceRoot: string): AuthorityFreshness {
   const current = revision(sourceRoot);
   const dirty = current.endsWith("-dirty");
   const base = { revision: current, upstream: null, behind: null, ahead: null, dirty };
-  if (current === "unversioned") return { ...base, status: "unversioned" };
+  if (current === "unversioned") {
+    return { ...base, status: "unversioned" };
+  }
   const upstream = runCommand(
     "git",
     ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
     sourceRoot,
   );
-  if (upstream.status !== 0 || !upstream.stdout.trim())
+  if (upstream.status !== 0 || !upstream.stdout.trim()) {
     return { ...base, status: dirty ? "dirty" : "untracked" };
+  }
   const counts = runCommand(
     "git",
     ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
     sourceRoot,
   );
   const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
-  if (counts.status !== 0 || !Number.isInteger(ahead) || !Number.isInteger(behind))
+  if (counts.status !== 0 || !Number.isInteger(ahead) || !Number.isInteger(behind)) {
     return { ...base, upstream: upstream.stdout.trim(), status: dirty ? "dirty" : "untracked" };
+  }
   let status: AuthorityFreshness["status"] = "current";
-  if (behind > 0) status = ahead > 0 ? "diverged" : "behind";
-  else if (dirty) status = "dirty";
+  if (behind > 0) {
+    status = ahead > 0 ? "diverged" : "behind";
+  } else if (dirty) {
+    status = "dirty";
+  }
   return { ...base, upstream: upstream.stdout.trim(), behind, ahead, status };
 }
 
