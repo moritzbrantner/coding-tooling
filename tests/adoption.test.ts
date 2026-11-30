@@ -828,6 +828,21 @@ describe("adoption enforcement preview", () => {
   }
 
   test("plan previews newly enforced rules and missing tool prerequisites", () => {
+    // `bun run test` puts this repository's node_modules/.bin (with tsgolint) on PATH; hide it so
+    // the prerequisite is genuinely missing for the fixture.
+    const path = process.env.PATH;
+    process.env.PATH = (path ?? "")
+      .split(":")
+      .filter((entry) => !entry.includes("node_modules"))
+      .join(":");
+    try {
+      previewsMissingPrerequisites();
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  function previewsMissingPrerequisites(): void {
     fixture((root, source) => {
       enforcedFixture(root, source);
       const result = planResult(root, source);
@@ -872,7 +887,7 @@ describe("adoption enforcement preview", () => {
         expect.objectContaining({ ruleId: "TS-002", status: "passed" }),
       );
     });
-  });
+  }
 
   test("finds oxlint-tsgolint through its tsgolint binary", () => {
     fixture((root, source) => {
