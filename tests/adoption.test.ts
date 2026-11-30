@@ -173,6 +173,33 @@ describe("explicit repository adoption: conventions", () => {
     });
   });
 
+  test("warns when the convention authority checkout is behind its upstream", () => {
+    fixture((root, source, workspace) => {
+      write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
+      commitAll(source);
+      const authority = join(workspace, "authority");
+      git(workspace, "clone", "-q", source, authority);
+      const current = planResult(root, authority);
+      expect(current.data.conventions).toMatchObject({
+        authority: { status: "current", behind: 0, ahead: 0, dirty: false },
+      });
+      expect(codes(current).join("\n")).not.toContain("adoption-authority");
+
+      write(source, "technologies/rust/README.md", "## RUST-001 — Rust rule, revised\n");
+      git(source, "commit", "-q", "-am", "revise");
+      git(authority, "fetch", "-q");
+      const behind = planResult(root, authority);
+      expect(behind.data.conventions).toMatchObject({
+        authority: { status: "behind", behind: 1, ahead: 0 },
+      });
+      expect(codes(behind)).toContain(`adoption-authority-behind ${authority}`);
+
+      write(authority, "README.md", "# Local edit\n");
+      git(authority, "pull", "-q", "--ff-only");
+      expect(codes(planResult(root, authority))).toContain(`adoption-authority-dirty ${authority}`);
+    });
+  });
+
   test("blocks managed cache drift and unsafe destination links", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');

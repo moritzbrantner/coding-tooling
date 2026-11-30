@@ -187,6 +187,8 @@ Each group has its own approval hash. The hash binds the group's exact changes (
 
 Convention groups also list `newEnforcement`: rules the group would start enforcing, their tool prerequisites (for example `oxlint-tsgolint` for type-aware rules), and a read-only count of current violations from running oxlint or builtin checks without fixes. Clippy and capability rules are described but not run. Missing tools and rules that would fail are review diagnostics. These counts are informative and are not part of the approval hash.
 
+`conventions.authority` reports whether the convention authority checkout is current against its upstream tracking branch, using only local refs (run `git fetch` there first; the plan never touches the network). A checkout behind or diverged from its upstream yields `adoption-authority-behind`, and uncommitted authority changes yield `adoption-authority-dirty`: REPO-018 requires adopting from the current authority, so update it before applying convention groups.
+
 A substantive `CLAUDE.md` next to an existing `AGENTS.md` is never overwritten. Its unique lines are reported for migration. Dirty or untracked instruction files and convention files are excluded until committed.
 
 ### Proposals
