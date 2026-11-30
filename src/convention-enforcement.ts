@@ -179,8 +179,12 @@ const ambientEnvironmentKeys = new Set([
   "TMP",
   "TMPDIR",
   "USER",
+  "PATHEXT",
   "USERNAME",
   "XDG_CACHE_HOME",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
 ]);
 
 function isAmbientEnvironmentKey(key: string): boolean {
@@ -324,7 +328,12 @@ export function conventionEnforcementExecutableRequirements(
   return requirements;
 }
 
-function executable(root: string, componentRoot: string, name: string): string | undefined {
+// Tools are named by package; the oxlint-tsgolint package installs its binary as `tsgolint`,
+// which is also the name oxlint resolves for type-aware rules.
+const toolExecutableNames: Record<string, string> = { "oxlint-tsgolint": "tsgolint" };
+
+function executable(root: string, componentRoot: string, tool: string): string | undefined {
+  const name = toolExecutableNames[tool] ?? tool;
   for (const directory of [componentRoot, root]) {
     const unix = join(directory, "node_modules", ".bin", name);
     if (existsSync(unix)) {

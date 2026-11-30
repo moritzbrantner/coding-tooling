@@ -874,6 +874,24 @@ describe("adoption enforcement preview", () => {
     });
   });
 
+  test("finds oxlint-tsgolint through its tsgolint binary", () => {
+    fixture((root, source) => {
+      enforcedFixture(root, source);
+      symlinkSync(
+        realpathSync(join(import.meta.dir, "../node_modules/.bin/tsgolint")),
+        join(root, "node_modules/.bin/tsgolint"),
+      );
+      const technology = (
+        planResult(root, source).data.groups as (Plan & {
+          newEnforcement: { ruleId: string; missingTools: string[] }[];
+        })[]
+      ).find((item) => item.id === "technology-conventions")!;
+      expect(technology.newEnforcement).toContainEqual(
+        expect.objectContaining({ ruleId: "TS-003", missingTools: [] }),
+      );
+    });
+  });
+
   test("enforcement honours the repository's oxlint ignore boundary", () => {
     fixture((root, source) => {
       enforcedFixture(root, source);
