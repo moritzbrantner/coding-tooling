@@ -219,6 +219,27 @@ describe("explicit repository adoption: conventions", () => {
     });
   });
 
+  test("names cache drift and a .gitignore that hides a locked file", () => {
+    fixture((root, source) => {
+      write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
+      expect(
+        conventionRegistryCommand("init", ["rust"], { root, conventionsRoot: source }).status,
+      ).toBe("passed");
+      write(root, ".gitignore", "index.md\n");
+      rmSync(join(root, ".conventions/index.md"));
+      commitAll(root);
+      const reason = String(
+        (
+          adoptionCommand("plan", { root, conventionsRoot: source }).data.conventions as {
+            reason: string;
+          }
+        ).reason,
+      );
+      expect(reason).toContain("index.md (missing)");
+      expect(reason).toContain(".gitignore hides .conventions/index.md");
+    });
+  });
+
   test("does not adopt into a symlinked convention cache", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
