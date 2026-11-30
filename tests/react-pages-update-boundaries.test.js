@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+import { projectAnalysis, parseAnalysisQuery } from "../site/analysis-query.js";
 import { analysisJson } from "../site/github-analysis.js";
 import { analyzeSnapshot, selectedReactSourceFiles } from "../site/preflight.js";
 import { selectReactSourceFilesByByteBudget } from "../site/remote-acquisition.js";
-import { projectAnalysis, parseAnalysisQuery } from "../site/analysis-query.js";
 
 const source = readFileSync(
   new URL("../fixtures/react-update-boundaries/violations.tsx", import.meta.url),

@@ -6,12 +6,12 @@ import {
   type ConvergenceRuleMode,
 } from "./convergence-rule-policy.ts";
 import { applyGeneratorPlan, type GeneratorApplyOptions } from "./generator-apply.ts";
-import { generatorCatalog, generatorCommand, type GeneratorPlan } from "./generators.ts";
 import {
   evaluateGeneratorPrerequisites,
   verifyGeneratorPostconditions,
   type CapabilityChecker,
 } from "./generator-verification.ts";
+import { generatorCatalog, generatorCommand, type GeneratorPlan } from "./generators.ts";
 import type { ResultEnvelope } from "./model.ts";
 
 export type GeneratorExecutionOptions = GeneratorApplyOptions & {

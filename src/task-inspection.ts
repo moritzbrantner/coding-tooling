@@ -1,14 +1,14 @@
 import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { resolveConventions } from "./conventions.ts";
 import { conventionModuleReferences } from "./convention-registry.ts";
+import { resolveConventions } from "./conventions.ts";
 import { declaredComponents, loadConfig } from "./core.ts";
 import { generatorCatalog } from "./generators.ts";
 import { defaultTiers, type Diagnostic, type ResultEnvelope } from "./model.ts";
 import { readRepositoryMetadata } from "./repository-metadata.ts";
-import { defaultSourceDependencyConfigPath, readSourceDependencyConfig } from "./source-deps.ts";
 import { relativePosix, walkFiles } from "./shared.ts";
+import { defaultSourceDependencyConfigPath, readSourceDependencyConfig } from "./source-deps.ts";
 import { containedTaskPath, selectTaskScope } from "./task-scope-selection.ts";
 
 export type TaskInspectionOptions = {

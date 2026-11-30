@@ -92,10 +92,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { daqCommand } from "../src/daq-cli.ts";
 import { resolveAtlasAnchors } from "../src/decision-atlas-anchors.ts";
 import { indexRepository } from "../src/decision-atlas-cli.ts";
 import { renderAtlasPreview } from "../src/decision-atlas-preview.ts";
-import { daqCommand } from "../src/daq-cli.ts";
 import { evidenceProgress, type AtlasIndex } from "../src/decision-atlas.ts";
 
 const repository = "moritzbrantner/execution-fixture";

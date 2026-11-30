@@ -1,7 +1,7 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { expectedEnvironmentFingerprint } from "../src/environment-fingerprint.ts";
 import { readSourceDependencyConfig } from "../src/source-deps.ts";

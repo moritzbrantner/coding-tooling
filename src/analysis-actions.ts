@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 
-import { analyzeProvider } from "./analysis.ts";
 import type { AnalysisAction, AnalysisFileReplacement } from "./analysis-model.ts";
+import { analyzeProvider } from "./analysis.ts";
 
 export const analysisActionIdPattern = /^CTA-[A-F0-9]{12}$/;
 

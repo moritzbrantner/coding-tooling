@@ -8,12 +8,12 @@ import {
   remoteValidationOutcome,
   structuralTestOutcome,
 } from "./evidence-model.js";
-import { resolveWorkspacePackages, workspaceToolchainConflict } from "./workspace-toolchain.js";
 import { collectGithubProjectManifestEvidence } from "./project-evidence.js";
 import {
   collectGithubProjectToolchainEvidence,
   projectToolchainOutcome,
 } from "./project-toolchain.js";
+import { resolveWorkspacePackages, workspaceToolchainConflict } from "./workspace-toolchain.js";
 
 const CONTEXT_FILES = new Set([
   ".coding-tooling.json",

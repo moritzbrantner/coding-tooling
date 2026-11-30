@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 // Acceptance for #313: Cargo source mode must patch git dependencies, not only crates-io.
 //
 // Pinned behaviour (independent acceptance, written before the implementation):
@@ -22,7 +23,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, test } from "bun:test";
 
 import { renderSourceDependencies, sourceDependencies } from "../src/source-deps.ts";
 

@@ -1,9 +1,8 @@
 import { existsSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, join, matchesGlob, relative, resolve } from "node:path";
 
-import { readJson, runCommand } from "./shared.ts";
-
 import type { Normalizer } from "./normalization.ts";
+import { readJson, runCommand } from "./shared.ts";
 
 export type NormalizationSelectionRequest =
   | { mode: "paths"; paths: string[]; cwd?: string }

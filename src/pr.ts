@@ -1,7 +1,7 @@
 import { runPlan } from "./core.ts";
-import { runSourceAwarePipeline } from "./source-aware-pipeline.ts";
 import { type Diagnostic, type ResultEnvelope, type ResultStatus } from "./model.ts";
 import { type CommandResult, runCommand } from "./shared.ts";
+import { runSourceAwarePipeline } from "./source-aware-pipeline.ts";
 
 type Runner = (command: string, args?: string[], cwd?: string, inherit?: boolean) => CommandResult;
 

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 
+import { csharpExplicitControlFlowFailures } from "./csharp-source-shape.ts";
 import {
   capabilities,
   type Capability,
@@ -18,7 +19,6 @@ import {
   type Diagnostic,
   type ResultStatus,
 } from "./model.ts";
-import { csharpExplicitControlFlowFailures } from "./csharp-source-shape.ts";
 import { rustSourceOrderingOutcome } from "./rust-source-ordering.ts";
 import { commandAvailable, findNearestFile, readJson, runCommand, walkFiles } from "./shared.ts";
 import { csharpMemberOrderingFailures, reactPropsAdjacencyFailures } from "./source-ordering.ts";

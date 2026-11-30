@@ -1,6 +1,4 @@
 import { analyzeFindingsCoverage, type FindingsCoverage } from "./expectation-coverage.ts";
-import { applyFindingVerificationEvidence } from "./finding-verification-evidence.ts";
-import { applyGeneratorPlan } from "./generator-apply.ts";
 import {
   createDetectorContext,
   expectationDescriptors,
@@ -29,6 +27,8 @@ import {
   type ReconciliationReport,
 } from "./expectation-model.ts";
 import type { DetectorContext, PackageInfo } from "./expectation-package-context.ts";
+import { applyFindingVerificationEvidence } from "./finding-verification-evidence.ts";
+import { applyGeneratorPlan } from "./generator-apply.ts";
 import type { GeneratorPlan } from "./generators.ts";
 
 export { expectationRegistry, loadExpectationConfig };

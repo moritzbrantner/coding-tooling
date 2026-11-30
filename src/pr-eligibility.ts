@@ -1,9 +1,9 @@
-import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import {
   repositoryMergeReadiness,
   type RepositoryMergeReadiness,
   type RepositoryMergeReadinessOptions,
 } from "./merge-readiness.ts";
+import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import {
   evaluatePullRequestMergeEligibility,
   type PullRequestCheckEvidence,

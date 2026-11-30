@@ -4,9 +4,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { runPlan } from "./core.ts";
 import { verifyEnvironmentFingerprint } from "./environment-verification.ts";
 import { type Diagnostic, type ResultEnvelope, type ResultStatus } from "./model.ts";
+import { walkFiles } from "./shared.ts";
 import { sourceDependencies } from "./source-deps.ts";
 import { verifySourceDependencyGraph } from "./source-graph.ts";
-import { walkFiles } from "./shared.ts";
 
 type PipelineRunner = typeof runPlan;
 type SourceDependenciesRunner = typeof sourceDependencies;

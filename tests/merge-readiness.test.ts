@@ -1,8 +1,8 @@
+import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 import { fleetMergeReadiness } from "../src/merge-readiness.ts";

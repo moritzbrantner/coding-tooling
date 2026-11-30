@@ -8,13 +8,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 import { resolveConventions } from "../src/conventions.ts";
+import { runCommand, walkFiles } from "../src/shared.ts";
 import { inspectTaskContext } from "../src/task-inspection.ts";
 import { validateTaskKnowledge, type TaskKnowledge } from "../src/task-knowledge-declarations.ts";
-import { runCommand, walkFiles } from "../src/shared.ts";
 
 const roots: string[] = [];
 afterEach(() => {

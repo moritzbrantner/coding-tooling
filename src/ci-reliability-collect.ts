@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { stripVTControlCharacters } from "node:util";
 
+import type { GitHubApi } from "./ci-durations.ts";
 import {
   describeFailure,
   failedStepLines,
@@ -9,7 +10,6 @@ import {
   type FailureDescription,
   type LogAccess,
 } from "./ci-reliability-attribution.ts";
-import type { GitHubApi } from "./ci-durations.ts";
 
 /** Returns a GitHub REST response body as text (job logs are not JSON). */
 export type GitHubTextApi = (path: string) => string;

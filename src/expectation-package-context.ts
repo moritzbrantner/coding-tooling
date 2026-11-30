@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
-import { analyzeProvider } from "./analysis.ts";
 import type { AnalysisProviderResult } from "./analysis-model.ts";
+import { analyzeProvider } from "./analysis.ts";
 import { readJson, relativePosix, walkFiles } from "./shared.ts";
 
 export type PackageManifest = {

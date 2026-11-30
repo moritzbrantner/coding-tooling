@@ -9,13 +9,13 @@ import {
   type ConvergenceRuleMode,
 } from "./convergence-rule-policy.ts";
 import { discoverComponents, loadConfig } from "./core.ts";
+import type { Capability, Component, ResultEnvelope, ResultStatus } from "./model.ts";
 import {
   restageNormalizedFiles,
   scopeNormalizers,
   selectNormalizationFiles,
   type NormalizationSelectionRequest,
 } from "./normalization-selection.ts";
-import type { Capability, Component, ResultEnvelope, ResultStatus } from "./model.ts";
 import { readJson, relativePosix, runCommand, walkFiles, type CommandResult } from "./shared.ts";
 
 type NormalizationCapability = Extract<Capability, "format:check" | "lint">;

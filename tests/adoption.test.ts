@@ -12,9 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
-import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
 import { digest } from "../src/adoption-instructions.ts";
+import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
+import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
 import type { ResultStatus } from "../src/model.ts";
 import { runCommand } from "../src/shared.ts";

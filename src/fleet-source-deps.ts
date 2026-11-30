@@ -4,17 +4,17 @@ import { basename, join, relative, resolve } from "node:path";
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import { reconcileTextFile, reconciliationChanged } from "./reconciliation.ts";
 import {
+  canonicalGitRepository as canonicalRepository,
+  type CommandResult,
+  runCommand,
+} from "./shared.ts";
+import {
   defaultSourceDependencyConfigPath,
   readSourceDependencyConfig,
   type CargoSourcePatch,
   type LoadedSourceDependencyConfig,
 } from "./source-deps.ts";
 import { verifySourceDependencyGraph } from "./source-graph.ts";
-import {
-  canonicalGitRepository as canonicalRepository,
-  type CommandResult,
-  runCommand,
-} from "./shared.ts";
 
 type Runner = (command: string, args?: string[], cwd?: string, inherit?: boolean) => CommandResult;
 

@@ -23,13 +23,13 @@ import { foundationAudit } from "./foundation-audit.ts";
 import { fleetMergeReadiness } from "./merge-readiness.ts";
 import type { ResultStatus } from "./model.ts";
 import { activatePullRequestAutoMerge } from "./pr-auto-merge.ts";
-import type { MergeMethod } from "./pr.ts";
 import { pullRequestMergeEligibility } from "./pr-eligibility.ts";
+import type { MergeMethod } from "./pr.ts";
 import { publicContractCommand } from "./public-contract.ts";
 import { remediationPlanCommand } from "./remediation-plan.ts";
+import { repositoryEvidenceCommand } from "./repository-evidence.ts";
 import { fleetAudit, repositoryMetadataCommand } from "./repository-metadata.ts";
 import { repositoryProgressScoreCommand } from "./repository-progress-score.ts";
-import { repositoryEvidenceCommand } from "./repository-evidence.ts";
 import { repositoryRoot } from "./shared.ts";
 import { workflowProfileAudit } from "./workflow-profile-audit.ts";
 

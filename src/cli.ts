@@ -3,17 +3,17 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { adoptionCommand } from "./adoption.ts";
 import { adoptionPortfolio } from "./adoption-portfolio.ts";
+import { adoptionCommand } from "./adoption.ts";
 import { agentCapabilitiesCommand } from "./agent-capabilities.ts";
 import { agentEvalsCommand } from "./agent-evals.ts";
 import { bootstrapRepository } from "./bootstrap.ts";
 import { conformanceReport } from "./conformance.ts";
 import { conventionRegistryCommand } from "./convention-registry.ts";
 import { resolveConventions } from "./conventions.ts";
-import { convergeRepository } from "./convergence.ts";
 import { convergenceRuleModes, type ConvergenceRuleMode } from "./convergence-rule-policy.ts";
 import { convergenceRulesCommand } from "./convergence-rules.ts";
+import { convergeRepository } from "./convergence.ts";
 import { affected, check, doctor, inspect, planEnvelope, runPlan, writeReport } from "./core.ts";
 import { auditDependencies } from "./dependency-audit.ts";
 import { inspectDependencies } from "./dependency-inspection.ts";

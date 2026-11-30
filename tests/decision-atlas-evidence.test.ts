@@ -68,10 +68,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { daqCommand } from "../src/daq-cli.ts";
-import { indexRepository } from "../src/decision-atlas-cli.ts";
-import { buildAtlasIndex, validateAtlasIndex, type AtlasIndex } from "../src/decision-atlas.ts";
-import { renderAtlasPreview } from "../src/decision-atlas-preview.ts";
 import { queryDecisionAtlas } from "../src/daq.ts";
+import { indexRepository } from "../src/decision-atlas-cli.ts";
+import { renderAtlasPreview } from "../src/decision-atlas-preview.ts";
+import { buildAtlasIndex, validateAtlasIndex, type AtlasIndex } from "../src/decision-atlas.ts";
 
 const repository = "moritzbrantner/evidence-fixture";
 const revision = "b".repeat(40);

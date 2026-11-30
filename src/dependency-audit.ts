@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type { ResultEnvelope } from "./model.ts";
-import { readSourceDependencyConfig } from "./source-deps.ts";
 import { relativePosix } from "./shared.ts";
+import { readSourceDependencyConfig } from "./source-deps.ts";
 
 export type ArchitectureLayer = "foundation" | "domain" | "adapter" | "application" | "tooling";
 export type DependencyRelation = "foundation" | "capability" | "adapter" | "tooling" | "optional";

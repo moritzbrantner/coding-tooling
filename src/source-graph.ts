@@ -3,16 +3,16 @@ import { join, resolve } from "node:path";
 
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import {
+  canonicalGitRepository as canonicalRepository,
+  type CommandResult,
+  runCommand,
+} from "./shared.ts";
+import {
   defaultSourceDependencyConfigPath,
   type LoadedSourceDependencyConfig,
   readSourceDependencyConfig,
   type SourceRepository,
 } from "./source-deps.ts";
-import {
-  canonicalGitRepository as canonicalRepository,
-  type CommandResult,
-  runCommand,
-} from "./shared.ts";
 
 type Runner = (command: string, args?: string[], cwd?: string, inherit?: boolean) => CommandResult;
 

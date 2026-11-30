@@ -1,5 +1,5 @@
-import { failureCategories } from "./ci-reliability-attribution.ts";
 import { formatSeconds } from "./ci-durations.ts";
+import { failureCategories } from "./ci-reliability-attribution.ts";
 import type { CiReliabilityData, FirstAttemptRate } from "./ci-reliability.ts";
 
 const percent = ({ successes, denominator, rate }: FirstAttemptRate) =>

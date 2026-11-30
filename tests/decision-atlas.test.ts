@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { indexRepository } from "../src/decision-atlas-cli.ts";
-import { buildAtlasIndex, validateAtlasIndex, type AtlasIndex } from "../src/decision-atlas.ts";
 import { renderAtlasPreview } from "../src/decision-atlas-preview.ts";
+import { buildAtlasIndex, validateAtlasIndex, type AtlasIndex } from "../src/decision-atlas.ts";
 
 const revision = "a".repeat(40);
 const repo = "moritzbrantner/my-farm";

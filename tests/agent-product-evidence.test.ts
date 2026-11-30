@@ -17,8 +17,8 @@ import {
   TASK_PACKET_VERSION,
   type TaskPacket,
 } from "../src/agent-work.ts";
-import { collectTestDiscoveryEvidence } from "../src/test-discovery-evidence.ts";
 import { SOURCE_REVISION_ENV, SOURCE_ROOT_ENV } from "../src/source-context.ts";
+import { collectTestDiscoveryEvidence } from "../src/test-discovery-evidence.ts";
 
 const roots: string[] = [];
 const sha = "0123456789abcdef0123456789abcdef01234567";

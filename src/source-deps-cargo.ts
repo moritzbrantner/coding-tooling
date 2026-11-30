@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
+
 import { TOML } from "bun";
 
 import { canonicalGitRepository } from "./shared.ts";

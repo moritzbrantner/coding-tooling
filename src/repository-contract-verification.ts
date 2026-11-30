@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { fleetAuthorityGraph, parseAuthorityBoundaries } from "./fleet-authority-graph.ts";
 import type { Diagnostic, ResultEnvelope, ResultStatus } from "./model.ts";

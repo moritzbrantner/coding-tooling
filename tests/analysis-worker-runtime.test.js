@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));

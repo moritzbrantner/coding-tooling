@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+
 import type * as Ts from "@typescript/typescript6";
 
 const require = createRequire(import.meta.url);

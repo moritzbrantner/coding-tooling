@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve } from "node:path";
 
 import { cargoComponentManifestPaths, discoverComponents } from "./core.ts";
-import type { DetectorContext } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { DetectorContext } from "./expectation-package-context.ts";
 import {
   cargoPackageName,
   cargoPackageString,

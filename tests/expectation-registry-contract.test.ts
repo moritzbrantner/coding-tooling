@@ -7,7 +7,6 @@ import {
   dotNetAssignabilityFindings,
   typeScriptAssignabilityFindings,
 } from "../src/expectation-analysis-detector.ts";
-import { type DetectorContext, createDetectorContext } from "../src/expectation-package-context.ts";
 import type { RawFinding } from "../src/expectation-detector-types.ts";
 import { expectationDescriptors, expectationRegistry } from "../src/expectation-detectors.ts";
 import {
@@ -19,6 +18,7 @@ import {
 } from "../src/expectation-gap-detectors.ts";
 import { mobileAnalysisOrchestrationFindings } from "../src/expectation-mobile-analysis-detector.ts";
 import { duplicateValues, semanticFindingId } from "../src/expectation-model.ts";
+import { type DetectorContext, createDetectorContext } from "../src/expectation-package-context.ts";
 import {
   consumerVerificationDependencyFindings,
   missingAggregateCheckFindings,
@@ -29,13 +29,13 @@ import {
 import { missingCargoTargetPathFindings } from "../src/expectation-rust-detector.ts";
 import { missingRustTestFindings } from "../src/expectation-rust-test-detector.ts";
 import {
-  disabledTestCaseFindings,
-  focusedTestCaseFindings,
-} from "../src/expectation-test-state-detector.ts";
-import {
   missingJavaScriptTestFindings,
   missingTestFindings,
 } from "../src/expectation-test-detector.ts";
+import {
+  disabledTestCaseFindings,
+  focusedTestCaseFindings,
+} from "../src/expectation-test-state-detector.ts";
 
 const roots: string[] = [];
 

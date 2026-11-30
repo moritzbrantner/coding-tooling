@@ -15,8 +15,8 @@ import { basename, dirname, join, posix } from "node:path";
 import { Glob, TOML } from "bun";
 
 import { applyConventionConfigurations } from "./convention-config.ts";
-import { validateConvergenceRuleConfig } from "./convergence-rule-policy.ts";
 import { conventionRequiredCapabilities, runConventionChecks } from "./convention-enforcement.ts";
+import { validateConvergenceRuleConfig } from "./convergence-rule-policy.ts";
 import {
   capabilities,
   defaultTiers,
@@ -36,9 +36,9 @@ import {
   runCommand,
   walkFiles,
 } from "./shared.ts";
+import { validateTaskKnowledge } from "./task-knowledge-declarations.ts";
 import { collectTestDiscoveryEvidence, reconcileTestScope } from "./test-discovery-evidence.ts";
 import { collectTestExecutionEvidence } from "./test-execution-evidence.ts";
-import { validateTaskKnowledge } from "./task-knowledge-declarations.ts";
 
 type PackageManifest = {
   name?: string;

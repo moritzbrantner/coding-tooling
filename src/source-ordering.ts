@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extname, join, relative } from "node:path";
+
 import type * as Ts from "@typescript/typescript6";
 
 import type { Component } from "./model.ts";

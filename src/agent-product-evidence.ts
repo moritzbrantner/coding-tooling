@@ -6,8 +6,8 @@ import ts from "@typescript/typescript6";
 import { declaredComponents } from "./core.ts";
 import { type Capability, capabilities, type Diagnostic } from "./model.ts";
 import { type CommandResult, runCommand } from "./shared.ts";
-import { containedTaskPath } from "./task-scope-selection.ts";
 import { portableTaskPath } from "./task-knowledge-declarations.ts";
+import { containedTaskPath } from "./task-scope-selection.ts";
 import { collectTestDiscoveryEvidence } from "./test-discovery-evidence.ts";
 import { isTestCapability } from "./test-execution-evidence.ts";
 

@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { analyzeExpectations, findingsCommand } from "../src/expectations.ts";
 import type { FindingsCoverage } from "../src/expectation-coverage.ts";
 import { rustTestSurfaces } from "../src/expectation-rust-test-detector.ts";
+import { analyzeExpectations, findingsCommand } from "../src/expectations.ts";
 
 const roots: string[] = [];
 

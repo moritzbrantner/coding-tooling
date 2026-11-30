@@ -17,14 +17,14 @@ import {
   type InstructionInventory,
 } from "./adoption-instructions.ts";
 import { repositoryFoundationRecommendation } from "./bootstrap.ts";
-import { prepareConventionAdoption } from "./convention-registry.ts";
-import { resolveConventions } from "./conventions.ts";
-import { declaredComponents, loadConfig, runPlan } from "./core.ts";
 import {
   installedEnforcementRuleIds,
   previewConventionEnforcement,
   type EnforcementPreview,
 } from "./convention-enforcement.ts";
+import { prepareConventionAdoption } from "./convention-registry.ts";
+import { resolveConventions } from "./conventions.ts";
+import { declaredComponents, loadConfig, runPlan } from "./core.ts";
 import { foundationAudit } from "./foundation-audit.ts";
 import type {
   Component,

@@ -3,6 +3,10 @@ import { resolve } from "node:path";
 
 import type { ResultStatus } from "./model.ts";
 import {
+  repositoryScoreDefinition,
+  type RepositoryScoreDefinition,
+} from "./repository-score-definition.ts";
+import {
   repositoryScoreCommand as structuralRepositoryScoreCommand,
   type RepositoryAuditScore,
   type RepositoryCategoryScore,
@@ -10,10 +14,6 @@ import {
   type RepositoryScoreDocument as StructuralScoreDocument,
   type RepositoryScoreRating,
 } from "./repository-score.ts";
-import {
-  repositoryScoreDefinition,
-  type RepositoryScoreDefinition,
-} from "./repository-score-definition.ts";
 
 export const REPOSITORY_SCORE_PROFILE_VERSION =
   "coding-tooling/repository-score-profile/v1" as const;

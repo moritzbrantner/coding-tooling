@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { resolveRepo, stats, type DurationStats, type GitHubApi } from "./ci-durations.ts";
 import {
   attributeFailure,
   failureCategories,
@@ -25,7 +26,6 @@ import {
   type CoverageWarning,
   type GitHubTextApi,
 } from "./ci-reliability-collect.ts";
-import { resolveRepo, stats, type DurationStats, type GitHubApi } from "./ci-durations.ts";
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 
 export const ciReliabilitySchemaVersion = "coding-tooling/ci-reliability/v1";

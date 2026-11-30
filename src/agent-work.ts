@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
-import { check, declaredComponents } from "./core.ts";
 import {
   normalizeProductAcceptance,
   selectMergeVerification,
@@ -10,6 +9,7 @@ import {
   type ProductAcceptance,
   type MergeVerificationDecision,
 } from "./agent-product-evidence.ts";
+import { check, declaredComponents } from "./core.ts";
 import { expectedEnvironmentFingerprint } from "./environment-fingerprint.ts";
 import { findingsCommand } from "./expectations.ts";
 import { parseAuthorityBoundaries } from "./fleet-authority-graph.ts";
@@ -20,12 +20,6 @@ import {
   type ResultStatus,
   capabilities,
 } from "./model.ts";
-import { collectTestDiscoveryEvidence, isolatedTestCommand } from "./test-discovery-evidence.ts";
-import {
-  collectTestExecutionEvidence,
-  isTestCapability,
-  resolveTestRunner,
-} from "./test-execution-evidence.ts";
 import { remediationPlanCommand } from "./remediation-plan.ts";
 import {
   forbiddenAuthorityClaims,
@@ -34,6 +28,12 @@ import {
 import { readRepositoryMetadata } from "./repository-metadata.ts";
 import { type CommandResult, runCommand } from "./shared.ts";
 import { sourceRevision } from "./source-context.ts";
+import { collectTestDiscoveryEvidence, isolatedTestCommand } from "./test-discovery-evidence.ts";
+import {
+  collectTestExecutionEvidence,
+  isTestCapability,
+  resolveTestRunner,
+} from "./test-execution-evidence.ts";
 
 export const TASK_PACKET_VERSION = "coding-tooling/task-packet/v1" as const;
 export const AGENT_VERIFICATION_VERSION = "coding-tooling/agent-verification/v1" as const;

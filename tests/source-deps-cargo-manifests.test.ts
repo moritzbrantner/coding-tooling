@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -10,14 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, test } from "bun:test";
 
-import { renderSourceDependencies, sourceDependencies } from "../src/source-deps.ts";
 import {
   cargoDependencyDeclarations,
   globSegment,
   workspaceLockfile,
 } from "../src/source-deps-cargo.ts";
+import { renderSourceDependencies, sourceDependencies } from "../src/source-deps.ts";
 
 const URL = "https://github.com/example/nlp-stack";
 

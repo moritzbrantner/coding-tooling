@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
-import { readSourceDependencyConfig } from "./source-deps.ts";
 import { relativePosix, walkFiles } from "./shared.ts";
+import { readSourceDependencyConfig } from "./source-deps.ts";
 
 export type EnvironmentFingerprintProfile = "default" | "source-development";
 

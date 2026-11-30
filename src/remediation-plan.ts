@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { analyzeProvider } from "./analysis.ts";
 import type { AnalysisDiagnostic } from "./analysis-model.ts";
+import { analyzeProvider } from "./analysis.ts";
 import {
   convergenceRuleModeForPlanning,
   scaffoldRuleId,

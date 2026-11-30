@@ -3,11 +3,6 @@ import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import {
-  crossRepositoryAnchorPrefix,
-  type AtlasAnchor,
-  type AtlasIndex,
-} from "./decision-atlas.ts";
-import {
   loadCaseReports,
   runAnchoredTest,
   selectReportExecution,
@@ -15,6 +10,11 @@ import {
   type CaseReports,
   type RevisionHistory,
 } from "./decision-atlas-execution.ts";
+import {
+  crossRepositoryAnchorPrefix,
+  type AtlasAnchor,
+  type AtlasIndex,
+} from "./decision-atlas.ts";
 import { rustDeclarations, type RustItemsResult } from "./rust-items.ts";
 import {
   matchTypeScriptSymbol,

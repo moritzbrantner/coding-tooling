@@ -1,6 +1,6 @@
 import { analysisErrorMessage, analysisMessage } from "../analysis-message.js";
-import { analysisApiEnvelope, apiErrorEnvelope, envelopeRequested } from "../api-envelope.js";
 import { analysisQueryJson } from "../analysis-query.js";
+import { analysisApiEnvelope, apiErrorEnvelope, envelopeRequested } from "../api-envelope.js";
 
 const started = Date.now();
 const target = document.querySelector("#analysis");

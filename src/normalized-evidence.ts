@@ -1,8 +1,6 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { discoverComponents } from "./core.ts";
-import { relativePosix, walkFiles } from "./shared.ts";
 import { createPackageEvidence, type PackageEvidenceV1 } from "../site/evidence-model.js";
 import {
   createProjectManifestEvidence,
@@ -13,6 +11,8 @@ import {
   projectToolchainPaths,
   type ProjectToolchainEvidenceV1,
 } from "../site/project-toolchain.js";
+import { discoverComponents } from "./core.ts";
+import { relativePosix, walkFiles } from "./shared.ts";
 
 type PackageManifest = {
   name?: string;

@@ -1,8 +1,8 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
-import { adoptionState } from "./adoption.ts";
 import { sortedUnique } from "./adoption-instructions.ts";
+import { adoptionState } from "./adoption.ts";
 import { repositoryDirectories } from "./fleet-authority-graph.ts";
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 

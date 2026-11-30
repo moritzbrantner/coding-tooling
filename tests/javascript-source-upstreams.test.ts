@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 // Acceptance for #308: a JavaScript distribution-wrapper package whose build consumes a declared
 // exact-revision local upstream checkout (the nlp-stack-wasm ← nlp-stack case).
 //
@@ -16,7 +17,6 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { sourceDependencies } from "../src/source-deps.ts";
 import { verifySourceDependencyGraph } from "../src/source-graph.ts";

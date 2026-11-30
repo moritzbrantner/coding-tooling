@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { renderAtlasPreview } from "./decision-atlas-preview.ts";
 import {
   buildAtlasIndex,
   supportedAtlasIndexSchemaVersions,
@@ -10,7 +11,6 @@ import {
   type AtlasIndex,
   type AtlasSource,
 } from "./decision-atlas.ts";
-import { renderAtlasPreview } from "./decision-atlas-preview.ts";
 
 const maxBytes = 2 * 1024 * 1024;
 const formats = new Set<AtlasFormat>(["my-farm-tree", "numbered-list"]);

@@ -1,5 +1,6 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+
 import { Glob, TOML } from "bun";
 
 import type { Capability } from "./model.ts";

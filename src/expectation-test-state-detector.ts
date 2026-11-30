@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
-import type { DetectorContext } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { DetectorContext } from "./expectation-package-context.ts";
 import { relativePosix } from "./shared.ts";
 
 type TestState = "focused" | "disabled";

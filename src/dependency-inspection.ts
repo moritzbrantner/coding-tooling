@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+
 import { TOML } from "bun";
 
 import { discoverComponents, loadConfig } from "./core.ts";

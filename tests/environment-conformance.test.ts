@@ -1,10 +1,10 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
-import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 import { repositoryEnvironmentConformance } from "../src/environment-conformance.ts";
+import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 
 function repository(packageManager?: string): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-environment-"));

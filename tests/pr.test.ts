@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { integratePullRequest, summarizeChecks } from "../src/pr.ts";
 import { type ResultEnvelope } from "../src/model.ts";
+import { integratePullRequest, summarizeChecks } from "../src/pr.ts";
 import { type CommandResult } from "../src/shared.ts";
 
 const headSha = "1111111111111111111111111111111111111111";

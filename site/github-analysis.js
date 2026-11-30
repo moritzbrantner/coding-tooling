@@ -1,11 +1,12 @@
 import { analysisKpisJson } from "./analysis-kpis.js";
-import { resolveRequestedRevision } from "./github-revision.js";
 import { applyExecutionEvidence } from "./execution-evidence.js";
+import { resolveRequestedRevision } from "./github-revision.js";
 import { applyHostedMergePolicy } from "./hosted-merge-policy.js";
 import {
   declaredMergeAuthorityEvidence,
   mergeAuthorityConsistency,
 } from "./merge-authority-evidence.js";
+import { analyzeSnapshot, parseRepositoryReference, selectedWorkflowFiles } from "./preflight.js";
 import {
   DEFAULT_REMOTE_FETCH_CONCURRENCY,
   mapWithConcurrency,
@@ -14,7 +15,6 @@ import {
   selectRustSourceFilesByByteBudget,
 } from "./remote-acquisition.js";
 import { discoverReusableWorkflowCalls } from "./reusable-workflow.js";
-import { analyzeSnapshot, parseRepositoryReference, selectedWorkflowFiles } from "./preflight.js";
 
 const DEFAULT_REUSABLE_WORKFLOW_LIMIT = 8;
 const DEFAULT_REUSABLE_WORKFLOW_BYTE_BUDGET = 256 * 1024;

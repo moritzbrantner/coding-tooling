@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { convergeRepository } from "../src/convergence.ts";
 import { convergenceRulesCommand } from "../src/convergence-rules.ts";
+import { convergeRepository } from "../src/convergence.ts";
 import { findingsCommand, scaffoldFinding, type Finding } from "../src/expectations.ts";
 import { executeGeneratorCommand } from "../src/generator-execution.ts";
 import { normalizeRepository, planNormalization } from "../src/normalization.ts";

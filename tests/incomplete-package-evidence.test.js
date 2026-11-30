@@ -1,14 +1,15 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
+
+import { canonicalPackageCapabilityOutcomes } from "../site/evidence-model.js";
+import { analyzeSnapshot } from "../site/preflight.js";
+import { discoverComponents } from "../src/core.ts";
 import {
   collectLocalPackageEvidence,
   collectLocalProjectManifestEvidence,
 } from "../src/normalized-evidence.ts";
-import { discoverComponents } from "../src/core.ts";
-import { canonicalPackageCapabilityOutcomes } from "../site/evidence-model.js";
-import { analyzeSnapshot } from "../site/preflight.js";
 
 const roots = [];
 afterEach(() => {

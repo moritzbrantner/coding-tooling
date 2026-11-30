@@ -3,8 +3,8 @@ import { basename, resolve } from "node:path";
 
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import { openPullRequestReconciliation } from "./open-pr-reconciliation.ts";
-import { readRepositoryMetadata } from "./repository-metadata.ts";
 import { remediationPlanCommand } from "./remediation-plan.ts";
+import { readRepositoryMetadata } from "./repository-metadata.ts";
 import { relativePosix, type CommandResult, runCommand, walkFiles } from "./shared.ts";
 
 export type NextSliceKind =

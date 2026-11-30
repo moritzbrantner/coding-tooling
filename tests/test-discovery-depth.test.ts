@@ -1,14 +1,14 @@
+import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, test } from "bun:test";
 
+import type { CommandResult } from "../src/shared.ts";
 import {
   collectTestDiscoveryEvidence,
   reconcileTestScope,
 } from "../src/test-discovery-evidence.ts";
 import { collectTestExecutionEvidence } from "../src/test-execution-evidence.ts";
-import type { CommandResult } from "../src/shared.ts";
 
 const roots: string[] = [];
 

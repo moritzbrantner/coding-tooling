@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
-import type { DetectorContext } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { DetectorContext } from "./expectation-package-context.ts";
 import { relativePosix, walkFiles } from "./shared.ts";
 
 const pagesDeploymentPattern =

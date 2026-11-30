@@ -4,22 +4,26 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { agentSummaryCommand } from "./agent-summary.ts";
-import { decisionAtlasCommand } from "./decision-atlas-cli.ts";
-import { daqCommand } from "./daq-cli.ts";
 import { agentHandoffCommand, agentVerificationCommand, taskPacketCommand } from "./agent-work.ts";
+import { ciDurations, formatCiDurations } from "./ci-durations.ts";
+import { formatCiReliability } from "./ci-reliability-format.ts";
+import { ciReliability } from "./ci-reliability.ts";
 import { writeReport } from "./core.ts";
+import { daqCommand } from "./daq-cli.ts";
+import { decisionAtlasCommand } from "./decision-atlas-cli.ts";
 import { entryMain } from "./entry.ts";
 import { fleetAuthorityGraph } from "./fleet-authority-graph.ts";
 import { fleetRenovateReport } from "./fleet-renovate.ts";
 import { reconcileFleetSourceDependencies } from "./fleet-source-deps.ts";
+import { formatHotspots, hotspotEvidence } from "./hotspots.ts";
 import type { ResultEnvelope } from "./model.ts";
+import { nextSliceCommand } from "./next-slice.ts";
+import { performanceAcceptance } from "./performance-acceptance.ts";
 import {
   formatPerformanceApplicability,
   performanceApplicability,
   fleetPerformanceApplicability,
 } from "./performance-applicability.ts";
-import { nextSliceCommand } from "./next-slice.ts";
-import { performanceAcceptance } from "./performance-acceptance.ts";
 import { performanceHistory } from "./performance-history.ts";
 import { pullRequestIntegrationReceipt } from "./pr-integration-receipt.ts";
 import {
@@ -27,15 +31,11 @@ import {
   repositoryContractCommand,
 } from "./repository-contract-verification.ts";
 import { repositoryRoot } from "./shared.ts";
-import { formatHotspots, hotspotEvidence } from "./hotspots.ts";
-import { ciDurations, formatCiDurations } from "./ci-durations.ts";
-import { ciReliability } from "./ci-reliability.ts";
-import { formatCiReliability } from "./ci-reliability-format.ts";
 import { formatSizeEvidence, sizeEvidence } from "./size-evidence.ts";
-import { formatWorkComplexity, workComplexityEvidence } from "./work-complexity.ts";
-import { workContractBindings } from "./work-contract-bindings.ts";
 import { sourceDependencies } from "./source-deps.ts";
 import { verifySourceDependencyGraph } from "./source-graph.ts";
+import { formatWorkComplexity, workComplexityEvidence } from "./work-complexity.ts";
+import { workContractBindings } from "./work-contract-bindings.ts";
 
 function option(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(`--${name}`);

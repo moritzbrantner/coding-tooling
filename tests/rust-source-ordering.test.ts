@@ -1,7 +1,7 @@
+import { test, expect } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test, expect } from "bun:test";
 
 import { runConventionChecks } from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";

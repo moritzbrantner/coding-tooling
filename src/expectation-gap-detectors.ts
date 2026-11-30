@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 
 import { loadConfig } from "./core.ts";
-import { performanceContractValidationError } from "./performance-contract.ts";
-import type { DetectorContext, PackageInfo } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { DetectorContext, PackageInfo } from "./expectation-package-context.ts";
+import { performanceContractValidationError } from "./performance-contract.ts";
 import { readJson, relativePosix, walkFiles } from "./shared.ts";
 
 const sourceExtensions = new Set([

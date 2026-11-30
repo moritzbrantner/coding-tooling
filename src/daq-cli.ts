@@ -5,16 +5,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { queryDecisionAtlas, type DaqAction, type DaqKind, type DaqResult } from "./daq.ts";
 import { resolveAtlasAnchors, type AnchorResolution } from "./decision-atlas-anchors.ts";
-import { executionText } from "./decision-atlas-execution.ts";
 import { indexRepository } from "./decision-atlas-cli.ts";
+import { executionText } from "./decision-atlas-execution.ts";
 import {
   supportedAtlasIndexSchemaVersions,
   validateAtlasIndex,
   type AtlasFormat,
   type AtlasIndex,
 } from "./decision-atlas.ts";
-import { queryDecisionAtlas, type DaqAction, type DaqKind, type DaqResult } from "./daq.ts";
 
 const usage = [
   "Usage: daq get <id> [--root <checkout> | --index <index.json>]",

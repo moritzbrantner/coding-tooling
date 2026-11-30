@@ -1,15 +1,15 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
 
+import type { CommandResult } from "../src/shared.ts";
 import {
   collectTestDiscoveryEvidence,
   isolatedTestCommand,
   reconcileTestScope,
 } from "../src/test-discovery-evidence.ts";
 import { collectTestExecutionEvidence } from "../src/test-execution-evidence.ts";
-import type { CommandResult } from "../src/shared.ts";
 
 const roots: string[] = [];
 
