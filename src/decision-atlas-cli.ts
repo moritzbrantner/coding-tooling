@@ -38,7 +38,7 @@ function sourcePaths(root: string, relativeSource: string): string[] {
   return [relativeSource];
 }
 
-export interface AtlasCommandOptions {
+export type AtlasCommandOptions = {
   root: string;
   repository: string;
   source: string;
@@ -47,7 +47,7 @@ export interface AtlasCommandOptions {
   output?: string;
   previous?: string;
   minDecisions?: number;
-}
+};
 
 export function indexRepository(options: AtlasCommandOptions): AtlasIndex {
   const root = resolve(options.root);

@@ -739,9 +739,19 @@ export function prepareConventionAdoption(
         sourceRevision: snapshot.sourceRevision,
         changes,
       };
+      const enforcement = [...snapshot.files]
+        .filter(([path]) => path.endsWith(".json"))
+        .flatMap(([, content]) => {
+          try {
+            return [JSON.parse(content) as unknown];
+          } catch {
+            return [];
+          }
+        });
       return [
         {
           preview,
+          enforcement,
           apply: () => {
             if (
               adoptionFileHash(manifestPath) !== manifestHash ||

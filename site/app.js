@@ -16,7 +16,7 @@ let controller;
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  void run(input.value);
+  run(input.value).catch((error) => console.error(error));
 });
 
 const searchParams = new URL(location.href).searchParams;
@@ -24,10 +24,12 @@ const initial = searchParams.get("repo");
 const initialRef = searchParams.get("ref");
 if (initial) {
   input.value = initial;
-  void run(initial, initialRef);
+  run(initial, initialRef).catch((error) => console.error(error));
 } else {
   discovery.hidden = false;
-  void loadDiscovery(searchParams.get("owner") ?? DEFAULT_DISCOVERY_OWNER);
+  loadDiscovery(searchParams.get("owner") ?? DEFAULT_DISCOVERY_OWNER).catch((error) =>
+    console.error(error),
+  );
 }
 
 async function loadDiscovery(owner) {
@@ -41,7 +43,7 @@ async function loadDiscovery(owner) {
 
     if (result.summary.suggestedRepository) {
       nextWork.hidden = false;
-      void loadNextWork(result.summary.suggestedRepository);
+      loadNextWork(result.summary.suggestedRepository).catch((error) => console.error(error));
     } else {
       nextWork.hidden = true;
     }
@@ -125,7 +127,7 @@ function repositoryCandidate(candidate, suggested) {
   button.textContent = "Analyze repository";
   button.addEventListener("click", () => {
     input.value = candidate.fullName;
-    void run(candidate.fullName);
+    run(candidate.fullName).catch((error) => console.error(error));
   });
 
   article.append(label, heading, description, evidence, signals, button);

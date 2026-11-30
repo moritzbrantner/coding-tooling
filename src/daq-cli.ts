@@ -30,10 +30,10 @@ const usage = [
   "         results are deterministic, read-only, and limited to 12 entries.",
 ].join("\n");
 
-interface DaqIo {
+type DaqIo = {
   write: (text: string) => void;
   error: (text: string) => void;
-}
+};
 
 const stdio: DaqIo = {
   write: (text) => process.stdout.write(text),

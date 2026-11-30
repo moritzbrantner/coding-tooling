@@ -14,6 +14,7 @@ This file contains repository-specific guidance for coding agents working in `co
 - Treat `fixtures/` as test data, not production components or repository toolchains.
 - Keep the GitHub Pages preflight conservative and structural; it must not imply behavioral correctness, security, coverage, or runtime-performance guarantees.
 - Keep local CLI analysis authoritative for conformance, findings, environment verification, validation execution, and mutations.
+- Consequential architectural decisions live in [`docs/adr/`](docs/adr/) (artifact size evidence, controlled performance runner); read the relevant ADR before changing those subsystems.
 
 ## Authority boundaries
 

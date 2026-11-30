@@ -6,17 +6,17 @@ export type AtlasFormat = "my-farm-tree" | "numbered-list";
 export type AtlasEntryKind = "decision" | "question";
 export type AtlasDecisionStatus = "accepted" | "recorded" | "proposed" | "superseded";
 
-export interface AtlasRelation {
+export type AtlasRelation = {
   type: string;
   target: string;
-}
+};
 
 /**
  * One binary implementation-evidence child authored as `- [x] text` / `- [ ] text`
  * under a Decision. `checked` applies only to this narrowly stated child behavior;
  * it never verifies the parent Decision.
  */
-export interface AtlasEvidence {
+export type AtlasEvidence = {
   text: string;
   checked: boolean;
   /**
@@ -26,7 +26,7 @@ export interface AtlasEvidence {
    * revision); line numbers are derived at resolution time and never stored.
    */
   anchors?: AtlasAnchor[];
-}
+};
 
 export type AtlasAnchorKind = "src" | "test" | "proof";
 
@@ -37,13 +37,13 @@ export type AtlasAnchorKind = "src" | "test" | "proof";
  * `<owner>/<repo>:` names another repository. `proof` keeps an immutable GitHub
  * blob `url` and its commit as `revision`. No anchor verifies behavior.
  */
-export interface AtlasAnchor {
+export type AtlasAnchor = {
   kind: AtlasAnchorKind;
   path?: string;
   symbol?: string;
   revision?: string;
   url?: string;
-}
+};
 
 /** Derived, display-only progress; never stored in the index. */
 export type AtlasEvidenceProgress =
@@ -51,7 +51,7 @@ export type AtlasEvidenceProgress =
   | { status: "not-audited" }
   | { status: "not-applicable" };
 
-export interface AtlasDecision {
+export type AtlasDecision = {
   kind: AtlasEntryKind;
   id: string;
   aliases: string[];
@@ -67,20 +67,20 @@ export interface AtlasDecision {
   source: { path: string; line: number };
   /** Always present in schemaVersion 2 indexes; absent from legacy schemaVersion 1 indexes. */
   evidence?: AtlasEvidence[];
-}
+};
 
-export interface AtlasGroup {
+export type AtlasGroup = {
   id: string;
   parentId: string | null;
   title: string;
-}
+};
 
 /** Current emitted index schema. Version 2 adds per-entry `evidence`. */
 export const atlasIndexSchemaVersion = 2;
 /** Index schema versions accepted as inputs (`--index`, `--previous-index`). */
 export const supportedAtlasIndexSchemaVersions: readonly number[] = [1, 2];
 
-export interface AtlasIndex {
+export type AtlasIndex = {
   schemaVersion: 1 | 2;
   repository: string;
   sourceRevision: string;
@@ -92,13 +92,13 @@ export interface AtlasIndex {
     implementation: "not-verified";
     note: "Source links are declared citations; no code symbol or acceptance test is verified.";
   };
-}
+};
 
-export interface AtlasSource {
+export type AtlasSource = {
   path: string;
   format: AtlasFormat;
   text: string;
-}
+};
 
 const idPattern =
   /^(?:[1-9][0-9]*(?:\.[1-9][0-9]*)+|[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)+)$/;
@@ -338,12 +338,12 @@ function markdownReferenceLabels(text: string): ReadonlySet<string> {
 }
 
 /** A list item enclosing later lines: a numbered entry, a branch, or prose. */
-interface AtlasListOwner {
+type AtlasListOwner = {
   indent: number;
   id: string;
   entry: AtlasDecision | null;
   prose?: boolean;
-}
+};
 
 /**
  * Records one binary evidence child under its nearest owning Decision, failing

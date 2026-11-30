@@ -37,6 +37,24 @@ jobs:
           tier: self
           install-mode: none
           strict: true
+      - name: Summarize failed validation checks
+        if: failure()
+        run: |
+          bun -e '
+            const path = ".artifacts/coding-tooling/report.json";
+            const file = Bun.file(path);
+            if (!(await file.exists())) { console.log(`No run report at ${path}`); process.exit(0); }
+            const report = await file.json();
+            for (const d of report.diagnostics ?? []) console.log(`diagnostic ${d.code ?? ""}: ${d.message}`);
+            const checks = [...(report.data?.conventionResults ?? []), ...(report.data?.results ?? [])];
+            for (const check of checks.filter((item) => item.status !== "passed")) {
+              console.log(`::group::${check.component ?? "repository"} ${check.capability ?? check.ruleId} ${check.status}`);
+              const lines = `${check.stdout ?? ""}\n${check.stderr ?? ""}\n${check.error ?? ""}`.split("\n");
+              const relevant = lines.filter((line) => /\(fail\)|error|Expected|Received|^\s+at /.test(line));
+              console.log((relevant.length ? relevant : lines).slice(-120).join("\n"));
+              console.log("::endgroup::");
+            }
+          '
       - name: Inspect deterministic repository findings
         uses: ./
         with:

@@ -97,6 +97,7 @@ export function adoptionPortfolio(options: {
       const state = adoptionState(root, {
         conventionsRoot: options.conventionsRoot,
         registryPath: options.registryPath,
+        previewEnforcement: false,
       });
       return [{ repository: basename(root), root, ...classify(state) }];
     } catch (error) {

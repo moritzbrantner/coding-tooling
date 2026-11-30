@@ -3,6 +3,5 @@
   "singleQuote": false,
   "semi": true,
   "trailingComma": "all",
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["fixtures/**", ".conventions/**"]
+  "$schema": "./node_modules/oxfmt/configuration_schema.json"
 }

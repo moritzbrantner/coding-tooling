@@ -8,14 +8,14 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
  * older result stays visible as "passed at <sha>". It never verifies a Decision
  * and never changes a checkbox or the progress count (4.3.5).
  */
-export interface AnchorExecution {
+export type AnchorExecution = {
   status: "passed" | "failed" | "not-run";
   revision?: string;
   current: boolean;
   source?: "report" | "run";
   /** Root-relative POSIX path of a declared report, or the `--report` argument as given. */
   reportPath?: string;
-}
+};
 
 /** `execution: <status>`, plus ` at <sha12>` for a result that is not at the anchor's revision. */
 export function executionText(execution: AnchorExecution): string {
@@ -32,11 +32,11 @@ export const declaredCaseReportDirectory = ".artifacts/coding-tooling/test-case-
 const maxReportBytes = 4 * 1024 * 1024;
 const notRun: AnchorExecution = { status: "not-run", current: false };
 
-interface CaseResult {
+type CaseResult = {
   outcome: "passed" | "failed";
   revision: string;
   reportPath: string;
-}
+};
 
 /** Per-case results of every readable report, keyed by case id (`<path>::<symbol>`). */
 export type CaseReports = Map<string, CaseResult[]>;
@@ -114,10 +114,10 @@ export function loadCaseReports(
 }
 
 /** Git ancestry of the checkout an anchor was read from. */
-export interface RevisionHistory {
+export type RevisionHistory = {
   /** Commits between `revision` and `of` (0 when equal); undefined when not an ancestor. */
   distance(revision: string, of: string): number | undefined;
-}
+};
 
 /**
  * Picks the evidence for one case id: a result at `revision` (the anchor's

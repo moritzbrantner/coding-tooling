@@ -66,7 +66,7 @@ const ovenTest = "tests/oven.test.ts";
 const unknownSha = "e".repeat(40);
 
 type Status = "resolved" | "stale" | "ambiguous" | "unresolved";
-interface Resolution {
+type Resolution = {
   decisionId: string;
   evidence: string;
   anchor: { kind: string; path?: string; symbol?: string; revision?: string };
@@ -76,7 +76,7 @@ interface Resolution {
   source?: string;
   line?: number;
   link?: string;
-}
+};
 
 // ---------------------------------------------------------------- sibling content
 
@@ -119,12 +119,12 @@ afterEach(() => {
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-interface Repo {
+type Repo = {
   root: string;
   git: (...args: string[]) => string;
   write: (path: string, content: string) => void;
   commit: (message: string) => string;
-}
+};
 
 function repo(root: string, origin: string | undefined, files: Record<string, string>): Repo {
   mkdirSync(root, { recursive: true });
@@ -152,7 +152,7 @@ function repo(root: string, origin: string | undefined, files: Record<string, st
 
 type SiblingKind = "git" | "missing" | "not-git" | "wrong-origin" | "no-origin";
 
-interface World {
+type World = {
   parent: string;
   atlas: Repo;
   sibling?: Repo;
@@ -161,7 +161,7 @@ interface World {
   c2: string;
   c3: string;
   atlasHead: string;
-}
+};
 
 function atlasText(pin: string): string {
   const other = otherRepository + ":";

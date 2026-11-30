@@ -185,6 +185,8 @@ Each group has its own approval hash. The hash binds the group's exact changes (
 | `claude-migration`       | Moves a substantive `CLAUDE.md` verbatim into an absent colocated `AGENTS.md` and leaves `@AGENTS.md`                                                                                                              |
 | `proposal`               | Applies an agent- or owner-authored relocation (`--proposal <file>`)                                                                                                                                               |
 
+Convention groups also list `newEnforcement`: rules the group would start enforcing, their tool prerequisites (for example `oxlint-tsgolint` for type-aware rules), and a read-only count of current violations from running oxlint or builtin checks without fixes. Clippy and capability rules are described but not run. Missing tools and rules that would fail are review diagnostics. These counts are informative and are not part of the approval hash.
+
 A substantive `CLAUDE.md` next to an existing `AGENTS.md` is never overwritten. Its unique lines are reported for migration. Dirty or untracked instruction files and convention files are excluded until committed.
 
 ### Proposals
@@ -219,7 +221,7 @@ coding-tooling adoption apply instructions --approval <hash-from-plan>
 coding-tooling adoption apply proposal --approval <hash> --proposal proposal.json
 ```
 
-Apply recomputes the plan and refuses unknown groups, stale approvals, changed content, symlinks and nested checkouts. It creates files exclusively and replaces files atomically per file, then runs the repository's `fast` tier (`--tier`, or `--skip-validation`). It reports the per-file diff, remaining unresolved review items, remaining groups and follow-up commands. Apply one group at a time and re-plan between groups. Reruns are idempotent: an applied group disappears from the next plan.
+Apply recomputes the plan and refuses unknown groups, stale approvals, changed content, symlinks and nested checkouts. It creates files exclusively and replaces files atomically per file, then runs the repository's `fast` tier (`--tier`, or `--skip-validation`). It reports the per-file diff, remaining unresolved review items, remaining groups, convention groups blocked by the change it just made (`blockedGroups`: commit first), failed validation checks (`validation.failedChecks`) and follow-up commands. Apply one group at a time and re-plan between groups. Reruns are idempotent: an applied group disappears from the next plan.
 
 ### Portfolio (read-only)
 

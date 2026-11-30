@@ -11,19 +11,19 @@ function typeScript(): TypeScriptApi {
 }
 
 /** A named TypeScript declaration or a literal-named test case in one file. */
-export interface TypeScriptSymbol {
+export type TypeScriptSymbol = {
   /** `.`-joined declaration path, or ` > `-joined describe/test path for tests. */
   name: string;
   /** 1-based line of the name identifier (of the `test(`/`it(` call for tests). */
   line: number;
   /** Declarations of one name that TypeScript merges (overloads, accessor pairs, interfaces). */
   merge: string;
-}
+};
 
-export interface TypeScriptSymbols {
+export type TypeScriptSymbols = {
   declarations: TypeScriptSymbol[];
   tests: TypeScriptSymbol[];
-}
+};
 
 function scriptKind(ts: TypeScriptApi, path: string): Ts.ScriptKind {
   return path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
