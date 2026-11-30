@@ -214,4 +214,4 @@ async function load() {
   }
 }
 
-load();
+load().catch((error) => console.error(error));

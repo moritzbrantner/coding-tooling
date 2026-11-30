@@ -30,7 +30,7 @@ export type AnchorStatus = "resolved" | "stale" | "ambiguous" | "unresolved";
  * A `resolved` anchor proves only that the declaration exists at that revision,
  * not that the described behavior works.
  */
-export interface AnchorResolution {
+export type AnchorResolution = {
   decisionId: string;
   evidence: string;
   anchor: AtlasAnchor;
@@ -51,9 +51,9 @@ export interface AnchorResolution {
    * evidence reports or, on request, from running the one anchored test.
    */
   execution?: AnchorExecution;
-}
+};
 
-export interface ResolveAnchorsOptions {
+export type ResolveAnchorsOptions = {
   /** Resolve only anchors of these Decision IDs (in index order). */
   decisionIds?: ReadonlySet<string>;
   /**
@@ -68,7 +68,7 @@ export interface ResolveAnchorsOptions {
   runTests?: boolean;
   /** Receives one line per ignored report; defaults to stderr. */
   diagnostic?: (message: string) => void;
-}
+};
 
 const maxSourceBytes = 2 * 1024 * 1024;
 type Language = "rust" | "typescript";
@@ -201,7 +201,7 @@ function originRepository(objects: GitObjects): string | undefined {
 }
 
 /** Where anchors of one repository are read: the Atlas checkout or a sibling checkout. */
-interface AnchorTarget {
+type AnchorTarget = {
   objects: GitObjects;
   repository: string;
   head: string;
@@ -209,7 +209,7 @@ interface AnchorTarget {
   source?: string;
   /** Names the checkout in reasons, e.g. `../farm-engine`. */
   label?: string;
-}
+};
 
 type SiblingTarget = { ok: true; target: AnchorTarget } | { ok: false; reason: string };
 
@@ -326,10 +326,10 @@ function matchLines(anchor: AtlasAnchor, parsed: Parsed): number[] | { reason: s
 type ResolutionFields = Omit<AnchorResolution, "decisionId" | "evidence" | "anchor">;
 
 /** The resolution plus the checkout it was read from (absent when no checkout was read). */
-interface Resolved {
+type Resolved = {
   fields: ResolutionFields;
   target?: AnchorTarget;
-}
+};
 
 function resolveAnchor(
   local: AnchorTarget,

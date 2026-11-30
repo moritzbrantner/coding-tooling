@@ -103,26 +103,26 @@ const sourcePath = "docs/decisions/atlas.md";
 const declaredDir = ".artifacts/coding-tooling/test-case-evidence";
 const proofUrl = `https://github.com/${repository}/blob/${"d".repeat(40)}/docs/proof.md`;
 
-interface Execution {
+type Execution = {
   status: "passed" | "failed" | "not-run";
   revision?: string;
   current: boolean;
   source?: "report" | "run";
   reportPath?: string;
-}
-interface Result {
+};
+type Result = {
   decisionId: string;
   evidence: string;
   anchor: { kind: string; path?: string; symbol?: string };
   status: string;
   revision?: string;
   execution?: Execution;
-}
-interface Options {
+};
+type Options = {
   decisionIds?: ReadonlySet<string>;
   reports?: string[];
   runTests?: boolean;
-}
+};
 const resolveWith = resolveAtlasAnchors as unknown as (
   root: string,
   index: AtlasIndex,
@@ -194,14 +194,14 @@ afterEach(() => {
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-interface Checkout {
+type Checkout = {
   root: string;
   git: (...args: string[]) => string;
   write: (path: string, content: string) => void;
   commit: (message: string) => string;
   /** Commits, oldest first; the last one is HEAD. */
   commits: string[];
-}
+};
 
 function checkout(files: Record<string, string>, extraCommits = 0): Checkout {
   const root = mkdtempSync(join(tmpdir(), "atlas-execution-"));
@@ -313,17 +313,17 @@ async function capture(argv: string[]) {
   return { code, out, err };
 }
 
-interface JsonAnchor {
+type JsonAnchor = {
   kind: string;
   path?: string;
   symbol?: string;
   resolution?: { status: string; revision?: string; execution?: Execution };
-}
-interface JsonEntry {
+};
+type JsonEntry = {
   id: string;
   evidence: { text: string; checked: boolean; anchors?: JsonAnchor[] }[];
   [key: string]: unknown;
-}
+};
 
 async function getJson(repo: Checkout, id: string, extra: string[] = []) {
   const run = await capture([

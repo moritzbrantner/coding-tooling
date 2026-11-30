@@ -10,16 +10,16 @@ import {
 export type DaqAction = "get" | "find" | "list" | "questions";
 export type DaqKind = "all" | "decision" | "question";
 
-export interface DaqQuery {
+export type DaqQuery = {
   action: DaqAction;
   value?: string;
   kind?: DaqKind;
   topic?: string;
   limit?: number;
   includeInactive?: boolean;
-}
+};
 
-export interface DaqEntry {
+export type DaqEntry = {
   id: string;
   kind: AtlasDecision["kind"];
   status: AtlasDecision["decisionStatus"];
@@ -32,15 +32,15 @@ export interface DaqEntry {
   /** Derived from `evidence` only; never a verification of the parent Decision. */
   progress: AtlasEvidenceProgress;
   source: { path: string; line: number; url: string };
-}
+};
 
-export interface DaqResult {
+export type DaqResult = {
   repository: string;
   revision: string;
   total: number;
   shown: number;
   entries: DaqEntry[];
-}
+};
 
 export function activeDecisionText(statement: string): string {
   return statement

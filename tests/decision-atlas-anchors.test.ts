@@ -103,7 +103,7 @@ const sourcePath = "docs/decisions/atlas.md";
 const proofSha = "d".repeat(40);
 const proofUrl = `https://github.com/${repository}/blob/${proofSha}/docs/proof.md`;
 
-interface Anchor {
+type Anchor = {
   kind: "src" | "test" | "proof";
   path?: string;
   symbol?: string;
@@ -117,14 +117,14 @@ interface Anchor {
     line?: number;
     link?: string;
   };
-}
-interface Evidence {
+};
+type Evidence = {
   text: string;
   checked: boolean;
   anchors?: Anchor[];
-}
+};
 type Status = "resolved" | "stale" | "ambiguous" | "unresolved";
-interface Resolution {
+type Resolution = {
   decisionId: string;
   evidence: string;
   anchor: Anchor;
@@ -133,7 +133,7 @@ interface Resolution {
   revision?: string;
   line?: number;
   link?: string;
-}
+};
 
 // ---------------------------------------------------------------- fixtures
 
@@ -354,12 +354,12 @@ afterEach(() => {
   for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-interface Checkout {
+type Checkout = {
   root: string;
   git: (...args: string[]) => string;
   write: (path: string, content: string) => void;
   commit: (message: string) => string;
-}
+};
 
 function checkout(files: Record<string, string>): Checkout {
   const root = mkdtempSync(join(tmpdir(), "atlas-anchors-"));

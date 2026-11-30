@@ -30,11 +30,11 @@ function anchor(id: string): string {
   return `decision-${encodeURIComponent(id)}`;
 }
 
-interface Branch {
+type Branch = {
   title: string;
   children: Map<string, Branch>;
   decisions: AtlasDecision[];
-}
+};
 
 function makeBranch(title: string): Branch {
   return { title, children: new Map(), decisions: [] };
@@ -61,10 +61,10 @@ function navigation(branch: Branch): string {
   return children + decisions;
 }
 
-export interface AtlasPreviewOptions {
+export type AtlasPreviewOptions = {
   /** Report-only anchor resolutions (`resolveAtlasAnchors`); adds `execution:` per `test:` anchor. */
   resolutions?: readonly AnchorResolution[];
-}
+};
 
 const sameAnchor = (a: AtlasAnchor, b: AtlasAnchor) =>
   a.kind === b.kind &&

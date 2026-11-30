@@ -13,13 +13,13 @@ import {
  * segment, enum variants are `Enum::Variant`, associated items of `impl Type`,
  * `impl Trait for Type` and `trait Trait` blocks are `Type::item`.
  */
-export interface RustDeclaration {
+export type RustDeclaration = {
   path: string[];
   /** 1-based line of the item's name identifier. */
   line: number;
   /** A `fn` carrying a `#[test]` (or `#[<path>::test]`) attribute. */
   test: boolean;
-}
+};
 
 export type RustItemsResult =
   | { ok: true; declarations: RustDeclaration[] }
