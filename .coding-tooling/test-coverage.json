@@ -3,9 +3,9 @@
   "kind": "coding-tooling-test-coverage-snapshot",
   "repository": {
     "fullName": "moritzbrantner/coding-tooling",
-    "revision": "4c6ef1850f668a0f852292bbbe317fe867be37c6"
+    "revision": "4754e14bce0ab4324e01e0024fe5c211cfe4a573"
   },
-  "generatedAt": "2026-12-01T00:54:06.000Z",
+  "generatedAt": "2026-12-01T13:19:00.000Z",
   "producer": {
     "id": "coding-tooling",
     "protocolVersion": 1

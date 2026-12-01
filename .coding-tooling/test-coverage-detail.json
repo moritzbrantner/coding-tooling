@@ -3,9 +3,9 @@
   "kind": "coding-tooling-test-coverage-detail",
   "repository": {
     "fullName": "moritzbrantner/coding-tooling",
-    "revision": "4c6ef1850f668a0f852292bbbe317fe867be37c6"
+    "revision": "4754e14bce0ab4324e01e0024fe5c211cfe4a573"
   },
-  "generatedAt": "2026-12-01T00:54:06.000Z",
+  "generatedAt": "2026-12-01T13:19:01.000Z",
   "producer": {
     "id": "coding-tooling",
     "protocolVersion": 1
@@ -122913,7 +122913,7 @@
         },
         {
           "line": 39,
-          "hits": 1505,
+          "hits": 1524,
           "covered": true
         },
         {
@@ -198006,7 +198006,7 @@
         },
         {
           "line": 61,
-          "hits": 290,
+          "hits": 302,
           "covered": true
         },
         {
