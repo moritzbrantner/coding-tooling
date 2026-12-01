@@ -82,17 +82,23 @@ export function parseRepositoryContractDeclarations(
     });
     return {};
   }
-  if (!record(parsed)) return {};
+  if (!record(parsed)) {
+    return {};
+  }
 
   function table(name: string, keys: string[]): Record<string, unknown> | undefined {
     const value = record(parsed) ? parsed[name] : undefined;
-    if (value === undefined) return undefined;
+    if (value === undefined) {
+      return undefined;
+    }
     if (!record(value)) {
       invalid(name, "must be a table");
       return undefined;
     }
     for (const key of Object.keys(value)) {
-      if (!keys.includes(key)) invalid(name, `unsupported field ${key}`);
+      if (!keys.includes(key)) {
+        invalid(name, `unsupported field ${key}`);
+      }
     }
     return value;
   }
@@ -141,13 +147,19 @@ export function parseRepositoryContractDeclarations(
   }
 
   const bootstrap = table("bootstrap", ["command", "check", "timeout_seconds"]);
-  if (bootstrap) result.bootstrap = lifecycle("bootstrap", bootstrap);
+  if (bootstrap) {
+    result.bootstrap = lifecycle("bootstrap", bootstrap);
+  }
 
   const pages = table("pages", ["status", "reason", "command", "check", "timeout_seconds"]);
   if (pages?.status === "enabled") {
     const commands = lifecycle("pages", pages);
-    if (pages.reason !== undefined) invalid("pages", "enabled Pages cannot declare an N/A reason");
-    if (commands) result.pages = { status: "enabled", ...commands };
+    if (pages.reason !== undefined) {
+      invalid("pages", "enabled Pages cannot declare an N/A reason");
+    }
+    if (commands) {
+      result.pages = { status: "enabled", ...commands };
+    }
   } else if (pages?.status === "not-applicable") {
     if (typeof pages.reason !== "string" || !pages.reason.trim()) {
       invalid("pages", "not-applicable requires a reason");

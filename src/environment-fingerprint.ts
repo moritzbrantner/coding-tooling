@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
-import { readSourceDependencyConfig } from "./source-deps.ts";
 import { relativePosix, walkFiles } from "./shared.ts";
+import { readSourceDependencyConfig } from "./source-deps.ts";
 
 export type EnvironmentFingerprintProfile = "default" | "source-development";
 
@@ -29,7 +29,9 @@ function text(path: string): string {
 }
 
 function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize);
+  if (Array.isArray(value)) {
+    return value.map(canonicalize);
+  }
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
@@ -57,18 +59,24 @@ function section(source: string, name: string): string | null {
   for (const line of lines) {
     const header = line.match(/^\s*\[([^\]]+)\]\s*$/);
     if (header) {
-      if (active) break;
+      if (active) {
+        break;
+      }
       active = header[1] === name;
       continue;
     }
-    if (active) body.push(line);
+    if (active) {
+      body.push(line);
+    }
   }
   return active || body.length > 0 ? body.join("\n") : null;
 }
 
 function stringField(source: string, name: string): string | null {
   const match = source.match(new RegExp(`^\\s*${name}\\s*=\\s*"((?:\\\\.|[^"])*)"\\s*$`, "m"));
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return JSON.parse(`"${match[1]}"`) as string;
 }
 
@@ -79,7 +87,9 @@ function numberField(source: string, name: string): number | null {
 
 function stringArrayField(source: string, name: string): string[] {
   const match = source.match(new RegExp(`^\\s*${name}\\s*=\\s*\\[([\\s\\S]*?)\\]`, "m"));
-  if (!match) return [];
+  if (!match) {
+    return [];
+  }
   const values = match[1].match(/"(?:\\.|[^"])*"/g) ?? [];
   return values.map((value) => JSON.parse(value) as string);
 }
@@ -186,7 +196,9 @@ function sourceInputs(
   profile: EnvironmentFingerprintProfile,
   diagnostics: Diagnostic[],
 ): unknown {
-  if (profile === "default") return { profile, mode: "registry" };
+  if (profile === "default") {
+    return { profile, mode: "registry" };
+  }
 
   const path = join(root, ".coding-tooling.source-deps.json");
   if (!existsSync(path)) {

@@ -4,17 +4,17 @@ import { basename, join, relative, resolve } from "node:path";
 import type { Diagnostic, ResultEnvelope } from "./model.ts";
 import { reconcileTextFile, reconciliationChanged } from "./reconciliation.ts";
 import {
+  canonicalGitRepository as canonicalRepository,
+  type CommandResult,
+  runCommand,
+} from "./shared.ts";
+import {
   defaultSourceDependencyConfigPath,
   readSourceDependencyConfig,
   type CargoSourcePatch,
   type LoadedSourceDependencyConfig,
 } from "./source-deps.ts";
 import { verifySourceDependencyGraph } from "./source-graph.ts";
-import {
-  canonicalGitRepository as canonicalRepository,
-  type CommandResult,
-  runCommand,
-} from "./shared.ts";
 
 type Runner = (command: string, args?: string[], cwd?: string, inherit?: boolean) => CommandResult;
 
@@ -49,8 +49,9 @@ function repositoryDirectories(root: string): string[] {
 function gitLocation(path: string, cwd: string, runner: Runner): GitLocation | null {
   const rootResult = runner("git", ["-C", path, "rev-parse", "--show-toplevel"], cwd);
   const prefixResult = runner("git", ["-C", path, "rev-parse", "--show-prefix"], cwd);
-  if (rootResult.status !== 0 || prefixResult.status !== 0 || !rootResult.stdout.trim())
+  if (rootResult.status !== 0 || prefixResult.status !== 0 || !rootResult.stdout.trim()) {
     return null;
+  }
   return {
     repositoryIdentity: posix(rootResult.stdout.trim()).toLowerCase(),
     prefix: posix(prefixResult.stdout.trim()).replace(/\/$/, ""),
@@ -67,7 +68,9 @@ function migrationConfig(
   loaded: LoadedSourceDependencyConfig,
   runner: Runner,
 ): { content?: string; reason?: string } {
-  if (loaded.schemaVersion >= 3) return {};
+  if (loaded.schemaVersion >= 3) {
+    return {};
+  }
   const byRepository = new Map<string, CargoSourcePatch[]>();
   for (const patch of loaded.patches) {
     const key = canonicalRepository(patch.git);
@@ -127,6 +130,16 @@ function migrationConfig(
     repositories,
   };
   return { content: `${JSON.stringify({ schemaVersion: 3, cargo }, null, 2)}\n` };
+}
+
+function reconcileStatus(
+  repositoryCount: number,
+  blocking: boolean,
+): ResultEnvelope<Record<string, unknown>>["status"] {
+  if (repositoryCount === 0) {
+    return "unavailable";
+  }
+  return blocking ? "failed" : "passed";
 }
 
 export function reconcileFleetSourceDependencies(
@@ -195,7 +208,9 @@ export function reconcileFleetSourceDependencies(
   const changes: Array<Record<string, unknown>> = [];
   if (options.apply && !blocking) {
     for (const repository of repositories) {
-      if (!repository.content) continue;
+      if (!repository.content) {
+        continue;
+      }
       const path = join(repository.root, defaultSourceDependencyConfigPath);
       const reconciliation = reconcileTextFile(path, repository.content);
       changes.push({
@@ -211,7 +226,7 @@ export function reconcileFleetSourceDependencies(
   return {
     schemaVersion: 1,
     operation: "fleet",
-    status: publicRepositories.length === 0 ? "unavailable" : blocking ? "failed" : "passed",
+    status: reconcileStatus(publicRepositories.length, blocking),
     durationMs: Math.round(performance.now() - started),
     data: {
       action: "source-deps-reconcile",

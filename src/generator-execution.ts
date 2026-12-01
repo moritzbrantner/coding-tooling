@@ -6,12 +6,12 @@ import {
   type ConvergenceRuleMode,
 } from "./convergence-rule-policy.ts";
 import { applyGeneratorPlan, type GeneratorApplyOptions } from "./generator-apply.ts";
-import { generatorCatalog, generatorCommand, type GeneratorPlan } from "./generators.ts";
 import {
   evaluateGeneratorPrerequisites,
   verifyGeneratorPostconditions,
   type CapabilityChecker,
 } from "./generator-verification.ts";
+import { generatorCatalog, generatorCommand, type GeneratorPlan } from "./generators.ts";
 import type { ResultEnvelope } from "./model.ts";
 
 export type GeneratorExecutionOptions = GeneratorApplyOptions & {
@@ -35,7 +35,9 @@ function executionRules(root: string, id: string, plan: GeneratorPlan): AppliedC
   for (const operation of plan.operations) {
     ids.add(`generator.${operation.generator}`);
     const ruleId = refactorRuleId(operation.kind);
-    if (ruleId) ids.add(ruleId);
+    if (ruleId) {
+      ids.add(ruleId);
+    }
   }
   return [...ids].sort().map((ruleId) => ({ id: ruleId, mode: convergenceRuleMode(root, ruleId) }));
 }
@@ -49,7 +51,9 @@ export function executeGeneratorCommand(
 ): ResultEnvelope<Record<string, unknown>> {
   const started = Date.now();
   const planned = generatorCommand(root, "plan", id, rawInputs, explicitTarget);
-  if (planned.status !== "passed") return planned;
+  if (planned.status !== "passed") {
+    return planned;
+  }
 
   const plan = planned.data.plan as GeneratorPlan;
   let rules: AppliedConvergenceRule[];

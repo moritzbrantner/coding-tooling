@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -10,20 +11,21 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, test } from "bun:test";
 
-import { renderSourceDependencies, sourceDependencies } from "../src/source-deps.ts";
 import {
   cargoDependencyDeclarations,
   globSegment,
   workspaceLockfile,
 } from "../src/source-deps-cargo.ts";
+import { renderSourceDependencies, sourceDependencies } from "../src/source-deps.ts";
 
 const URL = "https://github.com/example/nlp-stack";
 
 function section(content: string, header: string): string {
   const start = content.indexOf(header);
-  if (start < 0) return "";
+  if (start < 0) {
+    return "";
+  }
   const rest = content.slice(start + header.length);
   const next = rest.search(/^\[/m);
   return next < 0 ? rest : rest.slice(0, next);
@@ -41,8 +43,9 @@ function source(workspace: string): string {
   for (const args of [
     ["config", "user.email", "test@example.com"],
     ["config", "user.name", "Test"],
-  ])
+  ]) {
     expect(spawnSync("git", ["-C", root, ...args]).status).toBe(0);
+  }
   writeFileSync(join(root, "README.md"), "source\n");
   expect(spawnSync("git", ["-C", root, "add", "."]).status).toBe(0);
   expect(spawnSync("git", ["-C", root, "commit", "-m", "source"]).status).toBe(0);
@@ -57,7 +60,9 @@ function consumer(
   const workspace = mkdtempSync(join(tmpdir(), "coding-tooling-cargo-manifests-"));
   const root = join(workspace, "consumer");
   const rev = options.localPath === false ? "1".repeat(40) : source(workspace);
-  for (const [path, content] of Object.entries(manifests)) write(join(root, path), content);
+  for (const [path, content] of Object.entries(manifests)) {
+    write(join(root, path), content);
+  }
   writeFileSync(
     join(root, ".coding-tooling.source-deps.json"),
     JSON.stringify({

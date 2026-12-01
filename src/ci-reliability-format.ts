@@ -1,5 +1,5 @@
-import { failureCategories } from "./ci-reliability-attribution.ts";
 import { formatSeconds } from "./ci-durations.ts";
+import { failureCategories } from "./ci-reliability-attribution.ts";
 import type { CiReliabilityData, FirstAttemptRate } from "./ci-reliability.ts";
 
 const percent = ({ successes, denominator, rate }: FirstAttemptRate) =>
@@ -63,12 +63,14 @@ export function formatCiReliability(data: CiReliabilityData, limit = 10): string
       ...data.failures.slice(0, limit).map((failure) => {
         const { attribution: result } = failure;
         const first = failure.attempts[0]!;
-        const verdict =
-          result.status === "confirmed"
-            ? `confirmed ${result.category}`
-            : result.status === "hypothesis"
-              ? `hypothesis ${result.hypothesis}`
-              : "unclassified";
+        let verdict: string;
+        if (result.status === "confirmed") {
+          verdict = `confirmed ${result.category}`;
+        } else if (result.status === "hypothesis") {
+          verdict = `hypothesis ${result.hypothesis}`;
+        } else {
+          verdict = "unclassified";
+        }
         const job = failure.firstFailingJob?.name ?? "no job";
         const step =
           failure.firstFailingStep?.name ?? (failure.zeroStep ? "zero steps" : "no step");

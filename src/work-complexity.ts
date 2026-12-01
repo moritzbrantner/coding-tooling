@@ -107,8 +107,9 @@ function counter(value: unknown): value is number {
 
 function only(value: Record<string, unknown>, allowed: string[], where: string): void {
   const unknown = Object.keys(value).find((key) => !allowed.includes(key));
-  if (unknown !== undefined)
+  if (unknown !== undefined) {
     throw new Unavailable(`${where} has unknown field ${unknown}.`, "work-evidence-invalid");
+  }
 }
 
 function collect(root: string, data: WorkComplexityData): string {
@@ -120,13 +121,14 @@ function collect(root: string, data: WorkComplexityData): string {
       return declared?.length ? [{ name: value.name, command: declared }] : [];
     });
   const command = commands[0]?.command;
-  if (!command)
+  if (!command) {
     throw new Unavailable(
       `No root component declares a ${capability} capability command.`,
       "work-collector-unavailable",
       ".coding-tooling.json",
     );
-  if (commands.some((value) => JSON.stringify(value.command) !== JSON.stringify(command)))
+  }
+  if (commands.some((value) => JSON.stringify(value.command) !== JSON.stringify(command))) {
     throw new Unavailable(
       `Root components declare different ${capability} commands (${commands
         .map((value) => value.name)
@@ -134,6 +136,7 @@ function collect(root: string, data: WorkComplexityData): string {
       "work-collector-ambiguous",
       ".coding-tooling.json",
     );
+  }
   data.evidence.source = "capability";
   data.evidence.command = command;
   const result = spawnSync(command[0]!, command.slice(1), {
@@ -153,11 +156,12 @@ function collect(root: string, data: WorkComplexityData): string {
       "work-collector-failed",
     );
   }
-  if (!result.stdout.trim())
+  if (!result.stdout.trim()) {
     throw new Unavailable(
       `The ${capability} collector wrote no evidence to stdout.`,
       "work-collector-silent",
     );
+  }
   return result.stdout;
 }
 
@@ -165,8 +169,9 @@ function readEvidenceFile(root: string, path: string, data: WorkComplexityData):
   const absolute = resolve(root, path);
   data.evidence.source = "file";
   data.evidence.path = absolute;
-  if (!existsSync(absolute))
+  if (!existsSync(absolute)) {
     throw new Unavailable(`Work evidence file is missing: ${path}`, "work-evidence-missing", path);
+  }
   return readFileSync(absolute, "utf8");
 }
 
@@ -186,46 +191,54 @@ function parseEvidence(
       "work-evidence-invalid",
     );
   }
-  if (!record(value) || value.schemaVersion !== workEvidenceSchemaVersion)
+  if (!record(value) || value.schemaVersion !== workEvidenceSchemaVersion) {
     throw new Unavailable(
       `Work evidence must declare schemaVersion ${workEvidenceSchemaVersion}.`,
       "work-evidence-invalid",
     );
+  }
   only(value, ["schemaVersion", "suite", "contractSha256", "operations"], "Work evidence");
-  if (value.suite !== suite)
+  if (value.suite !== suite) {
     throw new Unavailable(
       `Work evidence suite ${JSON.stringify(value.suite)} does not match contract suite ${JSON.stringify(suite)}.`,
       "work-evidence-mismatched",
     );
-  if (value.contractSha256 !== contractSha256)
+  }
+  if (value.contractSha256 !== contractSha256) {
     throw new Unavailable(
       "Work evidence was produced for a different contract revision (contractSha256 mismatch).",
       "work-evidence-stale",
     );
-  if (!Array.isArray(value.operations))
+  }
+  if (!Array.isArray(value.operations)) {
     throw new Unavailable("Work evidence operations must be an array.", "work-evidence-invalid");
+  }
   const result = new Map<string, Map<string, Sample>>();
   for (const [index, entry] of value.operations.entries()) {
     const where = `Work evidence operations[${index}]`;
-    if (!record(entry) || typeof entry.id !== "string" || !Array.isArray(entry.samples))
+    if (!record(entry) || typeof entry.id !== "string" || !Array.isArray(entry.samples)) {
       throw new Unavailable(`${where} needs an id and samples.`, "work-evidence-invalid");
+    }
     only(entry, ["id", "samples"], where);
     const declared = operations.find((operation) => operation.id === entry.id);
-    if (!declared)
+    if (!declared) {
       throw new Unavailable(
         `${where} reports undeclared operation ${entry.id}.`,
         "work-evidence-mismatched",
       );
-    if (result.has(entry.id))
+    }
+    if (result.has(entry.id)) {
       throw new Unavailable(`${where} repeats operation ${entry.id}.`, "work-evidence-invalid");
+    }
     const declaredPoints = new Set(
       declared.scalePoints.map((point) => scaleKey(point, declared.dimensions)),
     );
     const samples = new Map<string, Sample>();
     for (const [sampleIndex, rawSample] of entry.samples.entries()) {
       const at = `${where}.samples[${sampleIndex}]`;
-      if (!record(rawSample) || !record(rawSample.dimensions) || !record(rawSample.metrics))
+      if (!record(rawSample) || !record(rawSample.dimensions) || !record(rawSample.metrics)) {
         throw new Unavailable(`${at} needs dimensions and metrics.`, "work-evidence-invalid");
+      }
       only(rawSample, ["dimensions", "metrics"], at);
       const dimensions = rawSample.dimensions;
       const metrics = rawSample.metrics;
@@ -233,18 +246,21 @@ function parseEvidence(
       const point: Point = Object.create(null);
       for (const dimension of declared.dimensions) {
         const scale = dimensions[dimension];
-        if (typeof scale !== "number")
+        if (typeof scale !== "number") {
           throw new Unavailable(`${at} omits dimension ${dimension}.`, "work-evidence-incomplete");
+        }
         point[dimension] = scale;
       }
       const key = scaleKey(point, declared.dimensions);
-      if (!declaredPoints.has(key))
+      if (!declaredPoints.has(key)) {
         throw new Unavailable(
           `${at} is not a declared scale point of ${declared.id}.`,
           "work-evidence-mismatched",
         );
-      if (samples.has(key))
+      }
+      if (samples.has(key)) {
         throw new Unavailable(`${at} repeats a scale point.`, "work-evidence-invalid");
+      }
       only(
         metrics,
         declared.metrics.map((metric) => metric.name),
@@ -253,34 +269,40 @@ function parseEvidence(
       const values: Record<string, number> = Object.create(null);
       for (const metric of declared.metrics) {
         const observed = metrics[metric.name];
-        if (observed === undefined)
+        if (observed === undefined) {
           throw new Unavailable(
             `${at} omits metric ${metric.name}; a missing metric is not zero.`,
             "work-evidence-incomplete",
           );
-        if (!counter(observed))
+        }
+        if (!counter(observed)) {
           throw new Unavailable(
             `${at}.metrics.${metric.name} must be a non-negative integer counter.`,
             "work-evidence-invalid",
           );
+        }
         values[metric.name] = observed;
       }
       samples.set(key, { dimensions: point, metrics: values });
     }
-    for (const point of declared.scalePoints)
-      if (!samples.has(scaleKey(point, declared.dimensions)))
+    for (const point of declared.scalePoints) {
+      if (!samples.has(scaleKey(point, declared.dimensions))) {
         throw new Unavailable(
           `Work evidence for ${declared.id} omits declared scale point ${JSON.stringify(point)}.`,
           "work-evidence-incomplete",
         );
+      }
+    }
     result.set(entry.id, samples);
   }
-  for (const operation of operations)
-    if (!result.has(operation.id))
+  for (const operation of operations) {
+    if (!result.has(operation.id)) {
       throw new Unavailable(
         `Work evidence omits declared operation ${operation.id}.`,
         "work-evidence-incomplete",
       );
+    }
+  }
   return result;
 }
 
@@ -338,7 +360,9 @@ function growthCheck(
     );
   const violations: Violation[] = [];
   for (const group of groups.values()) {
-    if (group.length < 2) continue;
+    if (group.length < 2) {
+      continue;
+    }
     const ordered = single
       ? group.toSorted(
           (left, right) => left.dimensions[single.dimension]! - right.dimensions[single.dimension]!,
@@ -361,14 +385,19 @@ function growthCheck(
     });
     if (single && single.bound === "constant") {
       const v = ordered.map((sample) => sample.metrics[metric]!);
-      for (let index = 1; index < ordered.length; index++)
-        if (v[index]! > v[0]!) violations.push(violation(index));
+      for (let index = 1; index < ordered.length; index++) {
+        if (v[index]! > v[0]!) {
+          violations.push(violation(index));
+        }
+      }
     } else if (single && single.bound === "linear") {
       // Points within a group differ only in the bounded dimension, so its values are distinct.
       const x = ordered.map((sample) => BigInt(sample.dimensions[single.dimension]!));
       const v = ordered.map((sample) => BigInt(sample.metrics[metric]!));
       if (ordered.length === 2) {
-        if (v[1]! * x[0]! > v[0]! * x[1]!) violations.push(violation(1));
+        if (v[1]! * x[0]! > v[0]! * x[1]!) {
+          violations.push(violation(1));
+        }
       } else {
         // A decreasing first interval would make every later flat interval fail; a non-negative
         // reference rate keeps "drops, then stays flat" within the bound.
@@ -377,8 +406,9 @@ function growthCheck(
         for (let index = 1; index + 1 < ordered.length; index++) {
           const work = v[index + 1]! - v[index]!;
           const span = x[index + 1]! - x[index]!;
-          if (work * firstSpan > firstWork * span)
+          if (work * firstSpan > firstWork * span) {
             violations.push(violation(index + 1, ordered[index]!));
+          }
         }
       }
     } else {
@@ -387,7 +417,9 @@ function growthCheck(
       const v = ordered.map((sample) => sample.metrics[metric]!);
       const n = ordered.length;
       if (n === 2) {
-        if (v[1]! > (1 + t) * v[0]! * (g[1]! / g[0]!) + 1 + 1e-9) violations.push(violation(1));
+        if (v[1]! > (1 + t) * v[0]! * (g[1]! / g[0]!) + 1 + 1e-9) {
+          violations.push(violation(1));
+        }
       } else {
         const half = Math.ceil(n / 2);
         const lower = slope(g.slice(0, half), v.slice(0, half));
@@ -395,7 +427,7 @@ function growthCheck(
         const upper = slope(upperG, v.slice(n - half));
         const span = upperG[upperG.length - 1]! - upperG[0]!;
         const allowed = (1 + t) * Math.max(lower, 0) + (span > 0 ? 1 / span : 0);
-        if (upper > allowed * (1 + 1e-9))
+        if (upper > allowed * (1 + 1e-9)) {
           violations.push(
             violation(n - 1, ordered[n - half]!, {
               lowerRate: lower,
@@ -403,6 +435,7 @@ function growthCheck(
               allowedRate: allowed,
             }),
           );
+        }
       }
     }
   }
@@ -445,8 +478,9 @@ function evaluate(operation: WorkOperation, byPoint: Map<string, Sample>): Opera
         violations,
       });
     }
-    for (const spec of metric.growth)
+    for (const spec of metric.growth) {
       checks.push(growthCheck(operation, samples, metric.name, spec));
+    }
   }
   return {
     id: operation.id,
@@ -484,12 +518,13 @@ export function workComplexityEvidence(
   };
   try {
     const contractFile = resolve(resolvedRoot, performanceContractPath);
-    if (!existsSync(contractFile))
+    if (!existsSync(contractFile)) {
       throw new Unavailable(
         `Missing ${performanceContractPath}.`,
         "performance-contract-missing",
         performanceContractPath,
       );
+    }
     const bytes = readFileSync(contractFile);
     data.contractSha256 = hash(bytes);
     let contract;
@@ -506,12 +541,13 @@ export function workComplexityEvidence(
     data.suite = contract.suite;
     // Latency-only operations (#302) carry no work metrics and are not part of the work contract.
     const operations = contract.operations.filter((operation) => operation.metrics.length > 0);
-    if (operations.length === 0)
+    if (operations.length === 0) {
       throw new Unavailable(
         "The performance contract declares no operations with work metrics; there is no work contract to verify.",
         "work-operations-missing",
         performanceContractPath,
       );
+    }
     const text =
       options.evidence === undefined
         ? collect(resolvedRoot, data)
@@ -522,22 +558,27 @@ export function workComplexityEvidence(
       evaluate(operation, evidence.get(operation.id)!),
     );
   } catch (error) {
-    if (error instanceof Unavailable)
+    if (error instanceof Unavailable) {
       diagnostics.push({
         code: error.code,
         message: error.message,
         ...(error.path ? { path: error.path } : {}),
       });
-    else
+    } else {
       diagnostics.push({
         code: "work-complexity-unavailable",
         message: error instanceof Error ? error.message : String(error),
       });
+    }
   }
   let status: ResultEnvelope<WorkComplexityData>["status"] = "passed";
-  if (diagnostics.length) status = "unavailable";
-  else if (data.operations.some((operation) => operation.checks.some((c) => c.state === "failed")))
+  if (diagnostics.length) {
+    status = "unavailable";
+  } else if (
+    data.operations.some((operation) => operation.checks.some((c) => c.state === "failed"))
+  ) {
     status = "failed";
+  }
   return {
     schemaVersion: 1,
     operation: "work-complexity",
@@ -549,11 +590,15 @@ export function workComplexityEvidence(
 }
 
 function boundLabel(check: WorkCheck): string {
-  if (check.kind === "budget") return `<= ${check.max}`;
-  if (check.product?.length)
+  if (check.kind === "budget") {
+    return `<= ${check.max}`;
+  }
+  if (check.product?.length) {
     return check.product.map((term) => `${term.bound}(${term.dimension})`).join(" * ");
-  if (check.bound === "polynomial" && check.degree !== undefined)
+  }
+  if (check.bound === "polynomial" && check.degree !== undefined) {
     return `polynomial^${check.degree}`;
+  }
   return check.bound ?? "";
 }
 

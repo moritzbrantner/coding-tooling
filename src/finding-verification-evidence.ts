@@ -49,7 +49,9 @@ export function sourceWorktreeState(
   runner: Runner = runCommand,
 ): string[] | undefined {
   const result = runner("git", ["status", "--porcelain", "--untracked-files=all"], root);
-  if (result.status !== 0) return undefined;
+  if (result.status !== 0) {
+    return undefined;
+  }
   return result.stdout
     .split(/\r?\n/)
     .filter(Boolean)
@@ -76,7 +78,9 @@ export function readFindingVerificationReceipt(
   findingId: string,
 ): FindingVerificationReceipt | undefined {
   const path = findingVerificationReceiptPath(root, findingId);
-  if (!existsSync(path)) return undefined;
+  if (!existsSync(path)) {
+    return undefined;
+  }
   const value = readJson<unknown>(path);
   if (!isRecord(value) || value.schemaVersion !== FINDING_VERIFICATION_RECEIPT_VERSION) {
     return undefined;
@@ -112,15 +116,21 @@ export function applyFindingVerificationEvidence(
       finding.verificationDeclaration &&
       existsSync(findingVerificationReceiptPath(root, finding.id)),
   );
-  if (withReceipts.length === 0) return findings;
+  if (withReceipts.length === 0) {
+    return findings;
+  }
 
   const candidateSha = sourceRevision(root, runner);
   const worktree = sourceWorktreeState(root, runner);
-  if (!candidateSha || !worktree || worktree.length > 0) return findings;
+  if (!candidateSha || !worktree || worktree.length > 0) {
+    return findings;
+  }
 
   return findings.map((finding) => {
     const declaration = finding.verificationDeclaration;
-    if (!declaration) return finding;
+    if (!declaration) {
+      return finding;
+    }
     const receipt = readFindingVerificationReceipt(root, finding.id);
     if (
       !receipt ||

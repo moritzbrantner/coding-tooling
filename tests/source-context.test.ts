@@ -1,16 +1,22 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { sourceRevision } from "../src/source-context.ts";
 import type { CommandResult } from "../src/shared.ts";
+import { sourceRevision } from "../src/source-context.ts";
 
 const originalSha = process.env.CODING_TOOLING_SOURCE_SHA;
 const originalRoot = process.env.CODING_TOOLING_SOURCE_ROOT;
 
 afterEach(() => {
-  if (originalSha === undefined) delete process.env.CODING_TOOLING_SOURCE_SHA;
-  else process.env.CODING_TOOLING_SOURCE_SHA = originalSha;
-  if (originalRoot === undefined) delete process.env.CODING_TOOLING_SOURCE_ROOT;
-  else process.env.CODING_TOOLING_SOURCE_ROOT = originalRoot;
+  if (originalSha === undefined) {
+    delete process.env.CODING_TOOLING_SOURCE_SHA;
+  } else {
+    process.env.CODING_TOOLING_SOURCE_SHA = originalSha;
+  }
+  if (originalRoot === undefined) {
+    delete process.env.CODING_TOOLING_SOURCE_ROOT;
+  } else {
+    process.env.CODING_TOOLING_SOURCE_ROOT = originalRoot;
+  }
 });
 
 function result(stdout: string, status = 0): CommandResult {

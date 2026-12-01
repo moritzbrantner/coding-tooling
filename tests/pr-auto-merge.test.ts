@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 
+import type { ResultEnvelope } from "../src/model.ts";
 import { activatePullRequestAutoMerge } from "../src/pr-auto-merge.ts";
 import { policySensitivePath } from "../src/pr-eligibility.ts";
-import type { ResultEnvelope } from "../src/model.ts";
 import type { CommandResult } from "../src/shared.ts";
 
 const headSha = "1111111111111111111111111111111111111111";

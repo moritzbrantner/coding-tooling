@@ -24,6 +24,13 @@ export function apiErrorEnvelope(operation, code, message, data = {}, durationMs
   return resultEnvelope(operation, "error", data, [{ code, message }], durationMs);
 }
 
+function envelopeStatus(complete, state) {
+  if (!complete) {
+    return "unavailable";
+  }
+  return state === "needs-attention" ? "failed" : "passed";
+}
+
 export function analysisApiEnvelope(analysis, durationMs = 0) {
   const state =
     analysis?.querySummary?.selectionStatus ??
@@ -32,7 +39,7 @@ export function analysisApiEnvelope(analysis, durationMs = 0) {
     analysis?.summary?.sourceStatus ??
     "unknown";
   const complete = state !== "incomplete";
-  const status = !complete ? "unavailable" : state === "needs-attention" ? "failed" : "passed";
+  const status = envelopeStatus(complete, state);
   return apiEnvelope(analysis?.operation ?? "remote-preflight-query", analysis, {
     status,
     complete,

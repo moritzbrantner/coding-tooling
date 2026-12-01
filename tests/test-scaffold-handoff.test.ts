@@ -8,7 +8,9 @@ import { analyzeExpectations, scaffoldFinding } from "../src/expectations.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("turns a missing-test scaffold into exact residual implementation work", () => {

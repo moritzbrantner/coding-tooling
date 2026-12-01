@@ -1,8 +1,8 @@
+import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "bun:test";
 
 import { reconcileFleetSourceDependencies } from "../src/fleet-source-deps.ts";
 

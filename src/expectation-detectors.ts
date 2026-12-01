@@ -3,6 +3,10 @@ import {
   typeScriptAssignabilityFindings,
 } from "./expectation-analysis-detector.ts";
 import { deploymentRuntimeParityFindings } from "./expectation-deployment-detector.ts";
+import type {
+  ExpectationDescriptor,
+  ExpectationRegistryRecord,
+} from "./expectation-detector-types.ts";
 import {
   missingBenchmarkEvidenceFindings,
   missingTestCapabilityFindings,
@@ -10,8 +14,9 @@ import {
   sourceUnimplementedStubFindings,
   sourceWorkMarkerFindings,
 } from "./expectation-gap-detectors.ts";
-import { mobileAnalysisOrchestrationFindings } from "./expectation-mobile-analysis-detector.ts";
 import { missingHttpContractEvidenceFindings } from "./expectation-http-detector.ts";
+import { mobileAnalysisOrchestrationFindings } from "./expectation-mobile-analysis-detector.ts";
+import { createDetectorContext } from "./expectation-package-context.ts";
 import {
   consumerVerificationDependencyFindings,
   missingAggregateCheckFindings,
@@ -19,19 +24,14 @@ import {
   missingRequiredCapabilityFindings,
   missingTypeScriptConfigFindings,
 } from "./expectation-package-detectors.ts";
-import { createDetectorContext } from "./expectation-package-context.ts";
 import { reactUpdateBoundaryFindings } from "./expectation-react-detector.ts";
 import { missingCargoTargetPathFindings } from "./expectation-rust-detector.ts";
 import { missingRustTestFindings } from "./expectation-rust-test-detector.ts";
+import { missingJavaScriptTestFindings, missingTestFindings } from "./expectation-test-detector.ts";
 import {
   disabledTestCaseFindings,
   focusedTestCaseFindings,
 } from "./expectation-test-state-detector.ts";
-import { missingJavaScriptTestFindings, missingTestFindings } from "./expectation-test-detector.ts";
-import type {
-  ExpectationDescriptor,
-  ExpectationRegistryRecord,
-} from "./expectation-detector-types.ts";
 
 export { createDetectorContext };
 export type {

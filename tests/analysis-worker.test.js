@@ -169,8 +169,9 @@ describe("analysis HTTP worker", () => {
       {
         fetchImpl: async (url) => {
           requests.push(url);
-          if (url !== "https://api.github.com/repos/example/private")
+          if (url !== "https://api.github.com/repos/example/private") {
             throw new Error("Private content was requested");
+          }
           return new Response(
             JSON.stringify({
               private: true,

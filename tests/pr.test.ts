@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { integratePullRequest, summarizeChecks } from "../src/pr.ts";
 import { type ResultEnvelope } from "../src/model.ts";
+import { integratePullRequest, summarizeChecks } from "../src/pr.ts";
 import { type CommandResult } from "../src/shared.ts";
 
 const headSha = "1111111111111111111111111111111111111111";
@@ -64,26 +64,46 @@ function fakeRunner(
   let mergeCalls = 0;
 
   const run = (command: string, args: string[] = []): CommandResult => {
-    if ((command === "git" || command === "gh") && args[0] === "--version") return result("ok\n");
-    if (command === "git" && args.join(" ") === "status --porcelain") return result();
-    if (command === "git" && args.join(" ") === "status --porcelain --untracked-files=no")
+    if ((command === "git" || command === "gh") && args[0] === "--version") {
+      return result("ok\n");
+    }
+    if (command === "git" && args.join(" ") === "status --porcelain") {
       return result();
-    if (command === "git" && args.join(" ") === "rev-parse HEAD") return result(`${originalSha}\n`);
-    if (command === "git" && args.join(" ") === "symbolic-ref --quiet --short HEAD")
+    }
+    if (command === "git" && args.join(" ") === "status --porcelain --untracked-files=no") {
+      return result();
+    }
+    if (command === "git" && args.join(" ") === "rev-parse HEAD") {
+      return result(`${originalSha}\n`);
+    }
+    if (command === "git" && args.join(" ") === "symbolic-ref --quiet --short HEAD") {
       return result("main\n");
-    if (command === "gh" && args[0] === "pr" && args[1] === "view")
+    }
+    if (command === "gh" && args[0] === "pr" && args[1] === "view") {
       return result(prJson(options.remoteCheck));
-    if (command === "git" && args[0] === "fetch") return result();
+    }
+    if (command === "git" && args[0] === "fetch") {
+      return result();
+    }
     if (command === "git" && args.join(" ") === "rev-parse refs/remotes/origin/main") {
       baseReads += 1;
       return result(`${options.moveBase && baseReads > 1 ? movedBaseSha : baseSha}\n`);
     }
-    if (command === "git" && args.join(" ") === "rev-parse refs/coding-tooling/pr/42")
+    if (command === "git" && args.join(" ") === "rev-parse refs/coding-tooling/pr/42") {
       return result(`${headSha}\n`);
-    if (command === "git" && args[0] === "checkout") return result();
-    if (command === "git" && args.includes("merge")) return result();
-    if (command === "git" && args.join(" ") === "reset --hard HEAD") return result();
-    if (command === "git" && args[0] === "update-ref") return result();
+    }
+    if (command === "git" && args[0] === "checkout") {
+      return result();
+    }
+    if (command === "git" && args.includes("merge")) {
+      return result();
+    }
+    if (command === "git" && args.join(" ") === "reset --hard HEAD") {
+      return result();
+    }
+    if (command === "git" && args[0] === "update-ref") {
+      return result();
+    }
     if (command === "gh" && args[0] === "pr" && args[1] === "merge") {
       mergeCalls += 1;
       return result();

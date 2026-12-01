@@ -10,16 +10,16 @@ import {
 export type DaqAction = "get" | "find" | "list" | "questions";
 export type DaqKind = "all" | "decision" | "question";
 
-export interface DaqQuery {
+export type DaqQuery = {
   action: DaqAction;
   value?: string;
   kind?: DaqKind;
   topic?: string;
   limit?: number;
   includeInactive?: boolean;
-}
+};
 
-export interface DaqEntry {
+export type DaqEntry = {
   id: string;
   kind: AtlasDecision["kind"];
   status: AtlasDecision["decisionStatus"];
@@ -32,15 +32,15 @@ export interface DaqEntry {
   /** Derived from `evidence` only; never a verification of the parent Decision. */
   progress: AtlasEvidenceProgress;
   source: { path: string; line: number; url: string };
-}
+};
 
-export interface DaqResult {
+export type DaqResult = {
   repository: string;
   revision: string;
   total: number;
   shown: number;
   entries: DaqEntry[];
-}
+};
 
 export function activeDecisionText(statement: string): string {
   return statement
@@ -55,10 +55,13 @@ export function activeDecisionText(statement: string): string {
 
 function scopedId(repository: string, requested: string): string {
   const separator = requested.indexOf(":");
-  if (separator === -1) return requested;
+  if (separator === -1) {
+    return requested;
+  }
   const prefix = requested.slice(0, separator);
-  if (prefix !== repository && prefix !== repository.split("/")[1])
+  if (prefix !== repository && prefix !== repository.split("/")[1]) {
     throw new Error("daq: requested ID belongs to another repository: " + requested);
+  }
   return requested.slice(separator + 1);
 }
 
@@ -78,20 +81,26 @@ function searchScore(decision: AtlasDecision, tokens: string[]): number {
   const aliases = decision.aliases.map((alias) => alias.toLowerCase());
   let total = 0;
   for (const token of tokens) {
-    const score =
-      decision.id.toLowerCase() === token || aliases.includes(token)
-        ? 12
-        : tags.includes(token)
-          ? 8
-          : text.includes(token)
-            ? 5
-            : path.includes(token) || decision.id.toLowerCase().includes(token)
-              ? 3
-              : aliases.some((alias) => alias.includes(token)) ||
-                  tags.some((tag) => tag.includes(token))
-                ? 2
-                : 0;
-    if (score === 0) return 0;
+    let score: number;
+    if (decision.id.toLowerCase() === token || aliases.includes(token)) {
+      score = 12;
+    } else if (tags.includes(token)) {
+      score = 8;
+    } else if (text.includes(token)) {
+      score = 5;
+    } else if (path.includes(token) || decision.id.toLowerCase().includes(token)) {
+      score = 3;
+    } else if (
+      aliases.some((alias) => alias.includes(token)) ||
+      tags.some((tag) => tag.includes(token))
+    ) {
+      score = 2;
+    } else {
+      score = 0;
+    }
+    if (score === 0) {
+      return 0;
+    }
     total += score;
   }
   return total;
@@ -132,20 +141,26 @@ function toResult(index: AtlasIndex, decision: AtlasDecision): DaqEntry {
 
 export function queryDecisionAtlas(index: AtlasIndex, query: DaqQuery): DaqResult {
   const limit = query.limit ?? 12;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new Error("daq: limit must be an integer from 1 to 100");
+  }
   const kind = query.kind ?? "all";
-  if (kind !== "all" && kind !== "decision" && kind !== "question")
+  if (kind !== "all" && kind !== "decision" && kind !== "question") {
     throw new Error("daq: invalid entry kind");
+  }
 
   if (query.action === "get") {
     const requested = query.value?.trim();
-    if (!requested) throw new Error("daq: get requires an ID");
+    if (!requested) {
+      throw new Error("daq: get requires an ID");
+    }
     const id = scopedId(index.repository, requested);
     const entry = index.decisions.find(
       (decision) => decision.id === id || decision.aliases.includes(id),
     );
-    if (!entry) throw new Error("daq: unknown ID " + requested);
+    if (!entry) {
+      throw new Error("daq: unknown ID " + requested);
+    }
     return {
       repository: index.repository,
       revision: index.sourceRevision,
@@ -159,8 +174,9 @@ export function queryDecisionAtlas(index: AtlasIndex, query: DaqQuery): DaqResul
     query.action === "find"
       ? (query.value ?? "").trim().toLowerCase().split(/\s+/u).filter(Boolean)
       : [];
-  if (query.action === "find" && tokens.length === 0)
+  if (query.action === "find" && tokens.length === 0) {
     throw new Error("daq: find requires search terms");
+  }
 
   const answered = new Set(
     index.decisions
@@ -178,13 +194,23 @@ export function queryDecisionAtlas(index: AtlasIndex, query: DaqQuery): DaqResul
   );
   const scored = index.decisions
     .filter((decision) => {
-      if (query.action === "questions" && decision.kind !== "question") return false;
-      if (query.action !== "questions" && kind !== "all" && decision.kind !== kind) return false;
-      if (!query.includeInactive) {
-        if (decision.kind === "decision" && decision.decisionStatus === "superseded") return false;
-        if (decision.kind === "question" && answered.has(decision.id)) return false;
+      if (query.action === "questions" && decision.kind !== "question") {
+        return false;
       }
-      if (query.topic && !topicMatches(decision, query.topic)) return false;
+      if (query.action !== "questions" && kind !== "all" && decision.kind !== kind) {
+        return false;
+      }
+      if (!query.includeInactive) {
+        if (decision.kind === "decision" && decision.decisionStatus === "superseded") {
+          return false;
+        }
+        if (decision.kind === "question" && answered.has(decision.id)) {
+          return false;
+        }
+      }
+      if (query.topic && !topicMatches(decision, query.topic)) {
+        return false;
+      }
       return true;
     })
     .map((decision) => ({
@@ -201,9 +227,14 @@ export function queryDecisionAtlas(index: AtlasIndex, query: DaqQuery): DaqResul
           candidate.score > current.score ||
           (candidate.score === current.score && candidate.decision.id < current.decision.id),
       );
-      if (before === -1) ranked.push(candidate);
-      else ranked.splice(before, 0, candidate);
-      if (ranked.length > limit) ranked.pop();
+      if (before === -1) {
+        ranked.push(candidate);
+      } else {
+        ranked.splice(before, 0, candidate);
+      }
+      if (ranked.length > limit) {
+        ranked.pop();
+      }
     }
   } else {
     ranked.push(...scored.slice(0, limit));

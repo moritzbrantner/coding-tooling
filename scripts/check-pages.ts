@@ -14,10 +14,16 @@ function files(root: string): string[] {
   function visit(directory: string): void {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
-      if (entry.isSymbolicLink()) throw new Error(`Static artifact contains a symlink: ${path}`);
-      if (entry.isDirectory()) visit(path);
-      else if (entry.isFile()) paths.push(path);
-      else throw new Error(`Static artifact contains an unsupported entry: ${path}`);
+      if (entry.isSymbolicLink()) {
+        throw new Error(`Static artifact contains a symlink: ${path}`);
+      }
+      if (entry.isDirectory()) {
+        visit(path);
+      } else if (entry.isFile()) {
+        paths.push(path);
+      } else {
+        throw new Error(`Static artifact contains an unsupported entry: ${path}`);
+      }
     }
   }
   visit(root);
@@ -25,32 +31,41 @@ function files(root: string): string[] {
   return paths.sort((left, right) => {
     const a = relative(root, left).replaceAll("\\", "/");
     const b = relative(root, right).replaceAll("\\", "/");
-    return a < b ? -1 : a > b ? 1 : 0;
+    if (a < b) {
+      return -1;
+    }
+    return a > b ? 1 : 0;
   });
 }
 
 export function checkPagesArtifact(artifactPath: string, expectedHtml: string[]) {
   const root = resolve(artifactPath);
-  if (expectedHtml.length === 0) throw new Error("No source-owned HTML entrypoints were declared");
+  if (expectedHtml.length === 0) {
+    throw new Error("No source-owned HTML entrypoints were declared");
+  }
   const inventory = files(root);
   const resources = new Set<string>();
   const externalResources = new Set<string>();
   for (const html of expectedHtml) {
     const path = resolve(root, html);
-    if (!inside(root, path) || !lstatSync(path).isFile())
+    if (!inside(root, path) || !lstatSync(path).isFile()) {
       throw new Error(`Missing regular HTML entrypoint: ${html}`);
+    }
     const source = readFileSync(path, "utf8");
     for (const tag of source.matchAll(/<(?:script|link|img)\b[^>]*>/gi)) {
       const attribute = /\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i.exec(tag[0]);
       const resource = attribute?.[1] ?? attribute?.[2] ?? attribute?.[3];
-      if (!resource || resource.startsWith("#")) continue;
+      if (!resource || resource.startsWith("#")) {
+        continue;
+      }
       if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(resource)) {
         externalResources.add(resource);
         continue;
       }
       const target = resolve(dirname(path), decodeURIComponent(resource.split(/[?#]/)[0]!));
-      if (!inside(root, target) || !lstatSync(target).isFile())
+      if (!inside(root, target) || !lstatSync(target).isFile()) {
         throw new Error(`Missing owned resource ${resource} in ${html}`);
+      }
       resources.add(relative(root, target).replaceAll("\\", "/"));
     }
   }

@@ -100,7 +100,9 @@ async function analyzeVerification(verification) {
     { repository: { fullName: "example/repo", openIssues: 0, revision } },
     {
       fetchImpl: async (url) => {
-        if (url.includes("history.json")) return fileResponse(scoreHistory);
+        if (url.includes("history.json")) {
+          return fileResponse(scoreHistory);
+        }
         return jsonResponse({}, 404);
       },
     },

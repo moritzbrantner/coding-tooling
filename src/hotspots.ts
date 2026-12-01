@@ -43,9 +43,15 @@ function lineCount(root: string, path: string): number {
     return 0;
   }
   // Binary (or LFS-smudged binary) content has no meaningful line count.
-  if (content.subarray(0, 8000).includes(0)) return 0;
+  if (content.subarray(0, 8000).includes(0)) {
+    return 0;
+  }
   let lines = 0;
-  for (const byte of content) if (byte === 10) lines += 1;
+  for (const byte of content) {
+    if (byte === 10) {
+      lines += 1;
+    }
+  }
   return content.length > 0 && content.at(-1) !== 10 ? lines + 1 : lines;
 }
 
@@ -118,9 +124,11 @@ export function hotspotEvidence(
   if (log.status === 0) {
     const entries = log.stdout.split("\0").slice(1);
     data.window.commits = entries.length;
-    for (const entry of entries)
-      for (const path of new Set(entry.split("\n").filter(Boolean)))
+    for (const entry of entries) {
+      for (const path of new Set(entry.split("\n").filter(Boolean))) {
         commits.set(path, (commits.get(path) ?? 0) + 1);
+      }
+    }
   } else {
     diagnostics.push({
       code: "hotspots-history-unavailable",

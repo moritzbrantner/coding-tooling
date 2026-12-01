@@ -115,10 +115,12 @@ describe("GitHub Pages testing scaffold plan", () => {
       now: new Date("2026-09-04T16:30:00.000Z"),
       fetchImpl: async (url) => {
         requests.push(url);
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({ tree: [], truncated: false });
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });

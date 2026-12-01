@@ -8,6 +8,7 @@
 
 - On conflict, use the narrowest applicable rule; non-conflicting broader rules remain in force.
 - Precedence: repository rule → deepest technology scope → parent scopes → general convention → principle.
+- A deliberate repository-local exception names the overridden shared rule and explains why; it does not require a shared-policy change before local work can proceed.
 
 ## REPO-009 — Use conventional roots for durable agent-authored project knowledge
 
@@ -87,3 +88,35 @@ These are repository-layout defaults, not requirements that every repository cre
 - Consumer repositories select applicable `coding-agent-conventions` modules but do not pin the shared convention repository to a commit, tag, or historical snapshot.
 - Resolve selected modules from the current shared convention authority before implementation and validation. Local managed files may be used as a cache, but they must not make an older policy revision authoritative.
 - If a current convention exposes an incompatibility or validation failure, repair the consumer or record a narrow repository-local exception with the reason; do not freeze the consumer on an older convention revision.
+
+## REPO-019 — Update documentation with the behavior it describes
+
+- A change that alters documented behavior, commands, boundaries, or vocabulary updates the affected `README.md`, `CONTEXT.md`, `AGENTS.md`, or `docs/` in the same change.
+
+## REPO-020 — Record consequential decisions with the change
+
+- Implementation does not require a separate planning issue first.
+- When a change makes a consequential architectural decision (new boundary, dependency, persistence or protocol shape, or a trade-off that is hard to reverse), add an ADR under `docs/adr/` in the same change.
+
+## REPO-021 — Converge maintained repositories on canonical workflow profiles
+
+- Maintained repositories that use GitHub Actions select a canonical workflow profile from the shared `reusable-workflows` profile catalog rather than independently inventing top-level GitHub workflow topology.
+- For those GitHub Actions repositories, enable only the profile roles the repository actually needs; prefer jobs and matrices inside canonical caller workflows over adding another top-level workflow file.
+- Any workflow outside the selected profile is an explicit repository-local exception with a concrete reason.
+- Repository-owned commands and deterministic tooling continue to own validation semantics; the shared workflow profile owns only GitHub workflow topology, canonical caller roles, and reusable hosted mechanics.
+
+## REPO-022 — Scope agent instructions by repository hierarchy
+
+- Keep root `AGENTS.md` concise: repository-wide invariants, ownership boundaries, entry points, validation gates, and links to canonical context.
+- At meaningful subsystem, package, or domain boundaries, use nested `AGENTS.md` for local architecture, contracts, and verification that do not apply elsewhere. Do not create instruction files for every directory or duplicate inherited rules.
+- Before changing a path, read its applicable root-to-directory instruction chain; for cross-boundary changes, resolve the chains for every affected scope. Apply REPO-002, preserving broader invariants unless a deliberate local exception explicitly overrides them.
+- Keep detailed domain knowledge, architectural decisions, and procedures in their canonical sources; link to them from the narrowest relevant instruction file.
+- Where Claude Code guidance is provided, use a colocated `CLAUDE.md` containing only `@AGENTS.md` at each applicable scope. `AGENTS.md` is the single instruction authority; do not maintain parallel policy text.
+
+## REPO-023 — Keep repository workspaces bounded and reclaimable
+
+- At task completion and during routine local maintenance, remove verified disposable worktrees and task-owned generated artifacts no longer needed. Do not leave a completed task's workspace behind without a reason.
+- Fetch and prune obsolete remote-tracking references; delete merged task branches only when their current tips are verified integrated and no remaining work, active pull request, dependent branch, or persistent branch purpose requires them.
+- Preserve dirty, locked, shared, or otherwise active worktrees, unmerged commits, untracked user data, and protected or persistent release, distribution, and deployment branches. Age or a closed pull request alone does not authorize deletion.
+- Identify reclaimable space by worktree, Git object store, generated build output, and dependency cache. Report ambiguous candidates instead of deleting them; use normal Git maintenance without aggressive pruning or reflog expiration.
+- Use the repository's existing tooling for maintenance, and prefer centrally owned deterministic inspection and cleanup over per-repository scripts. Cleanup must not bypass ownership boundaries, follow external symlinks, or discard other users' work.

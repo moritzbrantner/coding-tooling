@@ -109,7 +109,9 @@ async function kpisWithHistory(history) {
     },
     {
       fetchImpl: async (url) => {
-        if (url.includes("history.json")) return fileResponse(history);
+        if (url.includes("history.json")) {
+          return fileResponse(history);
+        }
         return jsonResponse({}, 404);
       },
     },

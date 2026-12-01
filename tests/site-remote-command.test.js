@@ -150,7 +150,11 @@ function repository(overrides = {}) {
     }),
     ...fileOverrides,
   };
-  for (const [path, value] of Object.entries(files)) if (value === undefined) delete files[path];
+  for (const [path, value] of Object.entries(files)) {
+    if (value === undefined) {
+      delete files[path];
+    }
+  }
 
   return {
     repository: {

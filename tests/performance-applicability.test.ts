@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { analyzeExpectations } from "../src/expectations.ts";
 import {
   formatPerformanceApplicability,
@@ -35,7 +36,9 @@ function declare(root: string, component: Record<string, unknown>) {
   );
 }
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 function row(report: ReturnType<typeof performanceApplicability>, family: string) {
   return report.data.components[0]?.families.find((value) => value.family === family);
@@ -43,8 +46,9 @@ function row(report: ReturnType<typeof performanceApplicability>, family: string
 describe("performance applicability", () => {
   test("workspace workload roles include selected members and respect exclusions", () => {
     const root = fixture();
-    for (const name of ["kernel", "api"])
+    for (const name of ["kernel", "api"]) {
       mkdirSync(join(root, "crates", name), { recursive: true });
+    }
     writeFileSync(join(root, "Cargo.toml"), '[workspace]\nmembers = ["crates/*"]\n');
     writeFileSync(
       join(root, "crates/kernel/Cargo.toml"),
@@ -161,10 +165,11 @@ describe("performance applicability", () => {
     const web = performanceApplicability(dotnet).data.components.find((value) =>
       value.roles.includes("dotnet-service"),
     );
-    for (const family of ["benchmark-smoke", "runtime", "memory", "load-smoke"])
+    for (const family of ["benchmark-smoke", "runtime", "memory", "load-smoke"]) {
       expect(web?.families.find((value) => value.family === family)?.state).toBe(
         "applicable-missing",
       );
+    }
   });
   test("scenario traversal, symlinks, duplicate families and stale selectors remain unavailable", () => {
     const root = fixture({
@@ -219,8 +224,9 @@ describe("performance applicability", () => {
     const first = performanceApplicability(root);
     declare(root, { roles: ["distributable", "dotnet-service"] });
     expect(performanceApplicability(root).data.components).toEqual(first.data.components);
-    for (const family of ["benchmark-smoke", "runtime", "memory", "load-smoke", "size-budget"])
+    for (const family of ["benchmark-smoke", "runtime", "memory", "load-smoke", "size-budget"]) {
       expect(row(first, family)?.state).toBe("applicable-missing");
+    }
   });
   test("generated consumer manifests do not create production audit components", () => {
     const root = fixture();
@@ -416,8 +422,9 @@ describe("performance applicability", () => {
   test("Expo startup/frame/memory and explicit kernel role use distinct applicability families", () => {
     const mobile = fixture({ dependencies: { expo: "55.0.0", react: "19.2.6" } });
     const report = performanceApplicability(mobile);
-    for (const family of ["startup", "frame-stall", "memory", "size-budget"])
+    for (const family of ["startup", "frame-stall", "memory", "size-budget"]) {
       expect(row(report, family)?.state).toBe("applicable-missing");
+    }
     expect(row(report, "browser-audit")?.state).toBe("not-applicable");
     const native = fixture();
     writeFileSync(
@@ -428,8 +435,9 @@ version = "0.1.0"
 `,
     );
     declare(native, { roles: ["rust-kernel"] });
-    for (const family of ["benchmark-smoke", "hotspots", "memory", "size-budget"])
+    for (const family of ["benchmark-smoke", "hotspots", "memory", "size-budget"]) {
       expect(row(performanceApplicability(native), family)?.state).toBe("applicable-missing");
+    }
   });
   test("fleet includes maintained repositories, excludes archived, and preserves per-repository failures", () => {
     const fleet = mkdtempSync(join(tmpdir(), "performance-fleet-"));

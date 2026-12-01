@@ -18,7 +18,9 @@ clearFilter.addEventListener("click", () => {
 
 try {
   const response = await fetch("./landscape.json", { cache: "no-store" });
-  if (!response.ok) throw new Error(`landscape.json returned HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`landscape.json returned HTTP ${response.status}`);
+  }
   snapshot = await response.json();
   render();
 } catch (error) {
@@ -28,7 +30,9 @@ try {
 }
 
 function render() {
-  if (!snapshot) return;
+  if (!snapshot) {
+    return;
+  }
   const query = filter.value.trim().toLowerCase();
   const graph = snapshot.graph ?? {};
   const repositoryRows = (graph.repositories ?? []).filter((repository) =>
@@ -145,7 +149,9 @@ function renderRepositories(entries) {
 
 function cell(text, heading = false) {
   const element = document.createElement(heading ? "th" : "td");
-  if (heading) element.scope = "row";
+  if (heading) {
+    element.scope = "row";
+  }
   element.textContent = text;
   return element;
 }

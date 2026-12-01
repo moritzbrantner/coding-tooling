@@ -4,9 +4,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { runPlan } from "./core.ts";
 import { verifyEnvironmentFingerprint } from "./environment-verification.ts";
 import { type Diagnostic, type ResultEnvelope, type ResultStatus } from "./model.ts";
+import { walkFiles } from "./shared.ts";
 import { sourceDependencies } from "./source-deps.ts";
 import { verifySourceDependencyGraph } from "./source-graph.ts";
-import { walkFiles } from "./shared.ts";
 
 type PipelineRunner = typeof runPlan;
 type SourceDependenciesRunner = typeof sourceDependencies;
@@ -66,10 +66,14 @@ function sourceDevelopmentConfig(root: string): {
   diagnostic?: Diagnostic;
 } {
   const configPath = join(root, ".coding-tooling.source-deps.json");
-  if (!existsSync(configPath)) return { enabled: false };
+  if (!existsSync(configPath)) {
+    return { enabled: false };
+  }
   try {
     const parsed = JSON.parse(readFileSync(configPath, "utf8")) as SourceDependencyConfig;
-    if (parsed.cargo?.localOnly !== true) return { enabled: false };
+    if (parsed.cargo?.localOnly !== true) {
+      return { enabled: false };
+    }
     const cargoConfigPath =
       typeof parsed.cargo.configPath === "string" && parsed.cargo.configPath.trim()
         ? resolve(root, parsed.cargo.configPath)
@@ -150,7 +154,9 @@ function restoreSourceState(
       }
     }
   }
-  for (const snapshot of cargoLocks) diagnostics.push(...restoreFile(snapshot));
+  for (const snapshot of cargoLocks) {
+    diagnostics.push(...restoreFile(snapshot));
+  }
   diagnostics.push(...restoreFile(cargoConfig));
   return diagnostics;
 }
@@ -159,7 +165,9 @@ function withRestoreDiagnostics(
   pipeline: ResultEnvelope<Record<string, unknown>>,
   diagnostics: Diagnostic[],
 ): ResultEnvelope<Record<string, unknown>> {
-  if (diagnostics.length === 0) return pipeline;
+  if (diagnostics.length === 0) {
+    return pipeline;
+  }
   return {
     ...pipeline,
     status: "error",

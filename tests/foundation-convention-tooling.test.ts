@@ -1,8 +1,8 @@
+import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 import { foundationAudit } from "../src/foundation-audit.ts";

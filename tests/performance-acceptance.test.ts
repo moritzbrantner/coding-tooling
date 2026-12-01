@@ -118,7 +118,9 @@ const VERDICTS: VerdictName[] = [
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function tempDir(label: string): string {
@@ -129,7 +131,9 @@ function tempDir(label: string): string {
 
 function git(root: string, ...args: string[]): string {
   const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  }
   return result.stdout.trim();
 }
 
@@ -214,9 +218,15 @@ function op(options: { id?: string; latency?: unknown; metrics?: unknown } = {})
     scalePoints: [{ enemies: 10 }, { enemies: 100 }],
   };
   if ("metrics" in options) {
-    if (options.metrics !== undefined) value.metrics = options.metrics;
-  } else value.metrics = workMetrics;
-  if (options.latency !== undefined) value.latency = options.latency;
+    if (options.metrics !== undefined) {
+      value.metrics = options.metrics;
+    }
+  } else {
+    value.metrics = workMetrics;
+  }
+  if (options.latency !== undefined) {
+    value.latency = options.latency;
+  }
   return value;
 }
 
@@ -243,15 +253,21 @@ function historyMetric(stat: Statistic & { id?: string; unit?: string | null } =
     score: stat.score ?? 100,
     change_percent: stat.change === undefined ? 0 : stat.change,
   };
-  if (stat.reference !== undefined) statistic.reference = stat.reference;
-  if (stat.candidate !== undefined) statistic.candidate = stat.candidate;
+  if (stat.reference !== undefined) {
+    statistic.reference = stat.reference;
+  }
+  if (stat.candidate !== undefined) {
+    statistic.candidate = stat.candidate;
+  }
   const metric: Record<string, unknown> = {
     id: stat.id ?? "process.wall_time",
     score: stat.score ?? 100,
     average_change_percent: stat.change ?? 0,
     statistics: [statistic],
   };
-  if (stat.unit !== null) metric.unit = stat.unit ?? "ms";
+  if (stat.unit !== null) {
+    metric.unit = stat.unit ?? "ms";
+  }
   return metric;
 }
 
@@ -347,7 +363,9 @@ function repo(declared: unknown, historyDocument?: unknown): string {
   write(root, "package.json", { name: "fixture", private: true });
   git(root, "add", "-A");
   git(root, "commit", "--quiet", "-m", "contract");
-  if (historyDocument !== undefined) publishHistory(root, historyDocument);
+  if (historyDocument !== undefined) {
+    publishHistory(root, historyDocument);
+  }
   return root;
 }
 
@@ -392,7 +410,9 @@ function run(root: string, extra: string[] = []) {
 
 function verdictsOf(report: AcceptanceEnvelope | undefined, id = "cast-fireball") {
   const found = report?.data?.operations?.find((value) => value.id === id);
-  if (!found) throw new Error(`operation ${id} missing from report: ${JSON.stringify(report)}`);
+  if (!found) {
+    throw new Error(`operation ${id} missing from report: ${JSON.stringify(report)}`);
+  }
   return found.verdicts;
 }
 
@@ -518,14 +538,16 @@ describe("contract: optional operations[].latency block", () => {
     expect(
       performanceContractValidationError(contract([op({ latency: latency() })])),
     ).toBeUndefined();
-    for (const ratchet of ["informational", "blocking"])
+    for (const ratchet of ["informational", "blocking"]) {
       expect(
         performanceContractValidationError(contract([op({ latency: latency({ ratchet }) })])),
       ).toBeUndefined();
-    for (const statistic of ["median", "p95", "mean"])
+    }
+    for (const statistic of ["median", "p95", "mean"]) {
       expect(
         performanceContractValidationError(contract([op({ latency: latency({ statistic }) })])),
       ).toBeUndefined();
+    }
     expect(
       performanceContractValidationError(contract([op({ latency: latency({ maxMs: 7.5 }) })])),
     ).toBeUndefined();
@@ -568,12 +590,13 @@ describe("contract: optional operations[].latency block", () => {
     ["unknown field", latency({ percentile: 95 })],
     ["non-object block", "p95<10ms"],
   ];
-  for (const [label, block] of invalid)
+  for (const [label, block] of invalid) {
     test(`fails closed for ${label}`, () => {
       const error = performanceContractValidationError(contract([op({ latency: block })]));
       expect(error).toBeString();
       expect(error).toContain("operations[0].latency");
     });
+  }
 
   test("fails closed when the bound scenario has no controlled block", () => {
     const declared = contract([op({ latency: latency() })], [timingScenario(SCENARIO, null)]);
@@ -842,8 +865,9 @@ describe("performance acceptance: --score file as the timing source", () => {
     expect(result.report?.operation).toBe("performance-acceptance");
     expect(result.report?.status).not.toBe("passed");
     expect(result.code).not.toBe(0);
-    if (result.report?.data?.operations?.length)
+    if (result.report?.data?.operations?.length) {
       expect(verdictsOf(result.report).latency_deadline.state).not.toBe("passed");
+    }
   });
 });
 

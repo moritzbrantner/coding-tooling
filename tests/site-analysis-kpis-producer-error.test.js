@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { analysisKpisJson } from "../site/analysis-kpis.js";
 import { buildPublicContractSnapshot } from "../scripts/build-public-contract-snapshot.js";
+import { analysisKpisJson } from "../site/analysis-kpis.js";
 
 const revision = "0123456789abcdef0123456789abcdef01234567";
 
@@ -52,7 +52,9 @@ describe("public-contract producer error evidence", () => {
       { repository: { fullName: "example/repo", openIssues: 0, revision } },
       {
         fetchImpl: async (url) => {
-          if (url.includes("public-contract.json")) return fileResponse(snapshot);
+          if (url.includes("public-contract.json")) {
+            return fileResponse(snapshot);
+          }
           return jsonResponse({}, 404);
         },
       },

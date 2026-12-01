@@ -79,7 +79,9 @@ const emptyMetrics: CalibrationMetrics = {
 };
 
 function ratio(numerator: number, denominator: number): number | null {
-  if (denominator === 0) return null;
+  if (denominator === 0) {
+    return null;
+  }
   return Number((numerator / denominator).toFixed(6));
 }
 
@@ -102,7 +104,9 @@ export function scoreCalibration(
 
   for (const label of labels) {
     const key = `${label.subject}\0${label.requirement}`;
-    if (labeled.has(key)) throw new Error(`duplicate calibration label ${key}`);
+    if (labeled.has(key)) {
+      throw new Error(`duplicate calibration label ${key}`);
+    }
     labeled.add(key);
     const active = activeKeys.has(key);
     const finding = allByKey.get(key);
@@ -112,13 +116,19 @@ export function scoreCalibration(
       continue;
     }
     if (label.expected === "finding") {
-      if (active) truePositive += 1;
-      else falseNegative += 1;
+      if (active) {
+        truePositive += 1;
+      } else {
+        falseNegative += 1;
+      }
       continue;
     }
 
-    if (active) falsePositive += 1;
-    else trueNegative += 1;
+    if (active) {
+      falsePositive += 1;
+    } else {
+      trueNegative += 1;
+    }
     if (label.disposition && finding?.disposition !== label.disposition) {
       dispositionMismatches.push(
         `${label.subject} expected ${label.disposition} but observed ${finding?.disposition ?? "absent"}`,
@@ -151,7 +161,9 @@ function findingKey(finding: Finding): string {
 }
 
 function preparation(value: unknown, path: string): CalibrationPreparation | undefined {
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${path} preparation is invalid`);
   }
@@ -377,8 +389,7 @@ export function calibrationCommand(root: string): CalibrationEnvelope {
     return {
       schemaVersion: 1,
       operation: "calibration",
-      status:
-        failedCases.length > 0 ? "failed" : unavailableCases.length > 0 ? "unavailable" : "passed",
+      status: calibrationStatus(failedCases.length, unavailableCases.length),
       durationMs: Date.now() - started,
       data: {
         root,
@@ -409,4 +420,17 @@ export function calibrationCommand(root: string): CalibrationEnvelope {
       ],
     };
   }
+}
+
+function calibrationStatus(
+  failedCount: number,
+  unavailableCount: number,
+): "failed" | "unavailable" | "passed" {
+  if (failedCount > 0) {
+    return "failed";
+  }
+  if (unavailableCount > 0) {
+    return "unavailable";
+  }
+  return "passed";
 }

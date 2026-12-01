@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
+
 import { TOML } from "bun";
 
 import { canonicalGitRepository } from "./shared.ts";
@@ -43,7 +44,9 @@ function record(value: unknown): value is RecordValue {
 
 function parseManifest(path: string): RecordValue {
   const parsed: unknown = TOML.parse(readFileSync(path, "utf8"));
-  if (!record(parsed)) throw new Error(`Invalid Cargo manifest: ${path}`);
+  if (!record(parsed)) {
+    throw new Error(`Invalid Cargo manifest: ${path}`);
+  }
   return parsed;
 }
 
@@ -108,13 +111,19 @@ function expandMemberPattern(base: string, pattern: string): string[] {
         while (stack.length) {
           const candidate = stack.pop() as string;
           next.push(candidate);
-          for (const child of directories(candidate))
-            if (child !== "target" && child !== ".git") stack.push(join(candidate, child));
+          for (const child of directories(candidate)) {
+            if (child !== "target" && child !== ".git") {
+              stack.push(join(candidate, child));
+            }
+          }
         }
       } else if (/[*?[]/.test(segment)) {
         const matcher = globSegment(segment);
-        for (const child of directories(directory))
-          if (matcher.test(child)) next.push(join(directory, child));
+        for (const child of directories(directory)) {
+          if (matcher.test(child)) {
+            next.push(join(directory, child));
+          }
+        }
       } else {
         next.push(join(directory, segment));
       }
@@ -137,10 +146,14 @@ function comparablePath(path: string): string {
 
 function workspaceManifests(root: string): string[] {
   const rootManifest = join(root, "Cargo.toml");
-  if (!existsSync(rootManifest)) return [];
+  if (!existsSync(rootManifest)) {
+    return [];
+  }
   const manifests = new Map<string, string>([[comparablePath(rootManifest), rootManifest]]);
   const workspace = parseManifest(rootManifest).workspace;
-  if (!record(workspace)) return [rootManifest];
+  if (!record(workspace)) {
+    return [rootManifest];
+  }
   const strings = (value: unknown) =>
     Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
   const excluded = new Set(
@@ -151,7 +164,9 @@ function workspaceManifests(root: string): string[] {
   for (const pattern of strings(workspace.members)) {
     for (const member of expandMemberPattern(root, pattern)) {
       const manifest = join(member, "Cargo.toml");
-      if (excluded.has(comparablePath(member)) || !existsSync(manifest)) continue;
+      if (excluded.has(comparablePath(member)) || !existsSync(manifest)) {
+        continue;
+      }
       manifests.set(comparablePath(manifest), manifest);
     }
   }
@@ -167,7 +182,9 @@ function collectDependency(
     declarations.registry.add(key);
     return;
   }
-  if (!record(value)) return;
+  if (!record(value)) {
+    return;
+  }
   const name = typeof value.package === "string" ? value.package : key;
   if (typeof value.git === "string") {
     const spellings = declarations.git.get(name) ?? new Set<string>();
@@ -183,7 +200,9 @@ function collectTable(
   inherited: RecordValue,
   declarations: CargoDependencyDeclarations,
 ): void {
-  if (!record(table)) return;
+  if (!record(table)) {
+    return;
+  }
   for (const [key, value] of Object.entries(table)) {
     // `key = { workspace = true }` takes git URL and `package` rename from the workspace entry.
     if (record(value) && value.workspace === true) {
@@ -198,16 +217,22 @@ function collectTable(
 function workspaceDependencies(root: string, rootManifest: RecordValue): RecordValue {
   const dependencies = (workspace: RecordValue) =>
     record(workspace.dependencies) ? workspace.dependencies : {};
-  if (record(rootManifest.workspace)) return dependencies(rootManifest.workspace);
+  if (record(rootManifest.workspace)) {
+    return dependencies(rootManifest.workspace);
+  }
   let current = dirname(resolve(root));
   for (;;) {
     const manifest = join(current, "Cargo.toml");
     if (existsSync(manifest)) {
       const workspace = parseManifest(manifest).workspace;
-      if (record(workspace)) return dependencies(workspace);
+      if (record(workspace)) {
+        return dependencies(workspace);
+      }
     }
     const parent = dirname(current);
-    if (parent === current) return {};
+    if (parent === current) {
+      return {};
+    }
     current = parent;
   }
 }
@@ -225,15 +250,23 @@ export function cargoDependencyDeclarations(root: string): CargoDependencyDeclar
     registry: new Set(),
   };
   const [rootManifest] = declarations.manifests;
-  if (!rootManifest) return declarations;
+  if (!rootManifest) {
+    return declarations;
+  }
   const inherited = workspaceDependencies(root, parseManifest(rootManifest));
   for (const manifest of declarations.manifests) {
     const data = parseManifest(manifest);
-    for (const table of dependencyTables) collectTable(data[table], inherited, declarations);
+    for (const table of dependencyTables) {
+      collectTable(data[table], inherited, declarations);
+    }
     if (record(data.target)) {
       for (const target of Object.values(data.target)) {
-        if (!record(target)) continue;
-        for (const table of dependencyTables) collectTable(target[table], inherited, declarations);
+        if (!record(target)) {
+          continue;
+        }
+        for (const table of dependencyTables) {
+          collectTable(target[table], inherited, declarations);
+        }
       }
     }
   }
@@ -264,7 +297,9 @@ export type RenderedCargoPatch = {
 type MetadataPackage = { name: string; source: string | null; manifest_path: string };
 
 function gitSourceUrl(source: string): string | undefined {
-  if (!source.startsWith("git+")) return undefined;
+  if (!source.startsWith("git+")) {
+    return undefined;
+  }
   return source.slice(4).replace(/[?#].*$/, "");
 }
 
@@ -278,7 +313,9 @@ function restore(path: string, before: Buffer | undefined): void {
     return;
   }
   const after = snapshot(path);
-  if (!after || !after.equals(before)) writeFileSync(path, before);
+  if (!after || !after.equals(before)) {
+    writeFileSync(path, before);
+  }
 }
 
 /** The Cargo.lock that `cargo metadata` in `root` writes: the one of the (possibly enclosing) workspace. */
@@ -312,7 +349,9 @@ function cargoMetadata(root: string): { stdout: string; stderr: string } {
     if (result.error) {
       throw new Error(`cargo is required to verify Cargo source patches: ${result.error.message}`);
     }
-    if (result.status !== 0) result = run(false);
+    if (result.status !== 0) {
+      result = run(false);
+    }
     if (result.status !== 0) {
       const detail = (result.stderr ?? "").trim().split("\n").slice(-20).join("\n");
       throw new Error(`cargo metadata failed while verifying Cargo source patches:\n${detail}`);
@@ -331,7 +370,9 @@ export function unusedCargoPatches(
   root: string,
   patches: RenderedCargoPatch[],
 ): string[] | undefined {
-  if (!patches.length || !existsSync(join(root, "Cargo.toml"))) return undefined;
+  if (!patches.length || !existsSync(join(root, "Cargo.toml"))) {
+    return undefined;
+  }
   const { stdout, stderr } = cargoMetadata(root);
   const metadata = JSON.parse(stdout) as { packages?: MetadataPackage[] };
   const packages = metadata.packages ?? [];

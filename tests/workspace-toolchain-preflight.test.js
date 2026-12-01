@@ -20,7 +20,9 @@ function snapshot(manifests) {
     ".coding-tooling.json": JSON.stringify({ schemaVersion: 1 }),
     ".github/workflows/validate.yml": `name: Validate\non:\n  pull_request:\njobs:\n  verify:\n    steps:\n      - run: bun run typecheck\n`,
   };
-  for (const [path, manifest] of Object.entries(manifests)) files[path] = JSON.stringify(manifest);
+  for (const [path, manifest] of Object.entries(manifests)) {
+    files[path] = JSON.stringify(manifest);
+  }
   return {
     repository: {
       name: "fixture",

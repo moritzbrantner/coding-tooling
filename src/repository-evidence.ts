@@ -101,7 +101,9 @@ function readReport(
 }
 
 function validationEvidence(root: string, reportPath?: string): Record<string, unknown> {
-  if (!reportPath) return { state: "not-supplied", producer: "coding-tooling/run/v1" };
+  if (!reportPath) {
+    return { state: "not-supplied", producer: "coding-tooling/run/v1" };
+  }
   const { envelope, reference } = readReport(root, reportPath, "run");
   const data = (envelope.data ?? {}) as ValidationData;
   if (typeof data.root !== "string" || resolve(data.root) !== resolve(root)) {
@@ -135,7 +137,9 @@ function publicContractEvidence(
   reportPath: string | undefined,
   revision: string | null,
 ): Record<string, unknown> {
-  if (!reportPath) return { state: "not-supplied", producer: "coding-tooling/public-contract/v1" };
+  if (!reportPath) {
+    return { state: "not-supplied", producer: "coding-tooling/public-contract/v1" };
+  }
   const { envelope, reference } = readReport(root, reportPath, "contract");
   const data = (envelope.data ?? {}) as PublicContractData;
   const reportRevision = typeof data.revision === "string" ? data.revision : null;

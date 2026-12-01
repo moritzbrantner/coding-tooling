@@ -58,7 +58,9 @@ async function listRepositories(): Promise<GitHubRepository[]> {
       )}/repos?type=owner&sort=full_name&direction=asc&per_page=100&page=${page}`,
       { message: `Repository listing request failed on page ${page}` },
     );
-    if (!response) break;
+    if (!response) {
+      break;
+    }
     if (!response.ok) {
       warnings.push({
         message: `Repository listing stopped at page ${page}: GitHub returned ${response.status}.`,
@@ -67,7 +69,9 @@ async function listRepositories(): Promise<GitHubRepository[]> {
     }
     const items = (await response.json()) as GitHubRepository[];
     repositories.push(...items);
-    if (items.length < 100) break;
+    if (items.length < 100) {
+      break;
+    }
   }
   return repositories
     .filter((repository) => !repository.fork && !repository.disabled)
@@ -88,8 +92,12 @@ async function readRepositoryFile(
       message: "GitHub content request failed",
     },
   );
-  if (!response) return undefined;
-  if (response.status === 404) return undefined;
+  if (!response) {
+    return undefined;
+  }
+  if (response.status === 404) {
+    return undefined;
+  }
   if (!response.ok) {
     warnings.push({
       repository: repository.full_name,
@@ -128,8 +136,12 @@ try {
     if (repositoryMetadata) {
       writeFileSync(join(repositoryRoot, ".repository.toml"), repositoryMetadata);
     }
-    if (agents) writeFileSync(join(repositoryRoot, "AGENTS.md"), agents);
-    if (repositoryMetadata || agents) collectedRepositoryCount += 1;
+    if (agents) {
+      writeFileSync(join(repositoryRoot, "AGENTS.md"), agents);
+    }
+    if (repositoryMetadata || agents) {
+      collectedRepositoryCount += 1;
+    }
   }
 
   const result = fleetAuthorityGraph(root);

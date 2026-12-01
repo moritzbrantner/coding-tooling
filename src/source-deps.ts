@@ -94,7 +94,9 @@ function sourceRepositoryKey(git: string, rev: string): string {
 }
 
 function requireString(value: unknown, message: string): string {
-  if (typeof value !== "string" || !value.trim()) throw new Error(message);
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(message);
+  }
   return value;
 }
 
@@ -233,7 +235,9 @@ export function readSourceDependencyConfig(
       if (localOnly && !localPath) {
         throw new Error(`Local-only source patch ${packageName} requires localPath: ${path}`);
       }
-      if (seen.has(packageName)) throw new Error(`Duplicate Cargo source patch: ${packageName}`);
+      if (seen.has(packageName)) {
+        throw new Error(`Duplicate Cargo source patch: ${packageName}`);
+      }
       seen.add(packageName);
       return { package: packageName, git, rev, ...(localPath ? { localPath } : {}) };
     });
@@ -308,7 +312,9 @@ export function readSourceDependencyConfig(
                 packageRecord.path,
                 `Package path must be a string for ${packageName}: ${path}`,
               );
-        if (seen.has(packageName)) throw new Error(`Duplicate Cargo source patch: ${packageName}`);
+        if (seen.has(packageName)) {
+          throw new Error(`Duplicate Cargo source patch: ${packageName}`);
+        }
         seen.add(packageName);
         return { package: packageName, ...(packagePath ? { path: packagePath } : {}) };
       });
@@ -347,8 +353,9 @@ function escapeToml(value: string): string {
 
 function localRevision(path: string): string {
   const result = spawnSync("git", ["-C", path, "rev-parse", "HEAD"], { encoding: "utf8" });
-  if (result.status !== 0)
+  if (result.status !== 0) {
     throw new Error(`Cannot read Git revision for local source dependency: ${path}`);
+  }
   return result.stdout.trim();
 }
 
@@ -376,8 +383,9 @@ function patchTarget(root: string, patch: CargoSourcePatch, localOnly: boolean):
 }
 
 function renderPatchLine(name: string, target: PatchTarget): string {
-  if ("localPath" in target)
+  if ("localPath" in target) {
     return `"${escapeToml(name)}" = { path = "${escapeToml(target.localPath)}" }`;
+  }
   return `"${escapeToml(name)}" = { git = "${escapeToml(target.git)}", rev = "${escapeToml(target.rev)}" }`;
 }
 
@@ -479,7 +487,9 @@ export function sourceDependencies(
         ? deactivateJavaScriptSourceDependencies(root, loaded.javascript)
         : null;
       const reconciliation = managed ? "changed" : "unchanged";
-      if (managed) rmSync(loaded.cargoConfigPath);
+      if (managed) {
+        rmSync(loaded.cargoConfigPath);
+      }
       return {
         schemaVersion: 1,
         operation: "source-deps",
@@ -505,8 +515,9 @@ export function sourceDependencies(
     }
 
     if (action === "smoke") {
-      if (!managed)
+      if (!managed) {
         throw new Error(`Source dependency mode is not active: ${loaded.cargoConfigPath}`);
+      }
       const javascript = loaded.javascript
         ? smokeJavaScriptSourceDependencies(root, loaded.javascript)
         : null;
@@ -544,13 +555,18 @@ export function sourceDependencies(
       try {
         const unused = unusedCargoPatches(root, rendered.patches);
         cargoVerification = unused === undefined ? "skipped" : "verified";
-        if (unused?.length) throw new Error(unused.join("\n"));
+        if (unused?.length) {
+          throw new Error(unused.join("\n"));
+        }
         javascript = loaded.javascript
           ? activateJavaScriptSourceDependencies(root, loaded.javascript)
           : null;
       } catch (error) {
-        if (existing === undefined) rmSync(rendered.cargoConfigPath, { force: true });
-        else if (managed) reconcileTextFile(rendered.cargoConfigPath, existing);
+        if (existing === undefined) {
+          rmSync(rendered.cargoConfigPath, { force: true });
+        } else if (managed) {
+          reconcileTextFile(rendered.cargoConfigPath, existing);
+        }
         throw error;
       }
     } else {

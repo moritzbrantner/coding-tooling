@@ -1,10 +1,8 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { describe, expect, test } from "bun:test";
-
-import { collectLocalPackageEvidence } from "../src/normalized-evidence.ts";
 import {
   canonicalPackageCapabilityOutcomes,
   packageCommandManager,
@@ -13,6 +11,7 @@ import {
   structuralTestOutcome,
 } from "../site/evidence-model.js";
 import { analyzeSnapshot } from "../site/preflight.js";
+import { collectLocalPackageEvidence } from "../src/normalized-evidence.ts";
 
 function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });

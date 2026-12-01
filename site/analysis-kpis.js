@@ -124,12 +124,15 @@ async function loadCoverageKpis(reference, repository, currentRevision, fetchImp
     fetchImpl,
     signal,
   );
-  if (request.status !== "observed") return unavailableCoverage(request.reason);
+  if (request.status !== "observed") {
+    return unavailableCoverage(request.reason);
+  }
 
   try {
     const resource = request.value;
-    if (resource?.type !== "file" || resource?.encoding !== "base64")
+    if (resource?.type !== "file" || resource?.encoding !== "base64") {
       throw new Error("published-coverage-not-readable");
+    }
     const snapshot = parsePublishedSnapshot(decodeBase64(resource.content), repository.fullName);
     const freshness = evidenceFreshness(snapshot.repository.revision, currentRevision);
     return {
@@ -160,39 +163,47 @@ async function loadVerificationKpis(reference, repository, currentRevision, fetc
     fetchImpl,
     signal,
   );
-  if (request.status !== "observed") return unavailableVerification(request.reason);
+  if (request.status !== "observed") {
+    return unavailableVerification(request.reason);
+  }
 
   try {
     const resource = request.value;
-    if (resource?.type !== "file" || resource?.encoding !== "base64")
+    if (resource?.type !== "file" || resource?.encoding !== "base64") {
       throw new Error("score-history-not-readable");
+    }
     const history = JSON.parse(decodeBase64(resource.content));
     const declaredSchema = history?.schemaVersion ?? history?.schema_version;
     if (declaredSchema !== "coding-tooling/score-history/v1") {
-      if (typeof declaredSchema === "string")
+      if (typeof declaredSchema === "string") {
         return {
           ...unavailableVerification("foreign-score-history-schema"),
           foreignSchema: declaredSchema,
         };
+      }
       throw new Error("unsupported-score-history-schema");
     }
-    if (history.repository !== repository.fullName)
+    if (history.repository !== repository.fullName) {
       throw new Error("score-history-repository-mismatch");
+    }
     const entries = Array.isArray(history.entries) ? history.entries : [];
     const exact = currentRevision
       ? entries.find((entry) => entry?.commit === currentRevision)
       : null;
     const latest = exact ?? entries.at(-1) ?? null;
-    if (!latest) return unavailableVerification("score-history-empty");
+    if (!latest) {
+      return unavailableVerification("score-history-empty");
+    }
     const freshness = evidenceFreshness(latest.commit, currentRevision);
     const verification = latest.verification;
-    if (!verification || typeof verification !== "object")
+    if (!verification || typeof verification !== "object") {
       return {
         ...unavailableVerification("verification-summary-unavailable"),
         status: freshness === "current" ? "incomplete" : "unavailable",
         freshness,
         revision: latest.commit ?? null,
       };
+    }
 
     const producerStatus = typeof verification.status === "string" ? verification.status : null;
     const verificationScore = finiteOrNull(verification.score);
@@ -218,13 +229,7 @@ async function loadVerificationKpis(reference, repository, currentRevision, fetc
       producerStatus === "unavailable"
         ? "incomplete"
         : "observed";
-    const reason = !summaryComplete
-      ? "verification-summary-incomplete"
-      : producerStatus === "error"
-        ? "score-production-error-tombstone"
-        : producerStatus === "unavailable"
-          ? "verification-summary-unavailable"
-          : null;
+    const reason = verificationSummaryReason(summaryComplete, producerStatus);
 
     return {
       status,
@@ -254,12 +259,15 @@ async function loadPublicContractKpis(reference, repository, currentRevision, fe
     fetchImpl,
     signal,
   );
-  if (request.status !== "observed") return unavailablePublicContracts(request.reason);
+  if (request.status !== "observed") {
+    return unavailablePublicContracts(request.reason);
+  }
 
   try {
     const resource = request.value;
-    if (resource?.type !== "file" || resource?.encoding !== "base64")
+    if (resource?.type !== "file" || resource?.encoding !== "base64") {
       throw new Error("published-public-contract-not-readable");
+    }
     const snapshot = parsePublicContractSnapshot(
       decodeBase64(resource.content),
       repository.fullName,
@@ -301,6 +309,11 @@ async function loadPublicContractKpis(reference, repository, currentRevision, fe
       incompleteDiscovery > 0
         ? "incomplete"
         : "observed";
+    const reason = publicContractReason(
+      incompleteDiscovery,
+      summaryComplete,
+      producerStatusAvailable,
+    );
 
     return {
       status,
@@ -322,14 +335,7 @@ async function loadPublicContractKpis(reference, repository, currentRevision, fe
         unverified: endpoints.length - verifiedEndpoints,
         verifiedRatio: endpoints.length ? verifiedEndpoints / endpoints.length : null,
       },
-      reason:
-        incompleteDiscovery > 0
-          ? "public-contract-discovery-partial"
-          : !summaryComplete
-            ? "public-contract-summary-incomplete"
-            : !producerStatusAvailable
-              ? "public-contract-producer-status-unavailable"
-              : null,
+      reason,
       source: {
         branch: ANALYSIS_KPI_OBSERVATION_BRANCH,
         path: ANALYSIS_KPI_PUBLIC_CONTRACT_PATH,
@@ -345,32 +351,61 @@ async function loadPublicContractKpis(reference, repository, currentRevision, fe
 
 export function parsePublicContractSnapshot(content, expectedRepository) {
   const parsed = JSON.parse(content);
-  if (parsed?.schemaVersion !== 1 || parsed?.kind !== "coding-tooling-public-contract-snapshot")
+  if (parsed?.schemaVersion !== 1 || parsed?.kind !== "coding-tooling-public-contract-snapshot") {
     throw new Error("unsupported-public-contract-snapshot-schema");
-  if (parsed?.repository?.fullName !== expectedRepository)
+  }
+  if (parsed?.repository?.fullName !== expectedRepository) {
     throw new Error("public-contract-snapshot-repository-mismatch");
-  if (!/^[0-9a-f]{40}$/i.test(parsed?.repository?.revision ?? ""))
+  }
+  if (!/^[0-9a-f]{40}$/i.test(parsed?.repository?.revision ?? "")) {
     throw new Error("public-contract-snapshot-revision-invalid");
-  if (!parsed.generatedAt || Number.isNaN(Date.parse(parsed.generatedAt)))
+  }
+  if (!parsed.generatedAt || Number.isNaN(Date.parse(parsed.generatedAt))) {
     throw new Error("public-contract-snapshot-generated-at-invalid");
+  }
   if (
     parsed?.producer?.status !== undefined &&
     !publicContractProducerStatuses.has(parsed.producer.status)
-  )
+  ) {
     throw new Error("public-contract-snapshot-producer-status-invalid");
+  }
   if (
     parsed?.report?.schemaVersion !== 1 ||
     !parsed?.report?.summary ||
     !Array.isArray(parsed?.report?.surfaces)
-  )
+  ) {
     throw new Error("public-contract-report-invalid");
-  if (parsed.report.revision && parsed.report.revision !== parsed.repository.revision)
+  }
+  if (parsed.report.revision && parsed.report.revision !== parsed.repository.revision) {
     throw new Error("public-contract-snapshot-report-revision-mismatch");
+  }
   return parsed;
 }
 
+function verificationSummaryReason(summaryComplete, producerStatus) {
+  if (!summaryComplete) {
+    return "verification-summary-incomplete";
+  }
+  if (producerStatus === "error") {
+    return "score-production-error-tombstone";
+  }
+  return producerStatus === "unavailable" ? "verification-summary-unavailable" : null;
+}
+
+function publicContractReason(incompleteDiscovery, summaryComplete, producerStatusAvailable) {
+  if (incompleteDiscovery > 0) {
+    return "public-contract-discovery-partial";
+  }
+  if (!summaryComplete) {
+    return "public-contract-summary-incomplete";
+  }
+  return !producerStatusAvailable ? "public-contract-producer-status-unavailable" : null;
+}
+
 function surfaceIsVerified(surface) {
-  if (surface?.status === "verified") return true;
+  if (surface?.status === "verified") {
+    return true;
+  }
   const evidence = Array.isArray(surface?.evidence) ? surface.evidence : [];
   return evidence.some(
     (item) => item?.outcome === "passed" && strongContractEvidenceKinds.has(item?.kind),
@@ -378,7 +413,9 @@ function surfaceIsVerified(surface) {
 }
 
 function coverageMetric(metric) {
-  if (!metric) return null;
+  if (!metric) {
+    return null;
+  }
   return {
     covered: metric.covered,
     total: metric.total,
@@ -482,34 +519,47 @@ async function githubOptionalJson(path, fetchImpl, signal) {
         "X-GitHub-Api-Version": "2022-11-28",
       },
     });
-    if (response.ok) return { status: "observed", value: await response.json() };
-    if (response.status === 404)
+    if (response.ok) {
+      return { status: "observed", value: await response.json() };
+    }
+    if (response.status === 404) {
       return { status: "unavailable", value: null, reason: "github-http-404" };
+    }
     return { status: "unavailable", value: null, reason: `github-http-${response.status}` };
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    if (error?.name === "AbortError") {
+      throw error;
+    }
     return { status: "unavailable", value: null, reason: "request-failed" };
   }
 }
 
 function evidenceFreshness(revision, currentRevision) {
-  if (!currentRevision) return "unknown";
+  if (!currentRevision) {
+    return "unknown";
+  }
   return revision === currentRevision ? "current" : "stale";
 }
 
 function percentage(completed, total) {
-  if (!total) return null;
+  if (!total) {
+    return null;
+  }
   return Math.round((completed / total) * 10000) / 100;
 }
 
 function finiteOrNull(value) {
-  if (value === null || value === undefined) return null;
+  if (value === null || value === undefined) {
+    return null;
+  }
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
 
 function integerOrNull(value) {
-  if (value === null || value === undefined) return null;
+  if (value === null || value === undefined) {
+    return null;
+  }
   const number = Number(value);
   return Number.isInteger(number) && number >= 0 ? number : null;
 }

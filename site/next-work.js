@@ -8,7 +8,9 @@ export const NEXT_WORK_CI_EVIDENCE_LIMIT = 100;
 
 export async function nextWorkJson(repository, options = {}) {
   const fullName = normalizeRepository(repository);
-  if (!fullName) throw new Error("Repository must be a public GitHub owner/name value.");
+  if (!fullName) {
+    throw new Error("Repository must be a public GitHub owner/name value.");
+  }
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? new Date();
@@ -32,13 +34,18 @@ export async function nextWorkJson(repository, options = {}) {
     ),
   ]);
 
-  if (!pullResponse.ok) throw githubError(pullResponse.status);
-  if (!issueResponse.ok) throw githubError(issueResponse.status);
+  if (!pullResponse.ok) {
+    throw githubError(pullResponse.status);
+  }
+  if (!issueResponse.ok) {
+    throw githubError(issueResponse.status);
+  }
 
   const pulls = await pullResponse.json();
   const issueWindow = await issueResponse.json();
-  if (!Array.isArray(pulls) || !Array.isArray(issueWindow))
+  if (!Array.isArray(pulls) || !Array.isArray(issueWindow)) {
     throw new Error("GitHub returned an invalid open-work list.");
+  }
 
   const result = analyzeOpenWork(fullName, pulls, issueWindow, now);
   return enrichCiHealth(result, encodedRepository, fetchImpl, requestOptions);
@@ -46,7 +53,9 @@ export async function nextWorkJson(repository, options = {}) {
 
 export function analyzeOpenWork(repository, pulls, issueWindow, now = new Date()) {
   const fullName = normalizeRepository(repository);
-  if (!fullName) throw new Error("Repository must be a public GitHub owner/name value.");
+  if (!fullName) {
+    throw new Error("Repository must be a public GitHub owner/name value.");
+  }
 
   const rankedCandidates = [
     ...pulls.map((pull) => pullCandidate(pull, now)),
@@ -97,13 +106,14 @@ export function summarizeCiEvidence(checkSuitePayload, statusPayload) {
     ? checkSuitePayload.check_suites
     : null;
   const legacyStatuses = Array.isArray(statusPayload?.statuses) ? statusPayload.statuses : null;
-  if (!checkSuites || !legacyStatuses)
+  if (!checkSuites || !legacyStatuses) {
     return ciSummary(
       "incomplete",
       checkSuites?.length ?? null,
       legacyStatuses?.length ?? null,
       false,
     );
+  }
 
   const checkSuiteTotal = Number(checkSuitePayload?.total_count);
   const checkSuitesTruncated =
@@ -113,15 +123,21 @@ export function summarizeCiEvidence(checkSuitePayload, statusPayload) {
   const evidenceTruncated = checkSuitesTruncated || legacyStatusesTruncated;
   const evidenceCount = checkSuites.length + legacyStatuses.length;
 
-  if (evidenceTruncated)
+  if (evidenceTruncated) {
     return ciSummary("incomplete", checkSuites.length, legacyStatuses.length, true);
-  if (evidenceCount === 0) return ciSummary("missing", 0, 0, false);
-  if (hasFailingEvidence(checkSuites, legacyStatuses))
+  }
+  if (evidenceCount === 0) {
+    return ciSummary("missing", 0, 0, false);
+  }
+  if (hasFailingEvidence(checkSuites, legacyStatuses)) {
     return ciSummary("failing", checkSuites.length, legacyStatuses.length, false);
-  if (hasPendingEvidence(checkSuites, legacyStatuses))
+  }
+  if (hasPendingEvidence(checkSuites, legacyStatuses)) {
     return ciSummary("pending", checkSuites.length, legacyStatuses.length, false);
-  if (hasUnknownEvidence(checkSuites, legacyStatuses))
+  }
+  if (hasUnknownEvidence(checkSuites, legacyStatuses)) {
     return ciSummary("incomplete", checkSuites.length, legacyStatuses.length, false);
+  }
   return ciSummary("passing", checkSuites.length, legacyStatuses.length, false);
 }
 
@@ -175,7 +191,7 @@ async function loadCiHealth(encodedRepository, headSha, fetchImpl, requestOption
       ),
     ]);
 
-    if (!checkSuiteResponse.ok || !statusResponse.ok)
+    if (!checkSuiteResponse.ok || !statusResponse.ok) {
       return {
         status: "unavailable",
         exactHeadSha: headSha,
@@ -185,6 +201,7 @@ async function loadCiHealth(encodedRepository, headSha, fetchImpl, requestOption
         evidenceTruncated: false,
         reason: `github-http-${!checkSuiteResponse.ok ? checkSuiteResponse.status : statusResponse.status}`,
       };
+    }
 
     const [checkSuitePayload, statusPayload] = await Promise.all([
       checkSuiteResponse.json(),
@@ -291,45 +308,76 @@ function hasUnknownEvidence(checkSuites, legacyStatuses) {
 
 function itemSignals({ ageDays, kind, draft, authorType }) {
   const signals = [kind === "pull-request" ? "open-pull-request" : "open-issue"];
-  if (kind === "pull-request") signals.push(draft ? "draft" : "ready-for-review");
-  if (ageDays <= 7) signals.push("recent-activity");
-  else if (ageDays <= 30) signals.push("active-this-month");
-  if (authorType === "Bot") signals.push("bot-authored");
+  if (kind === "pull-request") {
+    signals.push(draft ? "draft" : "ready-for-review");
+  }
+  if (ageDays <= 7) {
+    signals.push("recent-activity");
+  } else if (ageDays <= 30) {
+    signals.push("active-this-month");
+  }
+  if (authorType === "Bot") {
+    signals.push("bot-authored");
+  }
   return signals;
 }
 
 function checklistSignals(checklist) {
-  if (checklist.status !== "present") return [];
-  if (checklist.remaining > 0) return ["issue-checklist", "open-checklist-items"];
+  if (checklist.status !== "present") {
+    return [];
+  }
+  if (checklist.remaining > 0) {
+    return ["issue-checklist", "open-checklist-items"];
+  }
   return ["issue-checklist", "completed-checklist-open-issue"];
 }
 
 function freshnessScore(ageDays) {
-  if (ageDays <= 1) return 100;
-  if (ageDays <= 7) return 80;
-  if (ageDays <= 30) return 60;
-  if (ageDays <= 90) return 40;
-  if (ageDays <= 180) return 20;
+  if (ageDays <= 1) {
+    return 100;
+  }
+  if (ageDays <= 7) {
+    return 80;
+  }
+  if (ageDays <= 30) {
+    return 60;
+  }
+  if (ageDays <= 90) {
+    return 40;
+  }
+  if (ageDays <= 180) {
+    return 20;
+  }
   return 0;
 }
 
 function compareCandidates(left, right) {
-  if (right.score !== left.score) return right.score - left.score;
+  if (right.score !== left.score) {
+    return right.score - left.score;
+  }
   const rightUpdated = right.updatedAt ?? "";
   const leftUpdated = left.updatedAt ?? "";
-  if (rightUpdated !== leftUpdated) return rightUpdated.localeCompare(leftUpdated);
-  if (left.kind !== right.kind) return left.kind.localeCompare(right.kind);
+  if (rightUpdated !== leftUpdated) {
+    return rightUpdated.localeCompare(leftUpdated);
+  }
+  if (left.kind !== right.kind) {
+    return left.kind.localeCompare(right.kind);
+  }
   return Number(right.number ?? 0) - Number(left.number ?? 0);
 }
 
 function validDate(value) {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
 function daysSince(date, now) {
-  if (!date) return Number.POSITIVE_INFINITY;
+  if (!date) {
+    return Number.POSITIVE_INFINITY;
+  }
   return Math.max(0, (now.getTime() - date.getTime()) / 86_400_000);
 }
 
@@ -338,15 +386,20 @@ function normalizeRepository(value) {
   const match = input.match(
     /^(?:https:\/\/github\.com\/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\/([A-Za-z0-9._-]+)\/?$/,
   );
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return `${match[1]}/${match[2]}`;
 }
 
 function githubError(status) {
-  if (status === 404) return new Error("Public GitHub repository not found.");
-  if (status === 403)
+  if (status === 404) {
+    return new Error("Public GitHub repository not found.");
+  }
+  if (status === 403) {
     return new Error(
       "GitHub anonymous API limit reached. Next-work discovery remains token-free; try again after the public rate limit resets.",
     );
+  }
   return new Error(`GitHub next-work discovery failed with HTTP ${status}.`);
 }

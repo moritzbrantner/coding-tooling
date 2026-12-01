@@ -17,8 +17,12 @@ const locatedDiagnosticPattern = /^(.*)\((\d+),(\d+)\):\s+(error|warning|info)\s
 const globalDiagnosticPattern = /^(error|warning|info)\s+TS(\d+):\s*(.*)$/;
 
 function severity(value: string): AnalysisDiagnosticSeverity {
-  if (value === "error") return "error";
-  if (value === "warning") return "warning";
+  if (value === "error") {
+    return "error";
+  }
+  if (value === "warning") {
+    return "warning";
+  }
   return "info";
 }
 
@@ -38,11 +42,12 @@ function diagnosticPath(root: string, configPath: string, path: string): string 
 
   const fromProvider = resolve(providerRoot, normalized);
   const fromProject = resolve(dirname(configPath), normalized);
-  const absolute = existsSync(fromProvider)
-    ? fromProvider
-    : existsSync(fromProject)
-      ? fromProject
-      : fromProvider;
+  let absolute: string;
+  if (existsSync(fromProvider)) {
+    absolute = fromProvider;
+  } else {
+    absolute = existsSync(fromProject) ? fromProject : fromProvider;
+  }
   return insideRoot(root, absolute)
     ? relativePosix(root, absolute)
     : normalized.split(sep).join("/");
@@ -64,7 +69,9 @@ function compilerVersion(): { version?: string; reason?: string } {
 
 function appendContinuation(diagnostic: AnalysisDiagnostic, line: string): void {
   const continuation = line.trim();
-  if (!continuation || /^Found \d+ errors?\.?$/i.test(continuation)) return;
+  if (!continuation || /^Found \d+ errors?\.?$/i.test(continuation)) {
+    return;
+  }
   diagnostic.message = `${diagnostic.message}\n${continuation}`;
 }
 
@@ -112,7 +119,9 @@ function parseCompilerDiagnostics(
       continue;
     }
 
-    if (current) appendContinuation(current, line);
+    if (current) {
+      appendContinuation(current, line);
+    }
   }
 
   return diagnostics;
