@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -10,7 +11,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 const root = resolve(import.meta.dir, "..");
 const miseToml = readFileSync(join(root, "mise.toml"), "utf8");
