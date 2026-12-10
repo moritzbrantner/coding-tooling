@@ -355,8 +355,9 @@ function scenarioEvidence(
       parsed.schema_version !== "runtime-profiler/scenario/v1" ||
       !record(parsed.target) ||
       !text(parsed.target.type)
-    )
+    ) {
       return none;
+    }
     return {
       kind: `runtime-profiler:${parsed.target.type}`,
       id: text(parsed.id) ? parsed.id : null,
@@ -373,22 +374,25 @@ function evidenceMismatch(
   capability: string,
   evidence: ReturnType<typeof scenarioEvidence>,
 ): string | null {
-  if (selected === "browser-trace")
+  if (selected === "browser-trace") {
     return evidence.kind === "runtime-profiler:browser-journey" &&
       evidence.collectors.includes("browser-chromium")
       ? null
       : "Browser trace evidence requires a runtime-profiler browser-journey scenario with the browser-chromium collector.";
-  if (selected === "react-render-budget" && capability === "test:e2e")
+  }
+  if (selected === "react-render-budget" && capability === "test:e2e") {
     return evidence.kind === "react-render-budget:playwright"
       ? null
       : "React render-budget e2e evidence requires a Playwright spec importing react-render-budget/playwright.";
+  }
   // runtime-profiler has no mobile adapter: its process/browser evidence describes a harness or
   // Chromium, never device startup or frame stalls, so it cannot stand in for them.
   if (
     (selected === "startup" || selected === "frame-stall") &&
     evidence.kind?.startsWith("runtime-profiler:")
-  )
+  ) {
     return "runtime-profiler has no Expo/mobile adapter; its harness or browser evidence is not device startup or frame-stall evidence.";
+  }
   return null;
 }
 function observeFamily(
