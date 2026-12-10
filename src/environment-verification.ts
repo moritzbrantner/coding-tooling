@@ -37,8 +37,12 @@ type ExpectedRustToolchain = {
 };
 
 function resultStatus(statuses: ObservationStatus[]): ResultStatus {
-  if (statuses.includes("failed")) return "failed";
-  if (statuses.includes("unavailable")) return "unavailable";
+  if (statuses.includes("failed")) {
+    return "failed";
+  }
+  if (statuses.includes("unavailable")) {
+    return "unavailable";
+  }
   return "passed";
 }
 
@@ -47,9 +51,13 @@ function layerInputs(
   layerName: string,
 ): Record<string, unknown> | null {
   const layers = expected.data.layers;
-  if (!layers || typeof layers !== "object") return null;
+  if (!layers || typeof layers !== "object") {
+    return null;
+  }
   const layer = (layers as Record<string, unknown>)[layerName];
-  if (!layer || typeof layer !== "object") return null;
+  if (!layer || typeof layer !== "object") {
+    return null;
+  }
   const inputs = (layer as Record<string, unknown>).inputs;
   return inputs && typeof inputs === "object" ? (inputs as Record<string, unknown>) : null;
 }
@@ -67,9 +75,13 @@ function expectedRustToolchain(
 ): ExpectedRustToolchain | null {
   const inputs = layerInputs(expected, "toolchain");
   const rust = inputs?.rust;
-  if (!rust || typeof rust !== "object") return null;
+  if (!rust || typeof rust !== "object") {
+    return null;
+  }
   const record = rust as Record<string, unknown>;
-  if (typeof record.version !== "string" || !Array.isArray(record.components)) return null;
+  if (typeof record.version !== "string" || !Array.isArray(record.components)) {
+    return null;
+  }
   const components = record.components.filter(
     (component): component is string => typeof component === "string",
   );
@@ -146,7 +158,9 @@ function nativeObservations(
   observations: NativeObservation[];
   diagnostics: Diagnostic[];
 } {
-  if (packages.length === 0) return { observations: [], diagnostics: [] };
+  if (packages.length === 0) {
+    return { observations: [], diagnostics: [] };
+  }
   const probe = spawnSync("dpkg-query", ["--version"], {
     cwd: root,
     encoding: "utf8",

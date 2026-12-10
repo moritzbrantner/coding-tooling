@@ -5,19 +5,23 @@ const artifactIdPattern = /^[a-z0-9][a-z0-9._/-]*$/;
 const approvalBoundaries = new Set(["none", "conditional", "required"]);
 
 function asObject(value: JsonValue | undefined, label: string): ProcedureMetadataObject {
-  if (!value || Array.isArray(value) || typeof value !== "object")
+  if (!value || Array.isArray(value) || typeof value !== "object") {
     throw new Error(`${label} must be an object`);
+  }
   return value;
 }
 
 function asBoolean(value: JsonValue | undefined, label: string): boolean {
-  if (typeof value !== "boolean") throw new Error(`${label} must be a boolean`);
+  if (typeof value !== "boolean") {
+    throw new Error(`${label} must be a boolean`);
+  }
   return value;
 }
 
 function asString(value: JsonValue | undefined, label: string): string {
-  if (typeof value !== "string" || value.trim() === "")
+  if (typeof value !== "string" || value.trim() === "") {
     throw new Error(`${label} must be a non-empty string`);
+  }
   return value;
 }
 
@@ -26,34 +30,43 @@ function strings(
   label: string,
   options: { minItems?: number; unique?: boolean } = {},
 ): string[] {
-  if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string"))
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
     throw new Error(`${label} must be an array of strings`);
+  }
   const result = value as string[];
-  if (result.some((entry) => entry.trim() === ""))
+  if (result.some((entry) => entry.trim() === "")) {
     throw new Error(`${label} must not contain empty strings`);
+  }
   if (result.length < (options.minItems ?? 0)) {
     throw new Error(
       `${label} must contain at least ${options.minItems} item${options.minItems === 1 ? "" : "s"}`,
     );
   }
-  if (options.unique && new Set(result).size !== result.length)
+  if (options.unique && new Set(result).size !== result.length) {
     throw new Error(`${label} must not contain duplicates`);
+  }
   return result;
 }
 
 function exactKeys(object: ProcedureMetadataObject, allowed: string[], label: string): void {
   const allowedSet = new Set(allowed);
   const unknown = Object.keys(object).filter((key) => !allowedSet.has(key));
-  if (unknown.length > 0) throw new Error(`${label} has unknown fields: ${unknown.join(", ")}`);
+  if (unknown.length > 0) {
+    throw new Error(`${label} has unknown fields: ${unknown.join(", ")}`);
+  }
   const missing = allowed.filter((key) => !(key in object));
-  if (missing.length > 0) throw new Error(`${label} is missing fields: ${missing.join(", ")}`);
+  if (missing.length > 0) {
+    throw new Error(`${label} is missing fields: ${missing.join(", ")}`);
+  }
 }
 
 function artifactIds(value: JsonValue | undefined, label: string): string[] {
   const result = strings(value, label, { unique: true });
-  for (const artifact of result)
-    if (!artifactIdPattern.test(artifact))
+  for (const artifact of result) {
+    if (!artifactIdPattern.test(artifact)) {
       throw new Error(`${label} contains invalid artifact ID ${artifact}`);
+    }
+  }
   return result;
 }
 
@@ -62,7 +75,9 @@ export function normalizeAgentProcedureMetadata(
   label: string,
 ): ProcedureMetadataObject {
   exactKeys(value, ["schemaVersion", "routing", "termination", "artifacts"], label);
-  if (value.schemaVersion !== 1) throw new Error(`${label}.schemaVersion must be 1`);
+  if (value.schemaVersion !== 1) {
+    throw new Error(`${label}.schemaVersion must be 1`);
+  }
 
   const routing = asObject(value.routing, `${label}.routing`);
   exactKeys(
@@ -71,8 +86,9 @@ export function normalizeAgentProcedureMetadata(
     `${label}.routing`,
   );
   const approvalBoundary = asString(routing.approvalBoundary, `${label}.routing.approvalBoundary`);
-  if (!approvalBoundaries.has(approvalBoundary))
+  if (!approvalBoundaries.has(approvalBoundary)) {
     throw new Error(`${label}.routing.approvalBoundary must be none, conditional, or required`);
+  }
 
   const termination = asObject(value.termination, `${label}.termination`);
   exactKeys(

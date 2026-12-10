@@ -60,7 +60,9 @@ function validateConvergenceRuleConfigShape(
   configuredPath = ".coding-tooling.json",
 ): void {
   const rules = config.convergence?.rules;
-  if (rules === undefined) return;
+  if (rules === undefined) {
+    return;
+  }
   if (!rules || typeof rules !== "object" || Array.isArray(rules)) {
     throw new Error(`${configuredPath}.convergence.rules must be an object`);
   }
@@ -89,7 +91,9 @@ function assertKnownStaticConvergenceRuleIds(config: ToolingConfig): void {
         !known.has(id),
     )
     .sort();
-  if (unknown.length === 0) return;
+  if (unknown.length === 0) {
+    return;
+  }
   throw new Error(
     `Unknown configured convergence rule ${unknown.length === 1 ? "id" : "ids"}: ${unknown.join(", ")}`,
   );
@@ -105,13 +109,18 @@ export function validateConvergenceRuleConfig(
 
 function readConvergenceRuleConfig(root: string, validateKnownRules = true): ToolingConfig {
   const path = join(root, ".coding-tooling.json");
-  if (!existsSync(path)) return { schemaVersion: 1 };
+  if (!existsSync(path)) {
+    return { schemaVersion: 1 };
+  }
   const config = readJson<ToolingConfig>(path);
   if (!config || config.schemaVersion !== 1) {
     throw new Error(".coding-tooling.json must use schemaVersion 1");
   }
-  if (validateKnownRules) validateConvergenceRuleConfig(config);
-  else validateConvergenceRuleConfigShape(config);
+  if (validateKnownRules) {
+    validateConvergenceRuleConfig(config);
+  } else {
+    validateConvergenceRuleConfigShape(config);
+  }
   return config;
 }
 
@@ -134,7 +143,9 @@ export function assertKnownConvergenceRuleIds(
 ): void {
   const known = new Set(knownRuleIds);
   const unknown = configuredConvergenceRuleIds(root, namespace).filter((id) => !known.has(id));
-  if (unknown.length === 0) return;
+  if (unknown.length === 0) {
+    return;
+  }
   throw new Error(
     `Unknown configured convergence ${namespace} rule ${unknown.length === 1 ? "id" : "ids"}: ${unknown.join(", ")}`,
   );
@@ -155,9 +166,12 @@ export function setConvergenceRuleMode(
   id: string,
   mode: ConvergenceRuleMode,
 ): { changed: boolean; previousMode: ConvergenceRuleMode; mode: ConvergenceRuleMode } {
-  if (!convergenceRuleIdPattern.test(id)) throw new Error(`Invalid convergence rule id: ${id}`);
-  if (!convergenceRuleModes.includes(mode))
+  if (!convergenceRuleIdPattern.test(id)) {
+    throw new Error(`Invalid convergence rule id: ${id}`);
+  }
+  if (!convergenceRuleModes.includes(mode)) {
     throw new Error(`Invalid convergence rule mode: ${mode}`);
+  }
 
   const path = join(root, ".coding-tooling.json");
   const config = readConvergenceRuleConfig(root);

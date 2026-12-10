@@ -1,3 +1,4 @@
+import { describe, expect, test } from "bun:test";
 // Acceptance for #313: Cargo source mode must patch git dependencies, not only crates-io.
 //
 // Pinned behaviour (independent acceptance, written before the implementation):
@@ -22,7 +23,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, test } from "bun:test";
 
 import { renderSourceDependencies, sourceDependencies } from "../src/source-deps.ts";
 
@@ -105,7 +105,9 @@ const CORE = { package: "moenarch-text-core", path: "crates/core" };
 
 function section(content: string, header: string): string {
   const start = content.indexOf(header);
-  if (start < 0) return "";
+  if (start < 0) {
+    return "";
+  }
   const rest = content.slice(start + header.length);
   const next = rest.search(/^\[/m);
   return next < 0 ? rest : rest.slice(0, next);
@@ -153,7 +155,8 @@ describe("Cargo source mode for git dependencies (#313)", () => {
     expect(core?.manifest_path).toBe(join(setup.source, "crates", "core", "Cargo.toml"));
 
     expect(sourceDependencies(setup.consumer, "deactivate").status).toBe("passed");
-  });
+    // Spawns cargo for activation and metadata; a cold CI runner exceeds the default 5s.
+  }, 60_000);
 
   test("a declared revision ahead of the consumer's pin is the point of source mode", () => {
     const setup = fixture();

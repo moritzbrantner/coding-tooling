@@ -306,11 +306,17 @@ function addConventionExecutableRequirement(
 function conventionPackageManifests(root: string): string[] {
   const paths = new Set<string>();
   const rootManifest = join(root, "package.json");
-  if (existsSync(rootManifest)) paths.add(rootManifest);
+  if (existsSync(rootManifest)) {
+    paths.add(rootManifest);
+  }
   for (const discovered of discoverComponents(root)) {
-    if (discovered.kind !== "package") continue;
+    if (discovered.kind !== "package") {
+      continue;
+    }
     const path = join(root, discovered.path === "." ? "" : discovered.path, "package.json");
-    if (existsSync(path)) paths.add(path);
+    if (existsSync(path)) {
+      paths.add(path);
+    }
   }
   return [...paths].sort((left, right) => left.localeCompare(right));
 }
@@ -349,7 +355,9 @@ function conventionExecutableDeclarations(
 
     for (const section of dependencySections) {
       const sectionValue = manifest[section];
-      if (sectionValue === undefined) continue;
+      if (sectionValue === undefined) {
+        continue;
+      }
       if (!isRecord(sectionValue)) {
         diagnostics.push({
           code: "foundation-convention-dependency-section-invalid",
@@ -359,7 +367,9 @@ function conventionExecutableDeclarations(
         continue;
       }
       for (const name of required) {
-        if (!Object.prototype.hasOwnProperty.call(sectionValue, name)) continue;
+        if (!Object.prototype.hasOwnProperty.call(sectionValue, name)) {
+          continue;
+        }
         const version = sectionValue[name];
         if (typeof version !== "string") {
           diagnostics.push({
@@ -393,10 +403,14 @@ function conventionExecutableAudit(
     root,
     discoverComponents(root),
   )) {
-    for (const rule of rules) addConventionExecutableRequirement(requiredByRule, name, rule);
+    for (const rule of rules) {
+      addConventionExecutableRequirement(requiredByRule, name, rule);
+    }
   }
   for (const [name, rules] of adapterEvidence.requirements) {
-    for (const rule of rules) addConventionExecutableRequirement(requiredByRule, name, rule);
+    for (const rule of rules) {
+      addConventionExecutableRequirement(requiredByRule, name, rule);
+    }
   }
   const required = new Set(requiredByRule.keys());
   if (required.size === 0) {
@@ -426,8 +440,14 @@ function conventionExecutableAudit(
           path: declaration.path,
         });
       }
-      const status: ConventionExecutableStatus =
-        invalidVersions.length > 0 ? "invalid" : declarations.length > 0 ? "adopted" : "missing";
+      let status: ConventionExecutableStatus;
+      if (invalidVersions.length > 0) {
+        status = "invalid";
+      } else if (declarations.length > 0) {
+        status = "adopted";
+      } else {
+        status = "missing";
+      }
       if (status === "missing") {
         diagnostics.push({
           code: "foundation-convention-tool-missing",
@@ -442,13 +462,17 @@ function conventionExecutableAudit(
       };
     });
 
-  const status: ConventionExecutableStatus =
+  let status: ConventionExecutableStatus;
+  if (
     inspection.diagnostics.length > 0 ||
     requiredExecutables.some((entry) => entry.status === "invalid")
-      ? "invalid"
-      : requiredExecutables.some((entry) => entry.status === "missing")
-        ? "missing"
-        : "adopted";
+  ) {
+    status = "invalid";
+  } else if (requiredExecutables.some((entry) => entry.status === "missing")) {
+    status = "missing";
+  } else {
+    status = "adopted";
+  }
   return {
     status,
     diagnostics,
@@ -528,7 +552,9 @@ function toolingAudit(root: string): { component: FoundationComponent; config?: 
 }
 
 function commandInventory(root: string, config: ToolingConfig | undefined): FoundationComponent {
-  if (!config) return component("missing");
+  if (!config) {
+    return component("missing");
+  }
   const components = discoverComponents(root);
   if (components.length === 0) {
     return component("unsupported", [
@@ -542,7 +568,9 @@ function commandInventory(root: string, config: ToolingConfig | undefined): Foun
   const commands: CommandRecord[] = [];
   for (const discovered of components) {
     for (const [capability, discoveredCommand] of Object.entries(discovered.capabilities)) {
-      if (!discoveredCommand) continue;
+      if (!discoveredCommand) {
+        continue;
+      }
       const configured =
         config.capabilityCommands?.[discovered.name]?.[capability as Capability] ??
         config.capabilityCommands?.[discovered.path]?.[capability as Capability];
@@ -557,7 +585,9 @@ function commandInventory(root: string, config: ToolingConfig | undefined): Foun
     for (const [selector, configuredCapabilities] of Object.entries(
       config.capabilityCommands ?? {},
     )) {
-      if (selector !== discovered.name && selector !== discovered.path) continue;
+      if (selector !== discovered.name && selector !== discovered.path) {
+        continue;
+      }
       for (const [capability, configured] of Object.entries(configuredCapabilities)) {
         if (
           !configured ||
@@ -567,8 +597,9 @@ function commandInventory(root: string, config: ToolingConfig | undefined): Foun
               entry.path === discovered.path &&
               entry.capability === capability,
           )
-        )
+        ) {
           continue;
+        }
         commands.push({
           component: discovered.name,
           path: discovered.path,
@@ -669,9 +700,15 @@ function renovateAudit(root: string): FoundationComponent {
 }
 
 function resultStatus(components: FoundationComponent[]): ResultStatus {
-  if (components.some((entry) => entry.status === "invalid")) return "failed";
-  if (components.some((entry) => entry.status === "unsupported")) return "unavailable";
-  if (components.some((entry) => entry.status === "missing")) return "failed";
+  if (components.some((entry) => entry.status === "invalid")) {
+    return "failed";
+  }
+  if (components.some((entry) => entry.status === "unsupported")) {
+    return "unavailable";
+  }
+  if (components.some((entry) => entry.status === "missing")) {
+    return "failed";
+  }
   return "passed";
 }
 

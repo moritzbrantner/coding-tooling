@@ -26,7 +26,9 @@ export type EnvironmentScriptState = "current" | "drifted" | "missing";
 
 export function environmentScriptState(root: string): EnvironmentScriptState {
   const path = join(root, environmentScriptPath);
-  if (!existsSync(path)) return "missing";
+  if (!existsSync(path)) {
+    return "missing";
+  }
   return readFileSync(path, "utf8") === canonicalEnvironmentScript() ? "current" : "drifted";
 }
 

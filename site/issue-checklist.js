@@ -16,12 +16,15 @@ export function issueChecklistEvidence(body) {
 }
 
 export function issueChecklistNextStep(checklist) {
-  if (checklist.status !== "present") return { kind: "issue" };
-  if (checklist.remaining > 0)
+  if (checklist.status !== "present") {
+    return { kind: "issue" };
+  }
+  if (checklist.remaining > 0) {
     return {
       kind: "checklist-item",
       text: checklist.firstUnchecked?.text ?? null,
     };
+  }
   return { kind: "reconcile-completed-checklist" };
 }
 
@@ -34,14 +37,21 @@ function markdownTaskItems(body) {
     const fenceMatch = line.trimStart().match(/^(`{3,}|~{3,})/);
     if (fenceMatch) {
       const marker = fenceMatch[1];
-      if (!fence) fence = { character: marker[0], length: marker.length };
-      else if (marker[0] === fence.character && marker.length >= fence.length) fence = null;
+      if (!fence) {
+        fence = { character: marker[0], length: marker.length };
+      } else if (marker[0] === fence.character && marker.length >= fence.length) {
+        fence = null;
+      }
       continue;
     }
-    if (fence) continue;
+    if (fence) {
+      continue;
+    }
 
     const task = line.match(/^\s*[-*+]\s+\[([ xX])\]\s+(.+?)\s*$/);
-    if (!task) continue;
+    if (!task) {
+      continue;
+    }
     items.push({ completed: task[1].toLowerCase() === "x", text: task[2] });
   }
 

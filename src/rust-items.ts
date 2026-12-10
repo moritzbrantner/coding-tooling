@@ -13,13 +13,13 @@ import {
  * segment, enum variants are `Enum::Variant`, associated items of `impl Type`,
  * `impl Trait for Type` and `trait Trait` blocks are `Type::item`.
  */
-export interface RustDeclaration {
+export type RustDeclaration = {
   path: string[];
   /** 1-based line of the item's name identifier. */
   line: number;
   /** A `fn` carrying a `#[test]` (or `#[<path>::test]`) attribute. */
   test: boolean;
-}
+};
 
 export type RustItemsResult =
   | { ok: true; declarations: RustDeclaration[] }
@@ -54,9 +54,13 @@ const keywords = new Set([
 ]);
 
 function name(token: RustToken | undefined): string | undefined {
-  if (!token || !identifier.test(token.text)) return undefined;
+  if (!token || !identifier.test(token.text)) {
+    return undefined;
+  }
   const text = token.text.startsWith("r#") ? token.text.slice(2) : token.text;
-  if (text === "_" || (keywords.has(text) && !token.text.startsWith("r#"))) return undefined;
+  if (text === "_" || (keywords.has(text) && !token.text.startsWith("r#"))) {
+    return undefined;
+  }
   return text;
 }
 
@@ -65,8 +69,11 @@ function balanced(tokens: RustToken[]): boolean {
   const pairs: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
   const stack: string[] = [];
   for (const token of tokens) {
-    if (token.text === "(" || token.text === "[" || token.text === "{") stack.push(token.text);
-    else if (pairs[token.text] && stack.pop() !== pairs[token.text]) return false;
+    if (token.text === "(" || token.text === "[" || token.text === "{") {
+      stack.push(token.text);
+    } else if (pairs[token.text] && stack.pop() !== pairs[token.text]) {
+      return false;
+    }
   }
   return stack.length === 0;
 }
@@ -76,19 +83,27 @@ function hasTestAttribute(tokens: RustToken[], start: number, limit: number): bo
   let cursor = start;
   while (cursor < limit && tokens[cursor]?.text === "#") {
     cursor += 1;
-    if (tokens[cursor]?.text === "!") cursor += 1;
-    if (tokens[cursor]?.text !== "[") return false;
+    if (tokens[cursor]?.text === "!") {
+      cursor += 1;
+    }
+    if (tokens[cursor]?.text !== "[") {
+      return false;
+    }
     const next = skipBalanced(tokens, cursor, "[", "]", limit);
     const path: string[] = [];
     let inner = cursor + 1;
     while (
       inner < next - 1 &&
       (identifier.test(tokens[inner]!.text) || tokens[inner]!.text === "::")
-    )
+    ) {
       path.push(tokens[inner++]!.text);
+    }
     const end = tokens[inner]?.text;
-    if (path[path.length - 1] === "test" && (inner === next - 1 || end === "("))
-      if (path.length === 1 || path[path.length - 2] === "::") return true;
+    if (path[path.length - 1] === "test" && (inner === next - 1 || end === "(")) {
+      if (path.length === 1 || path[path.length - 2] === "::") {
+        return true;
+      }
+    }
     cursor = next;
   }
   return false;
@@ -109,16 +124,21 @@ function itemEnd(
   let angles = 0;
   for (let cursor = start; cursor < limit; cursor += 1) {
     const text = tokens[cursor]!.text;
-    if (bodyAllowed && parens === 0 && brackets === 0 && text === "<") angles += 1;
-    else if (bodyAllowed && parens === 0 && brackets === 0 && text === ">")
+    if (bodyAllowed && parens === 0 && brackets === 0 && text === "<") {
+      angles += 1;
+    } else if (bodyAllowed && parens === 0 && brackets === 0 && text === ">") {
       angles = Math.max(0, angles - 1);
-    else if (text === "(") parens += 1;
-    else if (text === ")") parens -= 1;
-    else if (text === "[") brackets += 1;
-    else if (text === "]") brackets -= 1;
-    else if (text === "{" && parens === 0 && brackets === 0 && angles > 0)
+    } else if (text === "(") {
+      parens += 1;
+    } else if (text === ")") {
+      parens -= 1;
+    } else if (text === "[") {
+      brackets += 1;
+    } else if (text === "]") {
+      brackets -= 1;
+    } else if (text === "{" && parens === 0 && brackets === 0 && angles > 0) {
       cursor = braces.get(cursor)!;
-    else if (text === "{" && parens === 0 && brackets === 0) {
+    } else if (text === "{" && parens === 0 && brackets === 0) {
       const close = braces.get(cursor)!;
       if (!bodyAllowed) {
         cursor = close;
@@ -126,22 +146,31 @@ function itemEnd(
       }
       const end = tokens[close + 1]?.text === ";" ? close + 2 : close + 1;
       return { end, bodyOpen: cursor, bodyClose: close };
-    } else if (text === ";" && parens === 0 && brackets === 0) return { end: cursor + 1 };
+    } else if (text === ";" && parens === 0 && brackets === 0) {
+      return { end: cursor + 1 };
+    }
   }
   return { end: limit };
 }
 
 /** Skips a balanced `<...>` generic list (`->` and `=>` are single tokens). */
 function skipGenerics(tokens: RustToken[], start: number, limit: number): number {
-  if (tokens[start]?.text !== "<") return start;
+  if (tokens[start]?.text !== "<") {
+    return start;
+  }
   let depth = 0;
   let cursor = start;
   while (cursor < limit) {
     const text = tokens[cursor]!.text;
-    if (text === "<") depth += 1;
-    else if (text === ">") depth -= 1;
+    if (text === "<") {
+      depth += 1;
+    } else if (text === ">") {
+      depth -= 1;
+    }
     cursor += 1;
-    if (depth === 0) break;
+    if (depth === 0) {
+      break;
+    }
   }
   return cursor;
 }
@@ -153,21 +182,29 @@ function implSelfType(tokens: RustToken[], start: number, bodyOpen: number): str
   let depth = 0;
   for (let scan = cursor; scan < bodyOpen; scan += 1) {
     const text = tokens[scan]!.text;
-    if (text === "<" || text === "(" || text === "[") depth += 1;
-    else if (text === ">" || text === ")" || text === "]") depth -= 1;
-    else if (text === "where" && depth === 0) break;
-    else if (text === "for" && depth === 0 && tokens[scan + 1]?.text !== "<") {
+    if (text === "<" || text === "(" || text === "[") {
+      depth += 1;
+    } else if (text === ">" || text === ")" || text === "]") {
+      depth -= 1;
+    } else if (text === "where" && depth === 0) {
+      break;
+    } else if (text === "for" && depth === 0 && tokens[scan + 1]?.text !== "<") {
       cursor = scan + 1;
       break;
     }
   }
-  if (tokens[cursor]?.text === "!") cursor += 1;
+  if (tokens[cursor]?.text === "!") {
+    cursor += 1;
+  }
   while (cursor < bodyOpen) {
     const text = tokens[cursor]!.text;
-    if (text === "&" || text === "*" || text === "mut" || text === "const" || text === "dyn")
+    if (text === "&" || text === "*" || text === "mut" || text === "const" || text === "dyn") {
       cursor += 1;
-    else if (text === "'") cursor += 2;
-    else break;
+    } else if (text === "'") {
+      cursor += 2;
+    } else {
+      break;
+    }
   }
   let last: string | undefined;
   while (cursor < bodyOpen) {
@@ -176,11 +213,17 @@ function implSelfType(tokens: RustToken[], start: number, bodyOpen: number): str
       continue;
     }
     const segment = tokens[cursor]!.text;
-    if (!identifier.test(segment) || segment === "where" || segment === "for") break;
+    if (!identifier.test(segment) || segment === "where" || segment === "for") {
+      break;
+    }
     last = name(tokens[cursor]) ?? segment;
     cursor += 1;
-    if (tokens[cursor]?.text === "<") cursor = skipGenerics(tokens, cursor, bodyOpen);
-    if (tokens[cursor]?.text !== "::") break;
+    if (tokens[cursor]?.text === "<") {
+      cursor = skipGenerics(tokens, cursor, bodyOpen);
+    }
+    if (tokens[cursor]?.text !== "::") {
+      break;
+    }
   }
   return last === "Self" || last === "self" ? undefined : last;
 }
@@ -226,7 +269,9 @@ class RustItemParser {
       qualifiers.has(tokens[cursor]!.text) &&
       !(tokens[cursor]!.text === "const" && name(tokens[cursor + 1]))
     ) {
-      if (tokens[cursor]!.text === "extern" && tokens[cursor + 1]?.text === "crate") break;
+      if (tokens[cursor]!.text === "extern" && tokens[cursor + 1]?.text === "crate") {
+        break;
+      }
       if (tokens[cursor]!.text === "extern" && tokens[cursor + 1]?.text === "{") {
         // `extern "C" { ... }` (the ABI string is not a token): foreign items join this scope.
         const close = this.braces.get(cursor + 1)!;
@@ -260,35 +305,42 @@ class RustItemParser {
           this.braces,
           keyword !== "static" && keyword !== "const" && keyword !== "type",
         );
-        if (!declared || !declaredToken) return extent.end;
+        if (!declared || !declaredToken) {
+          return extent.end;
+        }
         if (keyword === "fn") {
           this.declare(scoped(declared), declaredToken, test);
           return extent.end;
         }
         this.declare(scoped(declared), declaredToken);
         if (extent.bodyOpen !== undefined && extent.bodyClose !== undefined) {
-          if (keyword === "mod" && !owner)
+          if (keyword === "mod" && !owner) {
             this.items(extent.bodyOpen + 1, extent.bodyClose, [...prefix, declared]);
-          else if (keyword === "trait" && !owner)
+          } else if (keyword === "trait" && !owner) {
             this.items(extent.bodyOpen + 1, extent.bodyClose, prefix, declared);
-          else if (keyword === "enum")
+          } else if (keyword === "enum") {
             this.variants(extent.bodyOpen + 1, extent.bodyClose, scoped(declared));
+          }
         }
         return extent.end;
       }
       case "impl": {
         const extent = itemEnd(tokens, cursor, limit, this.braces, true);
-        if (extent.bodyOpen === undefined || extent.bodyClose === undefined || owner)
+        if (extent.bodyOpen === undefined || extent.bodyClose === undefined || owner) {
           return extent.end;
+        }
         const self = implSelfType(tokens, cursor + 1, extent.bodyOpen);
-        if (self) this.items(extent.bodyOpen + 1, extent.bodyClose, prefix, self);
+        if (self) {
+          this.items(extent.bodyOpen + 1, extent.bodyClose, prefix, self);
+        }
         return extent.end;
       }
       case "macro_rules": {
         const extent = itemEnd(tokens, cursor, limit, this.braces, true);
         const macro = name(tokens[cursor + 2]);
-        if (tokens[cursor + 1]?.text === "!" && macro && !owner)
+        if (tokens[cursor + 1]?.text === "!" && macro && !owner) {
           this.declare(scoped(macro), tokens[cursor + 2]!);
+        }
         return extent.end;
       }
       default:
@@ -303,13 +355,19 @@ class RustItemParser {
     while (cursor < end) {
       cursor = skipVisibility(this.tokens, skipAttributes(this.tokens, cursor, end), end);
       const variant = name(this.tokens[cursor]);
-      if (variant) this.declare([...enumPath, variant], this.tokens[cursor]!);
+      if (variant) {
+        this.declare([...enumPath, variant], this.tokens[cursor]!);
+      }
       let depth = 0;
       while (cursor < end) {
         const text = this.tokens[cursor]!.text;
-        if (text === "(" || text === "[" || text === "{") depth += 1;
-        else if (text === ")" || text === "]" || text === "}") depth -= 1;
-        else if (text === "," && depth === 0) break;
+        if (text === "(" || text === "[" || text === "{") {
+          depth += 1;
+        } else if (text === ")" || text === "]" || text === "}") {
+          depth -= 1;
+        } else if (text === "," && depth === 0) {
+          break;
+        }
         cursor += 1;
       }
       cursor += 1;
@@ -325,8 +383,9 @@ class RustItemParser {
  */
 export function rustDeclarations(source: string): RustItemsResult {
   const tokens = tokenizeRust(source);
-  if (!balanced(tokens))
+  if (!balanced(tokens)) {
     return { ok: false, reason: "Rust source has unbalanced delimiters and cannot be parsed" };
+  }
   const parser = new RustItemParser(tokens);
   parser.items(0, tokens.length, []);
   return { ok: true, declarations: parser.declarations };

@@ -8,17 +8,19 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 import { resolveConventions } from "../src/conventions.ts";
+import { runCommand, walkFiles } from "../src/shared.ts";
 import { inspectTaskContext } from "../src/task-inspection.ts";
 import { validateTaskKnowledge, type TaskKnowledge } from "../src/task-knowledge-declarations.ts";
-import { runCommand, walkFiles } from "../src/shared.ts";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function write(root: string, path: string, content: string): void {
@@ -239,8 +241,9 @@ test("missing links, fenced rule lookalikes, generators and unsupported targets 
     "task-reference-unresolved",
     "task-convention-reference-unresolved",
     "task-generator-unresolved",
-  ])
+  ]) {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ code }));
+  }
   const unsupported = inspectTaskContext(data.root, {
     targets: ["src/**", "missing.ts"],
     components: ["missing"],
@@ -250,8 +253,9 @@ test("missing links, fenced rule lookalikes, generators and unsupported targets 
     "task-target-selection-unsupported",
     "task-target-unresolved",
     "task-component-unresolved",
-  ])
+  ]) {
     expect(unsupported.diagnostics).toContainEqual(expect.objectContaining({ code }));
+  }
   expect(unsupported.data.taskContext).toMatchObject({
     status: "partial",
     selection: { conservative: true },
@@ -350,8 +354,9 @@ test("rejects invalid local relationship metadata instead of silently dropping i
       schemaVersion: 1,
       scopes: [{ id: "bad-command", paths: ["src/**"], capabilities: ["invented-capability"] }],
     },
-  ])
+  ]) {
     expect(() => validateTaskKnowledge(value)).toThrow("taskKnowledge");
+  }
 });
 
 test("routes to an existing generator and its rule without executing its template", () => {
@@ -527,8 +532,9 @@ test("missing focused capabilities and command-declaration sources remain adopti
     policyContext: data.policyContext,
   });
   expect(result.status).toBe("unavailable");
-  for (const code of ["task-focused-capability-unavailable", "task-reference-unresolved"])
+  for (const code of ["task-focused-capability-unavailable", "task-reference-unresolved"]) {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ code }));
+  }
   expect(result.data.taskContext).toMatchObject({
     completionGate: { kind: "command", execution: "not-run" },
   });

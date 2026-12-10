@@ -142,9 +142,13 @@ export function packageSemantics(evidence) {
     ...record(evidence.facts.devDependencies.value),
   };
   const technologies = ["javascript"];
-  if (evidence.facts.tsconfig.value) technologies.push("typescript");
+  if (evidence.facts.tsconfig.value) {
+    technologies.push("typescript");
+  }
   for (const [dependency, technology] of TECHNOLOGY_DEPENDENCIES) {
-    if (dependency in dependencies) technologies.push(technology);
+    if (dependency in dependencies) {
+      technologies.push(technology);
+    }
   }
   if (
     Object.keys(dependencies).some(
@@ -161,7 +165,9 @@ export function packageSemantics(evidence) {
   const declaredCapabilities = {};
   for (const [capability, candidates] of Object.entries(PACKAGE_SCRIPT_CANDIDATES)) {
     const script = candidates.find((candidate) => candidate in scripts);
-    if (script) declaredCapabilities[capability] = script;
+    if (script) {
+      declaredCapabilities[capability] = script;
+    }
   }
 
   return {
@@ -176,9 +182,15 @@ export function packageCommandManager(evidence) {
   }
   const packageManager = evidence.facts.packageManager.value;
   if (typeof packageManager === "string") {
-    if (packageManager.startsWith("bun@")) return "bun";
-    if (packageManager.startsWith("npm@")) return "npm";
-    if (packageManager.startsWith("pnpm@") || packageManager.startsWith("yarn@")) return null;
+    if (packageManager.startsWith("bun@")) {
+      return "bun";
+    }
+    if (packageManager.startsWith("npm@")) {
+      return "npm";
+    }
+    if (packageManager.startsWith("pnpm@") || packageManager.startsWith("yarn@")) {
+      return null;
+    }
   }
   if (
     evidence.facts.lockfiles.value.includes("bun.lock") ||
@@ -193,7 +205,7 @@ export function packageToolchainOutcome(evidence) {
   if (evidence?.schemaVersion !== NORMALIZED_EVIDENCE_SCHEMA_VERSION) {
     throw new Error("Unsupported normalized package evidence schema");
   }
-  if (evidence.facts.manifest.status !== "available")
+  if (evidence.facts.manifest.status !== "available") {
     return {
       status: "incomplete",
       manager: null,
@@ -201,6 +213,7 @@ export function packageToolchainOutcome(evidence) {
       reason: "package-manifest-unavailable",
       provenance: [evidence.facts.manifest.provenance],
     };
+  }
   const packageManager = evidence.facts.packageManager.value;
   if (typeof packageManager === "string") {
     const match = packageManager.match(/^([^@]+)@(.+)$/);
@@ -235,6 +248,23 @@ export function packageToolchainOutcome(evidence) {
         provenance: [evidence.facts.packageManager.provenance],
       };
     }
+  }
+
+  // BUN-001 (owner decision 2026-11-23): a Bun repository declares no version and runs the
+  // latest stable Bun, so its committed Bun lockfile is the complete toolchain declaration.
+  if (
+    typeof packageManager !== "string" &&
+    (evidence.facts.lockfiles.value.includes("bun.lock") ||
+      evidence.facts.lockfiles.value.includes("bun.lockb"))
+  ) {
+    return {
+      status: "satisfied",
+      manager: "bun",
+      runtime: "bun",
+      version: "latest",
+      reason: "bun-lockfile",
+      provenance: evidence.facts.lockfiles.provenance,
+    };
   }
 
   const nodeVersion = evidence.facts.nodeVersion.value;
@@ -308,16 +338,22 @@ export function structuralTestOutcome(input) {
     inlineTestPaths,
     inspectedSourcePaths,
   };
-  if (!input.complete) return { ...base, status: "incomplete", reason: "evidence-incomplete" };
-  if (productionPaths.length === 0)
+  if (!input.complete) {
+    return { ...base, status: "incomplete", reason: "evidence-incomplete" };
+  }
+  if (productionPaths.length === 0) {
     return { ...base, status: "unsupported", reason: "no-production-source" };
-  if (testPaths.length > 0)
+  }
+  if (testPaths.length > 0) {
     return { ...base, status: "satisfied", reason: "separate-test-path-present" };
+  }
   if (input.kind === "rust") {
-    if (inlineTestPaths.length > 0)
+    if (inlineTestPaths.length > 0) {
       return { ...base, status: "satisfied", reason: "rust-inline-test-evidence-present" };
-    if (!input.sourceContentComplete)
+    }
+    if (!input.sourceContentComplete) {
       return { ...base, status: "incomplete", reason: "rust-source-content-incomplete" };
+    }
     return { ...base, status: "finding", reason: "no-rust-test-evidence" };
   }
   return { ...base, status: "finding", reason: "no-separate-test-path" };
@@ -360,45 +396,50 @@ export function remoteValidationOutcome(input) {
     validatingWorkflowPaths,
     workflowEvidence,
   };
-  if (validatingWorkflowPaths.length > 0)
+  if (validatingWorkflowPaths.length > 0) {
     return {
       ...base,
       status: "satisfied",
       provider: "github-actions",
       reason: "validation-workflow-evidenced",
     };
+  }
   const missingWorkflowContent = workflowPaths.some((path) => !loaded.has(path));
-  if (input.workflowFetchTruncated || missingWorkflowContent)
+  if (input.workflowFetchTruncated || missingWorkflowContent) {
     return {
       ...base,
       status: "incomplete",
       provider: "github-actions",
       reason: "workflow-content-incomplete",
     };
+  }
   if (
     input.reusableWorkflowEvidenceIncomplete ||
     workflowEvidence.some((workflow) => workflow.status === "incomplete")
-  )
+  ) {
     return {
       ...base,
       status: "incomplete",
       provider: "github-actions",
       reason: "reusable-workflow-evidence-incomplete",
     };
-  if (externalCiPaths.length > 0)
+  }
+  if (externalCiPaths.length > 0) {
     return {
       ...base,
       status: "unsupported",
       provider: workflowPaths.length ? "mixed" : "external",
       reason: "external-ci-validation-not-evaluated",
     };
-  if (workflowPaths.length > 0)
+  }
+  if (workflowPaths.length > 0) {
     return {
       ...base,
       status: "finding",
       provider: "github-actions",
       reason: "automation-without-validation-evidence",
     };
+  }
   return { ...base, status: "finding", provider: "none", reason: "no-ci-config" };
 }
 
@@ -410,9 +451,13 @@ function normalizeDeclaredCommands(values) {
     const workingDirectory = normalizeWorkingDirectory(
       typeof value === "string" ? "." : value?.workingDirectory,
     );
-    if (!command || workingDirectory === null) continue;
+    if (!command || workingDirectory === null) {
+      continue;
+    }
     const key = `${workingDirectory}\0${command}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
     commands.push({ command, workingDirectory });
   }
@@ -480,14 +525,17 @@ function analyzeWorkflowValidation(input) {
   const reusableIncomplete = reusableWorkflowEvidence.some((workflow) =>
     ["incomplete", "unsupported"].includes(workflow.status),
   );
+  let status;
+  if (relevantTrigger && validationInvocation) {
+    status = "satisfied";
+  } else if (relevantTrigger && reusableIncomplete) {
+    status = "incomplete";
+  } else {
+    status = "finding";
+  }
   return {
     path: input.path,
-    status:
-      relevantTrigger && validationInvocation
-        ? "satisfied"
-        : relevantTrigger && reusableIncomplete
-          ? "incomplete"
-          : "finding",
+    status,
     relevantTrigger,
     validationInvocation,
     matchedCommands,
@@ -543,20 +591,25 @@ function analyzeReusableWorkflowValidation(workflow, input) {
   const nestedReusableWorkflow =
     discoverReusableWorkflowCalls([{ path: workflow.path, content: materialized.content }]).length >
     0;
+  let status;
+  let reason;
+  if (validationInvocation) {
+    status = "satisfied";
+    reason = "validation-command-evidenced";
+  } else if (materialized.unresolvedInputs.length > 0 || nestedReusableWorkflow) {
+    status = "incomplete";
+    reason =
+      materialized.unresolvedInputs.length > 0
+        ? "reusable-workflow-inputs-unresolved"
+        : "nested-reusable-workflow-unresolved";
+  } else {
+    status = "finding";
+    reason = "no-validation-command-evidenced";
+  }
   return {
     ...base,
-    status: validationInvocation
-      ? "satisfied"
-      : materialized.unresolvedInputs.length > 0 || nestedReusableWorkflow
-        ? "incomplete"
-        : "finding",
-    reason: validationInvocation
-      ? "validation-command-evidenced"
-      : materialized.unresolvedInputs.length > 0 || nestedReusableWorkflow
-        ? materialized.unresolvedInputs.length > 0
-          ? "reusable-workflow-inputs-unresolved"
-          : "nested-reusable-workflow-unresolved"
-        : "no-validation-command-evidenced",
+    status,
+    reason,
     validationInvocation,
     matchedCommands,
     matchedCommandEvidence: evidence.matchedCommandEvidence,
@@ -598,7 +651,9 @@ function workflowPackageScriptValidationEvidence(content, packageEvidence, decla
   const declared = declaredCommands.filter(
     (command) => command.workingDirectory === packageEvidence.workingDirectory,
   );
-  if (declared.length === 0) return [];
+  if (declared.length === 0) {
+    return [];
+  }
   const results = [];
   for (const script of Object.keys(packageEvidence.scripts).toSorted()) {
     const wrapperCommand = `${packageEvidence.manager} run ${script}`;
@@ -620,7 +675,9 @@ function workflowPackageScriptValidationEvidence(content, packageEvidence, decla
       script,
       declared,
     );
-    if (matchedCommands.length === 0) continue;
+    if (matchedCommands.length === 0) {
+      continue;
+    }
     results.push({
       command: wrapperCommand,
       script,
@@ -642,28 +699,39 @@ function resolvePackageScriptValidation(
   declaredCommands,
   seen = new Set(),
 ) {
-  if (seen.has(script) || seen.size >= 16) return [];
+  if (seen.has(script) || seen.size >= 16) {
+    return [];
+  }
   const source = scripts[script];
-  if (typeof source !== "string" || !source.trim()) return [];
+  if (typeof source !== "string" || !source.trim()) {
+    return [];
+  }
   const nextSeen = new Set(seen);
   nextSeen.add(script);
   const segments = boundedPackageScriptSegments(source);
-  if (segments.length === 0) return [];
+  if (segments.length === 0) {
+    return [];
+  }
   const matches = new Set();
   for (const segment of segments) {
     let bounded = false;
     for (const declared of declaredCommands) {
-      if (!packageScriptDeclaredCommandMatches(segment, declared.command, manager)) continue;
+      if (!packageScriptDeclaredCommandMatches(segment, declared.command, manager)) {
+        continue;
+      }
       matches.add(declared.command);
       bounded = true;
     }
     const referencedScript = packageScriptReference(segment, manager);
     if (!referencedScript) {
-      if (!bounded) return [];
+      if (!bounded) {
+        return [];
+      }
       continue;
     }
-    if (typeof scripts[referencedScript] !== "string" || !scripts[referencedScript].trim())
+    if (typeof scripts[referencedScript] !== "string" || !scripts[referencedScript].trim()) {
       return [];
+    }
     const canonicalReference = `${manager} run ${referencedScript}`;
     const declaredReference = declaredCommands.some(
       (declared) => declared.command === canonicalReference,
@@ -679,10 +747,16 @@ function resolvePackageScriptValidation(
       declaredCommands,
       nextSeen,
     );
-    if (!declaredReference && nestedMatches.length === 0) return [];
-    for (const matched of nestedMatches) matches.add(matched);
+    if (!declaredReference && nestedMatches.length === 0) {
+      return [];
+    }
+    for (const matched of nestedMatches) {
+      matches.add(matched);
+    }
     bounded = true;
-    if (!bounded) return [];
+    if (!bounded) {
+      return [];
+    }
   }
   return [...matches].toSorted();
 }
@@ -698,8 +772,14 @@ function packageScriptDeclaredCommandMatches(segment, command, manager) {
 
 function boundedPackageScriptSegments(source) {
   const value = String(source).trim();
-  if (!value || /[;|`\n\r]/.test(value) || /(^|[^&])&([^&]|$)/.test(value) || value.includes("$("))
+  if (
+    !value ||
+    /[;|`\n\r]/.test(value) ||
+    /(^|[^&])&([^&]|$)/.test(value) ||
+    value.includes("$(")
+  ) {
     return [];
+  }
   return value
     .split(/\s*&&\s*/)
     .map((segment) => segment.trim())
@@ -710,10 +790,14 @@ function packageScriptReference(segment, manager) {
   const run = segment.match(
     new RegExp(`^${manager}\\s+run\\s+([A-Za-z0-9:_-]+)(?:\\s+--(?:\\s+.*)?)?$`),
   );
-  if (run) return run[1];
+  if (run) {
+    return run[1];
+  }
   if (manager === "npm") {
     const shorthand = segment.match(/^npm\s+(test|start|stop|restart)(?:\s+--(?:\s+.*)?)?$/);
-    if (shorthand) return shorthand[1];
+    if (shorthand) {
+      return shorthand[1];
+    }
   }
   return null;
 }
@@ -721,56 +805,87 @@ function packageScriptReference(segment, manager) {
 function workflowHasRelevantTrigger(content, defaultBranch) {
   const lines = normalizedYamlLines(content);
   const onIndex = lines.findIndex((line) => /^on\s*:/.test(line.text));
-  if (onIndex === -1) return false;
+  if (onIndex === -1) {
+    return false;
+  }
   const first = lines[onIndex];
   const inline = first.text.replace(/^on\s*:\s*/, "");
   if (inline) {
-    if (/\bpull_request(?:_target)?\b/.test(inline)) return true;
-    if (/\bpush\b/.test(inline)) return true;
+    if (/\bpull_request(?:_target)?\b/.test(inline)) {
+      return true;
+    }
+    if (/\bpush\b/.test(inline)) {
+      return true;
+    }
     return false;
   }
   const block = [];
   for (let index = onIndex + 1; index < lines.length; index += 1) {
     const line = lines[index];
-    if (line.indent <= first.indent && /^[A-Za-z0-9_."'-]+\s*:/.test(line.text)) break;
+    if (line.indent <= first.indent && /^[A-Za-z0-9_."'-]+\s*:/.test(line.text)) {
+      break;
+    }
     block.push(line);
   }
-  if (block.some((line) => /^pull_request(?:_target)?\s*:/.test(line.text))) return true;
+  if (block.some((line) => /^pull_request(?:_target)?\s*:/.test(line.text))) {
+    return true;
+  }
   const pushIndex = block.findIndex((line) => /^push\s*:/.test(line.text));
-  if (pushIndex === -1) return false;
+  if (pushIndex === -1) {
+    return false;
+  }
   const push = block[pushIndex];
   const pushInline = push.text.replace(/^push\s*:\s*/, "");
-  if (pushInline) return inlinePushRelevant(pushInline, defaultBranch);
+  if (pushInline) {
+    return inlinePushRelevant(pushInline, defaultBranch);
+  }
   const pushBlock = [];
   for (let index = pushIndex + 1; index < block.length; index += 1) {
     const line = block[index];
-    if (line.indent <= push.indent) break;
+    if (line.indent <= push.indent) {
+      break;
+    }
     pushBlock.push(line);
   }
   const branchesIndex = pushBlock.findIndex((line) => /^branches\s*:/.test(line.text));
-  if (branchesIndex === -1)
+  if (branchesIndex === -1) {
     return !pushBlock.some((line) => /^branches-ignore\s*:/.test(line.text));
+  }
   const branch = pushBlock[branchesIndex];
   const branchInline = branch.text.replace(/^branches\s*:\s*/, "");
-  if (branchInline) return yamlListValues(branchInline).includes(defaultBranch);
+  if (branchInline) {
+    return yamlListValues(branchInline).includes(defaultBranch);
+  }
   for (let index = branchesIndex + 1; index < pushBlock.length; index += 1) {
     const line = pushBlock[index];
-    if (line.indent <= branch.indent) break;
+    if (line.indent <= branch.indent) {
+      break;
+    }
     const value = line.text.match(/^-\s*["']?([^"'#]+?)["']?\s*$/)?.[1]?.trim();
-    if (value === defaultBranch) return true;
+    if (value === defaultBranch) {
+      return true;
+    }
   }
   return false;
 }
 
 function inlinePushRelevant(value, defaultBranch) {
   const trimmed = String(value).trim();
-  if (trimmed === "{}") return true;
-  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return false;
+  if (trimmed === "{}") {
+    return true;
+  }
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
+    return false;
+  }
   const body = trimmed.slice(1, -1);
   const branches = body.match(/(?:^|,)\s*branches\s*:\s*(\[[^\]]*\])/);
-  if (branches) return yamlListValues(branches[1]).includes(defaultBranch);
+  if (branches) {
+    return yamlListValues(branches[1]).includes(defaultBranch);
+  }
   const ignored = body.match(/(?:^|,)\s*branches-ignore\s*:\s*(\[[^\]]*\])/);
-  if (ignored) return !yamlListValues(ignored[1]).includes(defaultBranch);
+  if (ignored) {
+    return !yamlListValues(ignored[1]).includes(defaultBranch);
+  }
   return true;
 }
 
@@ -783,29 +898,41 @@ function workflowRunsCommand(
   const requiredWorkingDirectory = normalizeWorkingDirectory(
     declaredCommand?.workingDirectory ?? ".",
   );
-  if (!needle || requiredWorkingDirectory === null) return false;
+  if (!needle || requiredWorkingDirectory === null) {
+    return false;
+  }
   const lines = String(content).split(/\r?\n/);
   for (let index = 0; index < lines.length; index += 1) {
     const raw = lines[index];
     const match = raw.match(/^(\s*)-?\s*run\s*:\s*(.*)$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const indent = match[1].length;
     const workingDirectory = workflowRunWorkingDirectory(lines, index, indent);
     const inline = match[2].trim();
     if (inline && !new Set(["|", ">", "|-", ">-", "|+", ">+"]).has(inline)) {
-      if (matchesInDirectory(inline, needle, workingDirectory, requiredWorkingDirectory))
+      if (matchesInDirectory(inline, needle, workingDirectory, requiredWorkingDirectory)) {
         return true;
+      }
       continue;
     }
     for (let blockIndex = index + 1; blockIndex < lines.length; blockIndex += 1) {
       const blockRaw = lines[blockIndex];
-      if (!blockRaw.trim()) continue;
+      if (!blockRaw.trim()) {
+        continue;
+      }
       const blockIndent = blockRaw.match(/^\s*/)?.[0].length ?? 0;
-      if (blockIndent <= indent) break;
+      if (blockIndent <= indent) {
+        break;
+      }
       const shellLine = blockRaw.trim();
-      if (shellLine.startsWith("#")) continue;
-      if (matchesInDirectory(shellLine, needle, workingDirectory, requiredWorkingDirectory))
+      if (shellLine.startsWith("#")) {
+        continue;
+      }
+      if (matchesInDirectory(shellLine, needle, workingDirectory, requiredWorkingDirectory)) {
         return true;
+      }
     }
   }
   return false;
@@ -817,21 +944,27 @@ function workflowRunWorkingDirectory(lines, runIndex, runIndent) {
   if (!/^(\s*)-\s*run\s*:/.test(lines[runIndex])) {
     for (let index = runIndex - 1; index >= 0; index -= 1) {
       const raw = lines[index];
-      if (!raw.trim()) continue;
+      if (!raw.trim()) {
+        continue;
+      }
       const indent = raw.match(/^\s*/)?.[0].length ?? 0;
       if (/^\s*-\s+/.test(raw) && indent < runIndent) {
         stepStart = index;
         stepIndent = indent;
         break;
       }
-      if (indent < runIndent) break;
+      if (indent < runIndent) {
+        break;
+      }
     }
   }
 
   let end = lines.length;
   for (let index = stepStart + 1; index < lines.length; index += 1) {
     const raw = lines[index];
-    if (!raw.trim()) continue;
+    if (!raw.trim()) {
+      continue;
+    }
     const indent = raw.match(/^\s*/)?.[0].length ?? 0;
     if (indent < stepIndent || (indent === stepIndent && /^\s*-\s+/.test(raw))) {
       end = index;
@@ -841,7 +974,9 @@ function workflowRunWorkingDirectory(lines, runIndex, runIndent) {
 
   for (const raw of lines.slice(stepStart, end)) {
     const match = raw.match(/^\s*working-directory\s*:\s*(.+)$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     return normalizeWorkingDirectory(match[1]);
   }
   return (
@@ -853,25 +988,35 @@ function workflowRunWorkingDirectory(lines, runIndex, runIndent) {
 
 function workflowJobDefaultWorkingDirectory(lines, runIndex) {
   const jobsIndex = lines.findIndex((line) => /^\s*jobs\s*:\s*(?:#.*)?$/.test(line));
-  if (jobsIndex < 0 || jobsIndex >= runIndex) return null;
+  if (jobsIndex < 0 || jobsIndex >= runIndex) {
+    return null;
+  }
   const jobsIndent = yamlIndent(lines[jobsIndex]);
   const starts = [];
   let jobsEnd = lines.length;
   for (let index = jobsIndex + 1; index < lines.length; index += 1) {
     const raw = lines[index];
-    if (!raw.trim()) continue;
+    if (!raw.trim()) {
+      continue;
+    }
     const indent = yamlIndent(raw);
     if (indent <= jobsIndent) {
       jobsEnd = index;
       break;
     }
     const match = raw.match(/^(\s*)[A-Za-z0-9_.-]+\s*:\s*(?:#.*)?$/);
-    if (!match) continue;
-    if (starts.length === 0 || indent === starts[0].indent) starts.push({ index, indent });
+    if (!match) {
+      continue;
+    }
+    if (starts.length === 0 || indent === starts[0].indent) {
+      starts.push({ index, indent });
+    }
   }
   const position = starts.findLastIndex((start) => start.index <= runIndex);
   const job = starts[position];
-  if (!job) return null;
+  if (!job) {
+    return null;
+  }
   const jobEnd = starts[position + 1]?.index ?? jobsEnd;
   return defaultRunWorkingDirectory(lines, job.index + 1, jobEnd, job.indent);
 }
@@ -884,11 +1029,15 @@ function workflowDefaultWorkingDirectory(lines) {
 
 function defaultRunWorkingDirectory(lines, start, end, parentIndent) {
   const defaultsIndex = findYamlProperty(lines, start, end, parentIndent, "defaults");
-  if (defaultsIndex < 0) return null;
+  if (defaultsIndex < 0) {
+    return null;
+  }
   const defaultsIndent = yamlIndent(lines[defaultsIndex]);
   const defaultsEnd = yamlBlockEnd(lines, defaultsIndex, end);
   const runIndex = findYamlProperty(lines, defaultsIndex + 1, defaultsEnd, defaultsIndent, "run");
-  if (runIndex < 0) return null;
+  if (runIndex < 0) {
+    return null;
+  }
   const runIndent = yamlIndent(lines[runIndex]);
   const runEnd = yamlBlockEnd(lines, runIndex, defaultsEnd);
   const directoryIndex = findYamlProperty(
@@ -898,7 +1047,9 @@ function defaultRunWorkingDirectory(lines, start, end, parentIndent) {
     runIndent,
     "working-directory",
   );
-  if (directoryIndex < 0) return null;
+  if (directoryIndex < 0) {
+    return null;
+  }
   const match = lines[directoryIndex].match(/^\s*working-directory\s*:\s*(.+)$/);
   return match ? normalizeWorkingDirectory(match[1]) : null;
 }
@@ -906,18 +1057,30 @@ function defaultRunWorkingDirectory(lines, start, end, parentIndent) {
 function findYamlProperty(lines, start, end, parentIndent, key) {
   let childIndent = null;
   for (let index = start; index < end; index += 1) {
-    if (!lines[index].trim()) continue;
+    if (!lines[index].trim()) {
+      continue;
+    }
     const indent = yamlIndent(lines[index]);
-    if (indent <= parentIndent) break;
+    if (indent <= parentIndent) {
+      break;
+    }
     childIndent = childIndent === null ? indent : Math.min(childIndent, indent);
   }
-  if (childIndent === null) return -1;
+  if (childIndent === null) {
+    return -1;
+  }
   for (let index = start; index < end; index += 1) {
     const raw = lines[index];
-    if (!raw.trim()) continue;
+    if (!raw.trim()) {
+      continue;
+    }
     const indent = yamlIndent(raw);
-    if (indent <= parentIndent) break;
-    if (indent === childIndent && new RegExp(`^\\s*${key}\\s*:`).test(raw)) return index;
+    if (indent <= parentIndent) {
+      break;
+    }
+    if (indent === childIndent && new RegExp(`^\\s*${key}\\s*:`).test(raw)) {
+      return index;
+    }
   }
   return -1;
 }
@@ -925,8 +1088,12 @@ function findYamlProperty(lines, start, end, parentIndent, key) {
 function yamlBlockEnd(lines, start, limit) {
   const indent = yamlIndent(lines[start]);
   for (let index = start + 1; index < limit; index += 1) {
-    if (!lines[index].trim()) continue;
-    if (yamlIndent(lines[index]) <= indent) return index;
+    if (!lines[index].trim()) {
+      continue;
+    }
+    if (yamlIndent(lines[index]) <= indent) {
+      return index;
+    }
   }
   return limit;
 }
@@ -936,8 +1103,12 @@ function yamlIndent(line) {
 }
 
 function shellCommandMatchesInDirectory(value, command, workingDirectory, requiredDirectory) {
-  if (workingDirectory === requiredDirectory && shellCommandMatches(value, command)) return true;
-  if (workingDirectory !== "." || requiredDirectory === ".") return false;
+  if (workingDirectory === requiredDirectory && shellCommandMatches(value, command)) {
+    return true;
+  }
+  if (workingDirectory !== "." || requiredDirectory === ".") {
+    return false;
+  }
   const normalized = normalizeCommand(value);
   const prefix = `cd ${requiredDirectory} && `;
   return (
@@ -951,9 +1122,12 @@ function packageScriptInvocationMatchesInDirectory(
   workingDirectory,
   requiredDirectory,
 ) {
-  if (workingDirectory === requiredDirectory && packageScriptInvocationMatches(value, command))
+  if (workingDirectory === requiredDirectory && packageScriptInvocationMatches(value, command)) {
     return true;
-  if (workingDirectory !== "." || requiredDirectory === ".") return false;
+  }
+  if (workingDirectory !== "." || requiredDirectory === ".") {
+    return false;
+  }
   const normalized = normalizeCommand(value);
   const prefix = `cd ${requiredDirectory} && `;
   return (
@@ -964,8 +1138,12 @@ function packageScriptInvocationMatchesInDirectory(
 
 function packageScriptInvocationMatches(value, command) {
   const normalized = normalizeCommand(value);
-  if (normalized === command) return true;
-  if (!normalized.startsWith(`${command} `)) return false;
+  if (normalized === command) {
+    return true;
+  }
+  if (!normalized.startsWith(`${command} `)) {
+    return false;
+  }
   const suffix = normalized.slice(command.length).trimStart();
   return (
     suffix === "--" ||
@@ -978,8 +1156,12 @@ function packageScriptInvocationMatches(value, command) {
 
 function normalizeWorkingDirectory(value) {
   let directory = String(value ?? ".").trim();
-  if (!directory || directory === ".") return ".";
-  if (directory.includes("${{")) return null;
+  if (!directory || directory === ".") {
+    return ".";
+  }
+  if (directory.includes("${{")) {
+    return null;
+  }
   if (
     (directory.startsWith('"') && directory.endsWith('"')) ||
     (directory.startsWith("'") && directory.endsWith("'"))
@@ -1000,31 +1182,47 @@ function workflowUsesCodingToolingAction(content, localActionIsCodingTooling) {
   for (let index = 0; index < lines.length; index += 1) {
     const raw = lines[index];
     const match = raw.match(/^(\s*)-\s*uses\s*:\s*([^\s#]+)(?:\s+#.*)?$/);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const reference = match[2];
     const external = /^moritzbrantner\/coding-tooling@[^\s#]+$/.test(reference);
     const local = localActionIsCodingTooling && /^\.\/?$/.test(reference);
-    if (!external && !local) continue;
+    if (!external && !local) {
+      continue;
+    }
 
     const stepIndent = match[1].length;
     let operation = null;
     let withIndent = null;
     for (let stepIndex = index + 1; stepIndex < lines.length; stepIndex += 1) {
       const stepRaw = lines[stepIndex];
-      if (!stepRaw.trim()) continue;
+      if (!stepRaw.trim()) {
+        continue;
+      }
       const indent = stepRaw.match(/^\s*/)?.[0].length ?? 0;
-      if (indent <= stepIndent && /^\s*-\s*/.test(stepRaw)) break;
-      if (indent <= stepIndent) break;
+      if (indent <= stepIndent && /^\s*-\s*/.test(stepRaw)) {
+        break;
+      }
+      if (indent <= stepIndent) {
+        break;
+      }
       const trimmed = stepRaw.trim();
       if (/^with\s*:\s*$/.test(trimmed)) {
         withIndent = indent;
         continue;
       }
-      if (withIndent === null || indent <= withIndent) continue;
+      if (withIndent === null || indent <= withIndent) {
+        continue;
+      }
       const operationMatch = trimmed.match(/^operation\s*:\s*["']?([^"'#]+?)["']?\s*(?:#.*)?$/);
-      if (operationMatch) operation = operationMatch[1].trim();
+      if (operationMatch) {
+        operation = operationMatch[1].trim();
+      }
     }
-    if (operation === null || operation === "run") return true;
+    if (operation === null || operation === "run") {
+      return true;
+    }
   }
   return false;
 }
@@ -1041,7 +1239,9 @@ function normalizedYamlLines(content) {
 
 function yamlListValues(value) {
   const trimmed = String(value).trim();
-  if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return [];
+  if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+    return [];
+  }
   return trimmed
     .slice(1, -1)
     .split(",")

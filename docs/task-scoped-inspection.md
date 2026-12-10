@@ -59,4 +59,21 @@ coding-tooling inspect --target src/components/patterns/workbench-layout.tsx --p
 
 Reusable contexts must be convention-resolution envelopes for the same repository with `ruleSources` and source provenance. Resolution exposes the additive `ruleSources` map through the existing command. Cached lookup does not poll remote heads or require environment attestation; it preserves the captured source revision and checks local pointers. Module declarations are read from that source's local registry. A cached revision is provenance for the supplied context, not a fresh verification of the source checkout.
 
+## Compact consumption for agents
+
+When an agent only needs the scoped task context, project the existing JSON locally before passing it into model context. In Bash with `jq` available:
+
+```sh
+(
+  set -o pipefail
+  coding-tooling inspect --target src/components/patterns/workbench-layout.tsx \
+    --policy-context /tmp/resolved-policy.json --json |
+    jq -ce 'del(.data.components, .data.technologies)'
+)
+```
+
+This removes only the top-level repository inventory from `data`; it preserves the complete `taskContext`, including selected components, applicable instructions and conventions, exceptions, focused commands, completion gate and conservative fallback. It also retains the envelope, root and diagnostics, including `taskContext: null` on an error. With valid JSON, `pipefail` preserves the inspection exit status (0 for passed, 2 for unavailable, 3 for error); a failed projection also exits nonzero. Read the status and diagnostics before using the context.
+
+This is an output projection, not a narrower discovery or verification operation. It does not reduce the work performed by inspection itself, replace any completion gate, or change the full JSON contract. Omit the projection when the complete repository inventory is needed.
+
 The additive inspection data uses `coding-tooling/task-context/v1`, with `resolved` or `partial` routing status. A partial result exits unavailable and includes diagnostics. Invalid metadata produces an error envelope with `taskContext: null`. The ordinary unscoped inspection contract remains available. Lookup is read-only: it does not install dependencies, execute examples, mutate source, create orchestration state, or replace repository-local instructions.

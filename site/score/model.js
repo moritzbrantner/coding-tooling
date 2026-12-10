@@ -5,9 +5,13 @@ function finiteOrNull(value) {
 }
 
 function canonicalTimestamp(value) {
-  if (typeof value !== "string") throw new Error("Score history timestamp must be an ISO date");
+  if (typeof value !== "string") {
+    throw new Error("Score history timestamp must be an ISO date");
+  }
   const instant = Date.parse(value);
-  if (!Number.isFinite(instant)) throw new Error(`Invalid score history timestamp: ${value}`);
+  if (!Number.isFinite(instant)) {
+    throw new Error(`Invalid score history timestamp: ${value}`);
+  }
   return new Date(instant).toISOString();
 }
 
@@ -56,19 +60,25 @@ export function shortCommit(commit) {
 }
 
 export function shortFingerprint(fingerprint) {
-  if (typeof fingerprint !== "string") return "unknown";
+  if (typeof fingerprint !== "string") {
+    return "unknown";
+  }
   return fingerprint.startsWith("sha256:") ? fingerprint.slice(7, 19) : fingerprint.slice(0, 12);
 }
 
 export function scoreDelta(entries) {
   const latest = entries.at(-1);
-  if (latest?.score === null || !latest?.change?.comparable) return null;
+  if (latest?.score === null || !latest?.change?.comparable) {
+    return null;
+  }
   return finiteOrNull(latest.change.scoreDelta);
 }
 
 export function verificationEvidence(entry) {
   const verification = entry?.verification;
-  if (!verification || typeof verification !== "object") return "unavailable";
+  if (!verification || typeof verification !== "object") {
+    return "unavailable";
+  }
   const status = String(verification.status ?? "unavailable");
   const passed = count(verification.passedChecks);
   const failed = count(verification.failedChecks);
@@ -85,10 +95,18 @@ export function verificationEvidence(entry) {
   ) {
     parts.push(`${passed} passed`);
   }
-  if (failed > 0) parts.push(`${failed} failed`);
-  if (errors > 0) parts.push(`${errors} error${errors === 1 ? "" : "s"}`);
-  if (blocked > 0) parts.push(`${blocked} blocked`);
-  if (missing > 0) parts.push(`${missing} required missing`);
+  if (failed > 0) {
+    parts.push(`${failed} failed`);
+  }
+  if (errors > 0) {
+    parts.push(`${errors} error${errors === 1 ? "" : "s"}`);
+  }
+  if (blocked > 0) {
+    parts.push(`${blocked} blocked`);
+  }
+  if (missing > 0) {
+    parts.push(`${missing} required missing`);
+  }
   return parts.join(" · ");
 }
 
@@ -104,7 +122,9 @@ export function diagnosticText(entry) {
 
 export function chartPoints(entries, width = 720, height = 240, padding = 24) {
   const scored = entries.filter((entry) => entry.score !== null);
-  if (scored.length === 0) return [];
+  if (scored.length === 0) {
+    return [];
+  }
   const usableWidth = width - padding * 2;
   const usableHeight = height - padding * 2;
   return scored.map((entry, index) => ({
@@ -131,7 +151,9 @@ export function chartSegments(entries, width = 720, height = 240, padding = 24) 
   for (const entry of entries) {
     const point = pointByCommit.get(entry.commit);
     if (!point) {
-      if (segment.length > 0) segments.push(segment);
+      if (segment.length > 0) {
+        segments.push(segment);
+      }
       segment = [];
       continue;
     }
@@ -142,7 +164,9 @@ export function chartSegments(entries, width = 720, height = 240, padding = 24) 
     }
     segment.push(point);
   }
-  if (segment.length > 0) segments.push(segment);
+  if (segment.length > 0) {
+    segments.push(segment);
+  }
   return segments;
 }
 
@@ -152,7 +176,9 @@ function nonZero(value) {
 
 export function changeDrivers(entry) {
   const change = entry?.change;
-  if (!change) return [];
+  if (!change) {
+    return [];
+  }
   if (!change.comparable) {
     const labels = {
       "first-snapshot": "First snapshot in history",

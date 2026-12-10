@@ -120,22 +120,26 @@ describe("GitHub Pages merge authority consistency", () => {
     });
     const analysis = await analysisJson("example/repo", {
       fetchImpl: async (url) => {
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(repositoryMetadata());
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({
             tree: [{ path: ".coding-tooling.json", sha: "config", type: "blob" }],
             truncated: false,
           });
-        if (url === "https://api.github.com/repos/example/repo/branches/main")
+        }
+        if (url === "https://api.github.com/repos/example/repo/branches/main") {
           return jsonResponse({
             protected: false,
             protection: {
               required_status_checks: { contexts: [], checks: [] },
             },
           });
-        if (url === "https://api.github.com/repos/example/repo/git/blobs/config")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/blobs/config") {
           return jsonResponse({ encoding: "base64", content: btoa(config) });
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });

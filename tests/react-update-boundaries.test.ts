@@ -9,7 +9,9 @@ import { analyzeReactUpdateBoundaries } from "../src/react-update-boundaries.ts"
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 const fixture = (name: string) =>
   readFileSync(new URL(`../fixtures/react-update-boundaries/${name}.tsx`, import.meta.url), "utf8");
@@ -44,13 +46,15 @@ describe("React update-boundary source evidence", () => {
     ]);
     for (const finding of findings) {
       const line = source.split("\n")[finding.startLine - 1]!;
-      expect(line.slice(finding.startColumn - 1)).toStartWith(
-        finding.kind === "animation-frame-state"
-          ? "setFrame("
-          : finding.kind === "effect-mirrored-state"
-            ? "setSelection("
-            : "value=",
-      );
+      let expectedPrefix: string;
+      if (finding.kind === "animation-frame-state") {
+        expectedPrefix = "setFrame(";
+      } else if (finding.kind === "effect-mirrored-state") {
+        expectedPrefix = "setSelection(";
+      } else {
+        expectedPrefix = "value=";
+      }
+      expect(line.slice(finding.startColumn - 1)).toStartWith(expectedPrefix);
     }
     expect(scan(source)).toEqual(findings);
   });

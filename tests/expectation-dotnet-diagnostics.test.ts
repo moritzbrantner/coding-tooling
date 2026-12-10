@@ -37,7 +37,9 @@ function context(result: AnalysisProviderResult): DetectorContext {
 
 function findingId(result: AnalysisProviderResult): string | undefined {
   const finding = dotNetAssignabilityFindings(context(result))[0];
-  if (!finding) return undefined;
+  if (!finding) {
+    return undefined;
+  }
   return semanticFindingId(
     "dotnet-type-assignability",
     1,

@@ -71,7 +71,9 @@ describe("public-contract KPI completeness", () => {
       },
       {
         fetchImpl: async (url) => {
-          if (url.includes("public-contract.json")) return fileResponse(publicContracts);
+          if (url.includes("public-contract.json")) {
+            return fileResponse(publicContracts);
+          }
           return jsonResponse({}, 404);
         },
       },

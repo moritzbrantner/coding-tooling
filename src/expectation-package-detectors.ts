@@ -138,7 +138,9 @@ export function missingCliWiringFindings({ root, packages }: DetectorContext): R
     const manifestPath = relativePosix(root, packageInfo.manifestPath);
     if (targets.length > 0) {
       for (const target of targets) {
-        if (existsSync(join(packageInfo.directory, target))) continue;
+        if (existsSync(join(packageInfo.directory, target))) {
+          continue;
+        }
         findings.push({
           subject: {
             kind: "package",
@@ -162,7 +164,9 @@ export function missingCliWiringFindings({ root, packages }: DetectorContext): R
     }
 
     const cli = join(packageInfo.directory, "src", "cli.ts");
-    if (!existsSync(cli)) continue;
+    if (!existsSync(cli)) {
+      continue;
+    }
     const cliPath = relativePosix(root, cli);
     findings.push({
       subject: {
@@ -190,10 +194,14 @@ export function missingCliWiringFindings({ root, packages }: DetectorContext): R
 }
 
 export function missingRequiredCapabilityFindings({ root }: DetectorContext): RawFinding[] {
-  if (!existsSync(join(root, ".coding-tooling.json"))) return [];
+  if (!existsSync(join(root, ".coding-tooling.json"))) {
+    return [];
+  }
   const config = loadConfig(root);
   const required = config.requiredCapabilities ?? [];
-  if (required.length === 0) return [];
+  if (required.length === 0) {
+    return [];
+  }
   const components = discoverComponents(root);
   const available = new Set<Capability>();
   for (const component of components) {
@@ -203,7 +211,9 @@ export function missingRequiredCapabilityFindings({ root }: DetectorContext): Ra
       ...config.capabilityCommands?.[component.path],
     };
     for (const capability of Object.keys(configured) as Capability[]) {
-      if (configured[capability]) available.add(capability);
+      if (configured[capability]) {
+        available.add(capability);
+      }
     }
   }
 

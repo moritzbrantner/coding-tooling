@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import { parseAnalysisQuery, projectAnalysis, queryIsIdentity } from "../site/analysis-query.js";
 

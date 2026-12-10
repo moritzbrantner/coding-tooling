@@ -44,7 +44,9 @@ export function evaluatePullRequestMergeEligibility(
   if (repository.readiness !== "trusted-auto-merge") {
     blockers.push(`repository-readiness:${repository.readiness}`);
   }
-  if (requiredChecks.length === 0) blockers.push("required-checks-empty");
+  if (requiredChecks.length === 0) {
+    blockers.push("required-checks-empty");
+  }
 
   if (!pullRequest.expectedHeadSha || !pullRequest.currentHeadSha) {
     blockers.push("head-evidence-missing");
@@ -58,13 +60,18 @@ export function evaluatePullRequestMergeEligibility(
     blockers.push("base-moved");
   }
 
-  if (pullRequest.mergeable === undefined) blockers.push("mergeability-evidence-missing");
-  else if (!pullRequest.mergeable) blockers.push("pull-request-not-mergeable");
+  if (pullRequest.mergeable === undefined) {
+    blockers.push("mergeability-evidence-missing");
+  } else if (!pullRequest.mergeable) {
+    blockers.push("pull-request-not-mergeable");
+  }
 
   if (pullRequest.checks === undefined) {
     blockers.push("check-evidence-missing");
   } else {
-    if (pullRequest.checks.length === 0) blockers.push("attached-checks-empty");
+    if (pullRequest.checks.length === 0) {
+      blockers.push("attached-checks-empty");
+    }
 
     const checkNames = new Set<string>();
     const checkCounts = new Map<string, number>();
@@ -76,15 +83,23 @@ export function evaluatePullRequestMergeEligibility(
       }
       checkNames.add(name);
       checkCounts.set(name, (checkCounts.get(name) ?? 0) + 1);
-      if (check.state === "pending") blockers.push(`check-pending:${name}`);
-      if (check.state === "failed") blockers.push(`check-failed:${name}`);
+      if (check.state === "pending") {
+        blockers.push(`check-pending:${name}`);
+      }
+      if (check.state === "failed") {
+        blockers.push(`check-failed:${name}`);
+      }
     }
 
     for (const [name, count] of checkCounts) {
-      if (count > 1) blockers.push(`check-evidence-duplicate:${name}`);
+      if (count > 1) {
+        blockers.push(`check-evidence-duplicate:${name}`);
+      }
     }
     for (const requiredCheck of requiredChecks) {
-      if (!checkNames.has(requiredCheck)) blockers.push(`required-check-missing:${requiredCheck}`);
+      if (!checkNames.has(requiredCheck)) {
+        blockers.push(`required-check-missing:${requiredCheck}`);
+      }
     }
   }
 
@@ -108,8 +123,11 @@ export function evaluatePullRequestMergeEligibility(
     blockers.push("blocking-review-threads");
   }
 
-  if (pullRequest.stackBlocked === undefined) blockers.push("stack-evidence-missing");
-  else if (pullRequest.stackBlocked) blockers.push("stack-dependency-blocked");
+  if (pullRequest.stackBlocked === undefined) {
+    blockers.push("stack-evidence-missing");
+  } else if (pullRequest.stackBlocked) {
+    blockers.push("stack-dependency-blocked");
+  }
 
   if (pullRequest.changesIntegrationPolicy === undefined) {
     blockers.push("policy-change-evidence-missing");

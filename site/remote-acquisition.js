@@ -92,7 +92,9 @@ export async function mapWithConcurrency(items, concurrency, mapper) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
     throw new Error("remote fetch concurrency must be a positive safe integer");
   }
-  if (items.length === 0) return [];
+  if (items.length === 0) {
+    return [];
+  }
 
   const results = Array.from({ length: items.length });
   let nextIndex = 0;
@@ -100,7 +102,9 @@ export async function mapWithConcurrency(items, concurrency, mapper) {
     while (true) {
       const index = nextIndex;
       nextIndex += 1;
-      if (index >= items.length) return;
+      if (index >= items.length) {
+        return;
+      }
       results[index] = await mapper(items[index], index);
     }
   }

@@ -64,7 +64,9 @@ function assertNoSymlinkComponents(root: string, path: string, logicalPath: stri
   let current = absoluteRoot;
   for (const segment of local.split(sep).filter(Boolean)) {
     current = join(current, segment);
-    if (!existsSync(current)) break;
+    if (!existsSync(current)) {
+      break;
+    }
     if (lstatSync(current).isSymbolicLink()) {
       throw new GenerationConflict(
         logicalPath,
@@ -201,7 +203,9 @@ function typescriptBarrelExportMutation(
 
   const previousContent = readFileSync(absolutePath, "utf8");
   const lines = previousContent.split("\n");
-  while (lines.at(-1) === "") lines.pop();
+  while (lines.at(-1) === "") {
+    lines.pop();
+  }
 
   let index = 0;
   let useClient = false;
@@ -213,7 +217,9 @@ function typescriptBarrelExportMutation(
   const modules: string[] = [];
   for (; index < lines.length; index += 1) {
     const line = lines[index]!;
-    if (line === "") continue;
+    if (line === "") {
+      continue;
+    }
     const match = /^export \* from "([^"\n]+)";$/.exec(line);
     if (!match) {
       throw new GenerationConflict(
@@ -259,8 +265,12 @@ function typescriptBarrelExportMutation(
 }
 
 function prepareMutation(root: string, operation: PlannedGeneratorOperation): PreparedMutation {
-  if (operation.kind === "create-file") return createFileMutation(root, operation);
-  if (operation.kind === "json-set") return jsonSetMutation(root, operation);
+  if (operation.kind === "create-file") {
+    return createFileMutation(root, operation);
+  }
+  if (operation.kind === "json-set") {
+    return jsonSetMutation(root, operation);
+  }
   if (operation.kind === "typescript-barrel-export") {
     return typescriptBarrelExportMutation(root, operation);
   }
@@ -340,8 +350,11 @@ export function applyGeneratorPlan(
     const rolledBack: string[] = [];
     for (const mutation of [...touched].reverse()) {
       try {
-        if (mutation.previousContent === undefined) rmSync(mutation.absolutePath, { force: true });
-        else writeFileSync(mutation.absolutePath, mutation.previousContent);
+        if (mutation.previousContent === undefined) {
+          rmSync(mutation.absolutePath, { force: true });
+        } else {
+          writeFileSync(mutation.absolutePath, mutation.previousContent);
+        }
         rolledBack.push(mutation.operation.path);
       } catch {
         // Continue restoring later mutations; the primary result still reports failure.

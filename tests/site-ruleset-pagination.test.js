@@ -74,8 +74,10 @@ async function analyze({ legacyContexts, rulesPage, link }) {
   });
   return analysisJson(`${OWNER}/${NAME}`, {
     fetchImpl: async (url) => {
-      if (url === API) return jsonResponse(repositoryMetadata());
-      if (url === `${API}/branches/main`)
+      if (url === API) {
+        return jsonResponse(repositoryMetadata());
+      }
+      if (url === `${API}/branches/main`) {
         return jsonResponse({
           name: "main",
           commit: { sha: REVISION },
@@ -89,14 +91,19 @@ async function analyze({ legacyContexts, rulesPage, link }) {
             },
           },
         });
-      if (url === `${API}/rules/branches/main`) return jsonResponse(rulesPage, 200, { link });
-      if (url === `${API}/git/trees/${REVISION}?recursive=1`)
+      }
+      if (url === `${API}/rules/branches/main`) {
+        return jsonResponse(rulesPage, 200, { link });
+      }
+      if (url === `${API}/git/trees/${REVISION}?recursive=1`) {
         return jsonResponse({
           tree: [{ path: ".coding-tooling.json", sha: "config", type: "blob" }],
           truncated: false,
         });
-      if (url === `${API}/git/blobs/config`)
+      }
+      if (url === `${API}/git/blobs/config`) {
         return jsonResponse({ encoding: "base64", content: btoa(config) });
+      }
       throw new Error(`Unexpected request: ${url}`);
     },
   });

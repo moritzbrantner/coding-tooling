@@ -85,7 +85,9 @@ type TimedJob = { name: string; created: number; started: number; completed: num
 
 export function ghApi(path: string): unknown {
   const result = runCommand("gh", ["api", "-H", "Accept: application/vnd.github+json", path]);
-  if (result.status !== 0) throw new Error((result.error ?? result.stderr).trim());
+  if (result.status !== 0) {
+    throw new Error((result.error ?? result.stderr).trim());
+  }
   return JSON.parse(result.stdout);
 }
 
@@ -97,8 +99,10 @@ function percentile(values: number[], fraction: number): number {
   return sorted[Math.max(0, Math.ceil(fraction * sorted.length) - 1)]!;
 }
 
-function stats(values: number[]): DurationStats {
-  if (values.length === 0) return { median: 0, p90: 0, max: 0 };
+export function stats(values: number[]): DurationStats {
+  if (values.length === 0) {
+    return { median: 0, p90: 0, max: 0 };
+  }
   return {
     median: percentile(values, 0.5),
     p90: percentile(values, 0.9),
@@ -142,7 +146,9 @@ function criticalPath(jobs: TimedJob[]): string[] {
         (last, job) => (!last || job.completed > last.completed ? job : last),
         undefined,
       );
-    if (current && path.includes(current.name)) break;
+    if (current && path.includes(current.name)) {
+      break;
+    }
   }
   return path;
 }
@@ -199,7 +205,9 @@ function summarize(
       push(jobDurations, job.name, (job.completed - job.started) / 1000);
       push(jobQueues, job.name, (job.started - job.created) / 1000);
       for (const step of job.job.steps ?? []) {
-        if (step.conclusion === "skipped" || !step.started_at || !step.completed_at) continue;
+        if (step.conclusion === "skipped" || !step.started_at || !step.completed_at) {
+          continue;
+        }
         push(
           stepDurations,
           `${job.name}\0${step.name}`,
@@ -241,7 +249,7 @@ function summarize(
   };
 }
 
-function resolveRepo(root: string): string | undefined {
+export function resolveRepo(root: string): string | undefined {
   const result = runCommand(
     "gh",
     ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
@@ -290,17 +298,19 @@ export function ciDurations(
     };
   };
   const repo = options.repo ?? resolveRepo(root);
-  if (!repo)
+  if (!repo) {
     return unavailable(
       "ci-durations-repo-unknown",
       "Could not resolve the GitHub repository; pass --repo owner/name.",
     );
+  }
   data.repo = repo;
   let workflows: { id: number; name: string; path: string; state: string }[];
   try {
-    if (!options.anyBranch)
+    if (!options.anyBranch) {
       data.branch =
         options.branch ?? (api(`repos/${repo}`) as { default_branch: string }).default_branch;
+    }
     workflows = (
       api(`repos/${repo}/actions/workflows?per_page=100`) as { workflows: typeof workflows }
     ).workflows.filter((workflow) => workflow.state === "active");
@@ -314,11 +324,12 @@ export function ciDurations(
         workflow.name.toLowerCase() === wanted ||
         workflow.path.split("/").pop()?.toLowerCase() === wanted,
     );
-    if (workflows.length === 0)
+    if (workflows.length === 0) {
       diagnostics.push({
         code: "ci-durations-workflow-not-found",
         message: `No active workflow named ${options.workflow} in ${repo}.`,
       });
+    }
   }
   const query = [
     "status=success",
@@ -354,7 +365,9 @@ export function ciDurations(
       });
       continue;
     }
-    if (runs.length > 0) data.workflows.push(summarize(workflow, runs, limit));
+    if (runs.length > 0) {
+      data.workflows.push(summarize(workflow, runs, limit));
+    }
   }
   data.workflows.sort((left, right) => right.wallSeconds.median - left.wallSeconds.median);
   return {
@@ -369,9 +382,13 @@ export function ciDurations(
 
 export function formatSeconds(value: number): string {
   const total = Math.round(value);
-  if (total < 60) return `${total}s`;
+  if (total < 60) {
+    return `${total}s`;
+  }
   const minutes = Math.floor(total / 60);
-  if (minutes < 60) return `${minutes}m${String(total % 60).padStart(2, "0")}s`;
+  if (minutes < 60) {
+    return `${minutes}m${String(total % 60).padStart(2, "0")}s`;
+  }
   return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}m`;
 }
 

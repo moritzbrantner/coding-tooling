@@ -1,10 +1,13 @@
+import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
-import { runConventionChecks } from "../src/convention-enforcement.ts";
+import {
+  previewConventionEnforcement,
+  runConventionChecks,
+} from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
 
 function repository(manifest: Record<string, unknown> = {}): string {
@@ -40,13 +43,11 @@ describe("installed convention enforcement", () => {
     expect(failed.diagnostics[0]?.message).toContain("conflicting lockfile");
   });
 
-  test("requires a root Bun packageManager declaration and accepts loose versions", () => {
+  test("pre-2026-11-23 snapshots accept a Bun repository with or without packageManager", () => {
     const missing = repository();
     writeFileSync(join(missing, "bun.lock"), "");
     enforce(missing, "BUN-001", { kind: "builtin", check: "bun-default" });
-    expect(
-      runConventionChecks(missing, discoverComponents(missing)).diagnostics[0]?.message,
-    ).toContain("must declare packageManager as bun@<version>");
+    expect(runConventionChecks(missing, discoverComponents(missing)).status).toBe("passed");
 
     const loose = repository({ packageManager: "bun@1" });
     writeFileSync(join(loose, "bun.lock"), "");
@@ -57,8 +58,22 @@ describe("installed convention enforcement", () => {
     writeFileSync(join(other, "bun.lock"), "");
     enforce(other, "BUN-001", { kind: "builtin", check: "bun-default" });
     expect(runConventionChecks(other, discoverComponents(other)).diagnostics[0]?.message).toContain(
-      "must name Bun as bun@<version>",
+      "packageManager must name Bun",
     );
+  });
+
+  test("bun-latest accepts a Bun repository without packageManager and rejects any pin", () => {
+    const latest = repository();
+    writeFileSync(join(latest, "bun.lock"), "");
+    enforce(latest, "BUN-001", { kind: "builtin", check: "bun-latest" });
+    expect(runConventionChecks(latest, discoverComponents(latest)).status).toBe("passed");
+
+    const pinned = repository({ packageManager: "bun@1.4.0" });
+    writeFileSync(join(pinned, "bun.lock"), "");
+    enforce(pinned, "BUN-001", { kind: "builtin", check: "bun-latest" });
+    const failed = runConventionChecks(pinned, discoverComponents(pinned));
+    expect(failed.status).toBe("failed");
+    expect(failed.diagnostics[0]?.message).toContain("remove packageManager (bun@1.4.0)");
   });
 
   test("requires used environment variables in the nearest .env.example", () => {
@@ -76,7 +91,7 @@ describe("installed convention enforcement", () => {
     const root = repository();
     writeFileSync(
       join(root, "src", "ambient.ts"),
-      "export const ci = process.env.CI;\nexport const home = process.env.HOME;\nexport const nodeEnv = process.env.NODE_ENV;\nexport const nextPhase = process.env.NEXT_PHASE;\n",
+      "export const ci = process.env.CI;\nexport const home = process.env.HOME;\nexport const nodeEnv = process.env.NODE_ENV;\nexport const nextPhase = process.env.NEXT_PHASE;\nexport const config = process.env.XDG_CONFIG_HOME;\nexport const extensions = process.env.PATHEXT;\nexport const dev = import.meta.env.DEV && import.meta.env.MODE;\n",
     );
     writeFileSync(
       join(root, "src", "ambient.rs"),
@@ -90,6 +105,9 @@ describe("installed convention enforcement", () => {
       join(root, "src", "ambient.ts"),
       "export const ci = process.env.CI;\nexport const api = process.env.API_URL;\n",
     );
+    expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
+
+    writeFileSync(join(root, "src", "ambient.ts"), "export const mode = process.env.MODE;\n");
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
   });
 
@@ -234,7 +252,9 @@ describe("installed convention enforcement", () => {
     const caseVariants = readdirSync(join(root, "src")).filter(
       (name) => name.toLowerCase() === "user.ts",
     );
-    if (caseVariants.length < 2) return;
+    if (caseVariants.length < 2) {
+      return;
+    }
 
     const failed = runConventionChecks(root, discoverComponents(root));
     expect(failed.status).toBe("failed");
@@ -248,7 +268,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(root, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(root, "Foo", "a.ts"), "export {};\n");
@@ -267,7 +289,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(root, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(root, "Foo", "a.ts"), "export {};\n");
@@ -286,7 +310,9 @@ describe("installed convention enforcement", () => {
     try {
       mkdirSync(join(dist, "Foo"));
     } catch (error) {
-      if ((error as { code?: string }).code === "EEXIST") return;
+      if ((error as { code?: string }).code === "EEXIST") {
+        return;
+      }
       throw error;
     }
     writeFileSync(join(dist, "Foo", "a.ts"), "export {};\n");
@@ -312,6 +338,47 @@ describe("installed convention enforcement", () => {
 
     rmSync(generic);
     writeFileSync(join(root, "src", "thing.unit.test.ts"), "export {};\n");
+    for (const kind of ["e2e", "visual", "storybook"]) {
+      writeFileSync(join(root, "src", `page.${kind}.spec.ts`), "export {};\n");
+    }
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
   });
+});
+
+describe("convention enforcement preview", () => {
+  test("runs clippy rules and counts their diagnostics; a missing lockfile is unavailable", () => {
+    const root = mkdtempSync(join(tmpdir(), "coding-tooling-clippy-preview-"));
+    try {
+      writeFileSync(
+        join(root, "Cargo.toml"),
+        '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n',
+      );
+      mkdirSync(join(root, "src"));
+      writeFileSync(
+        join(root, "src", "lib.rs"),
+        "pub fn first(values: &[u8]) -> u8 {\n    *values.first().unwrap()\n}\n",
+      );
+      const rule = {
+        schemaVersion: 1,
+        ruleId: "RUST-002",
+        enforcement: {
+          kind: "clippy",
+          technologies: ["rust"],
+          args: ["clippy", "--frozen", "--", "-D", "clippy::unwrap_used"],
+        },
+      };
+      const preview = () => previewConventionEnforcement(root, discoverComponents(root), [rule])[0];
+
+      expect(preview()).toMatchObject({ ruleId: "RUST-002", status: "unavailable" });
+
+      execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: root, stdio: "ignore" });
+      expect(preview()).toMatchObject({
+        status: "failed",
+        violations: 1,
+        sample: [expect.stringContaining("src/lib.rs:2:")],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

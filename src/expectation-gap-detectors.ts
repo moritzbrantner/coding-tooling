@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 
 import { loadConfig } from "./core.ts";
-import { performanceContractValidationError } from "./performance-contract.ts";
-import type { DetectorContext, PackageInfo } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { DetectorContext, PackageInfo } from "./expectation-package-context.ts";
+import { performanceContractValidationError } from "./performance-contract.ts";
 import { readJson, relativePosix, walkFiles } from "./shared.ts";
 
 const sourceExtensions = new Set([
@@ -43,11 +43,18 @@ function sourceFiles(root: string, includeTests: boolean): string[] {
   return walkFiles(root, 8)
     .filter((path) => {
       const local = relativePosix(root, path);
-      if (!sourceExtensions.has(extname(local))) return false;
-      if (local.endsWith(".d.ts")) return false;
-      if (!includeTests && (testPathPattern.test(local) || testFilePattern.test(local)))
+      if (!sourceExtensions.has(extname(local))) {
         return false;
-      if (storyFilePattern.test(local) || generatedPathPattern.test(local)) return false;
+      }
+      if (local.endsWith(".d.ts")) {
+        return false;
+      }
+      if (!includeTests && (testPathPattern.test(local) || testFilePattern.test(local))) {
+        return false;
+      }
+      if (storyFilePattern.test(local) || generatedPathPattern.test(local)) {
+        return false;
+      }
       return true;
     })
     .sort();
@@ -76,7 +83,9 @@ function markerEvidence(
   let firstLine: number | undefined;
   let count = 0;
   for (const [index, line] of content.split(/\r?\n/).entries()) {
-    if (!pattern.test(line)) continue;
+    if (!pattern.test(line)) {
+      continue;
+    }
     firstLine ??= index + 1;
     count += 1;
   }
@@ -121,7 +130,9 @@ function unimplementedEvidence(content: string): { line: number; count: number }
   let firstLine: number | undefined;
   let count = 0;
   for (const [index, line] of content.split(/\r?\n/).entries()) {
-    if (!unimplementedPatterns.some((pattern) => pattern.test(line))) continue;
+    if (!unimplementedPatterns.some((pattern) => pattern.test(line))) {
+      continue;
+    }
     firstLine ??= index + 1;
     count += 1;
   }
@@ -131,9 +142,13 @@ function unimplementedEvidence(content: string): { line: number; count: number }
 export function sourceDebtMarkerFindings({ root }: DetectorContext): RawFinding[] {
   return productionSourceFiles(root).flatMap((path) => {
     const content = readSource(path);
-    if (content === undefined) return [];
+    if (content === undefined) {
+      return [];
+    }
     const marker = markerEvidence(content, debtMarkerPattern);
-    if (!marker) return [];
+    if (!marker) {
+      return [];
+    }
     const sourcePath = relativePosix(root, path);
     return [
       {
@@ -166,7 +181,9 @@ export function sourceDebtMarkerFindings({ root }: DetectorContext): RawFinding[
 export function sourceWorkMarkerFindings({ root }: DetectorContext): RawFinding[] {
   return workMarkerSourceFiles(root).flatMap((path) => {
     const content = readSource(path);
-    if (content === undefined) return [];
+    if (content === undefined) {
+      return [];
+    }
     const sourcePath = relativePosix(root, path);
     return workMarkers(content).map((marker) => {
       if (marker.kind === "malformed") {
@@ -226,9 +243,13 @@ export function sourceWorkMarkerFindings({ root }: DetectorContext): RawFinding[
 export function sourceUnimplementedStubFindings({ root }: DetectorContext): RawFinding[] {
   return productionSourceFiles(root).flatMap((path) => {
     const content = readSource(path);
-    if (content === undefined) return [];
+    if (content === undefined) {
+      return [];
+    }
     const marker = unimplementedEvidence(content);
-    if (!marker) return [];
+    if (!marker) {
+      return [];
+    }
     const sourcePath = relativePosix(root, path);
     return [
       {
@@ -266,7 +287,9 @@ function selectedTestScript(packageInfo: PackageInfo): string | undefined {
 export function missingTestCapabilityFindings({ root, packages }: DetectorContext): RawFinding[] {
   return packages.flatMap((packageInfo) => {
     const sourceFiles = [...packageInfo.sourceFiles, ...packageInfo.javaScriptSourceFiles];
-    if (sourceFiles.length === 0 || selectedTestScript(packageInfo)) return [];
+    if (sourceFiles.length === 0 || selectedTestScript(packageInfo)) {
+      return [];
+    }
     const manifestPath = relativePosix(root, packageInfo.manifestPath);
     const packageLabel = packageInfo.path === "." ? "repository package" : packageInfo.path;
     return [
@@ -302,7 +325,9 @@ function benchmarkScript(packageInfo: PackageInfo): { name: string; command: str
   const scripts = packageInfo.manifest.scripts ?? {};
   for (const name of ["benchmark", "benchmark:smoke", "bench"]) {
     const command = scripts[name];
-    if (typeof command === "string" && command.trim()) return { name, command };
+    if (typeof command === "string" && command.trim()) {
+      return { name, command };
+    }
   }
   return undefined;
 }
@@ -313,16 +338,22 @@ function commandReferencesExistingBenchmarkArtifact(
 ): boolean {
   return command.split(/\s+/).some((rawToken) => {
     const token = rawToken.replace(/^["'`]|["'`]$/g, "");
-    if (!sourceExtensions.has(extname(token))) return false;
+    if (!sourceExtensions.has(extname(token))) {
+      return false;
+    }
     const candidate = resolve(packageInfo.directory, token);
     const local = relativePosix(packageInfo.directory, candidate);
-    if (local === ".." || local.startsWith("../")) return false;
+    if (local === ".." || local.startsWith("../")) {
+      return false;
+    }
     return existsSync(candidate);
   });
 }
 
 function hasBenchmarkArtifact(packageInfo: PackageInfo, command: string): boolean {
-  if (commandReferencesExistingBenchmarkArtifact(packageInfo, command)) return true;
+  if (commandReferencesExistingBenchmarkArtifact(packageInfo, command)) {
+    return true;
+  }
   return walkFiles(packageInfo.directory, 8).some((path) => {
     const local = relativePosix(packageInfo.directory, path);
     return (
@@ -334,9 +365,13 @@ function hasBenchmarkArtifact(packageInfo: PackageInfo, command: string): boolea
 
 function requiredPerformanceContractFindings(root: string): RawFinding[] {
   const configPath = join(root, ".coding-tooling.json");
-  if (!existsSync(configPath)) return [];
+  if (!existsSync(configPath)) {
+    return [];
+  }
   const config = loadConfig(root);
-  if (!(config.requiredCapabilities ?? []).includes("benchmark:smoke")) return [];
+  if (!(config.requiredCapabilities ?? []).includes("benchmark:smoke")) {
+    return [];
+  }
 
   const relativeConfigPath = ".coding-tooling.json";
   const contractPath = join(root, ".performance", "contract.json");
@@ -372,7 +407,9 @@ function requiredPerformanceContractFindings(root: string): RawFinding[] {
 
   const contract = readJson<unknown>(contractPath);
   const validationError = performanceContractValidationError(contract);
-  if (!validationError) return [];
+  if (!validationError) {
+    return [];
+  }
   return [
     {
       subject: {
@@ -407,7 +444,9 @@ export function missingBenchmarkEvidenceFindings({
 }: DetectorContext): RawFinding[] {
   const packageFindings = packages.flatMap((packageInfo) => {
     const script = benchmarkScript(packageInfo);
-    if (!script || hasBenchmarkArtifact(packageInfo, script.command)) return [];
+    if (!script || hasBenchmarkArtifact(packageInfo, script.command)) {
+      return [];
+    }
     const manifestPath = relativePosix(root, packageInfo.manifestPath);
     const packageLabel = packageInfo.path === "." ? "repository package" : packageInfo.path;
     return [

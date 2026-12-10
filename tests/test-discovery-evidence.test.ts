@@ -1,15 +1,15 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
 
+import type { CommandResult } from "../src/shared.ts";
 import {
   collectTestDiscoveryEvidence,
   isolatedTestCommand,
   reconcileTestScope,
 } from "../src/test-discovery-evidence.ts";
 import { collectTestExecutionEvidence } from "../src/test-execution-evidence.ts";
-import type { CommandResult } from "../src/shared.ts";
 
 const roots: string[] = [];
 
@@ -38,7 +38,9 @@ function successfulRunner(stdout = "") {
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("native test discovery evidence", () => {
@@ -67,8 +69,9 @@ describe("native test discovery evidence", () => {
 
   test("inventories every Bun-supported test module extension", () => {
     const root = repository();
-    for (const extension of ["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"])
+    for (const extension of ["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"]) {
       file(root, `tests/alpha.test.${extension}`);
+    }
     const result = collectTestDiscoveryEvidence(
       { cwd: root, capability: "test:unit", command: ["bun", "test"] },
       successfulRunner().run,

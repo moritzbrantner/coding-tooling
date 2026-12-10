@@ -1,14 +1,14 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { canonicalEnvironmentScript } from "../src/environment-script.ts";
-import { renderSourceDependencies } from "../src/source-deps.ts";
 import {
   missingRustComponents,
   verifyEnvironmentFingerprint,
 } from "../src/environment-verification.ts";
+import { renderSourceDependencies } from "../src/source-deps.ts";
 
 function repository(packageManager = `bun@${Bun.version}`): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-environment-verify-"));

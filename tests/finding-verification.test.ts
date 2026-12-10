@@ -1,20 +1,21 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
 
-import { findingCommand } from "../src/expectations.ts";
+import { findingCommand, analyzeExpectations } from "../src/expectations.ts";
 import { verifyFinding } from "../src/finding-verification.ts";
-import { sourceRevision } from "../src/source-context.ts";
-import { analyzeExpectations } from "../src/expectations.ts";
 import { runCommand } from "../src/shared.ts";
+import { sourceRevision } from "../src/source-context.ts";
 
 const roots: string[] = [];
 
 afterEach(() => {
   delete process.env.CODING_TOOLING_SOURCE_SHA;
   delete process.env.CODING_TOOLING_SOURCE_ROOT;
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function git(root: string, ...args: string[]): string {

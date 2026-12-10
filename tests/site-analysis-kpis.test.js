@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { analysisKpisJson, parsePublicContractSnapshot } from "../site/analysis-kpis.js";
 import { buildPublicContractSnapshot } from "../scripts/build-public-contract-snapshot.js";
+import { analysisKpisJson, parsePublicContractSnapshot } from "../site/analysis-kpis.js";
 
 const revision = "0123456789abcdef0123456789abcdef01234567";
 
@@ -71,14 +71,21 @@ describe("GitHub Pages analysis KPIs", () => {
       repositorySnapshot(),
       {
         fetchImpl: async (url) => {
-          if (url.includes("/issues?"))
+          if (url.includes("/issues?")) {
             return jsonResponse([
               issue(1, "- [x] Land seam\n- [ ] Add endpoint KPI"),
               issue(2, "No checklist here"),
             ]);
-          if (url.includes("test-coverage.json")) return fileResponse(coverage);
-          if (url.includes("history.json")) return fileResponse(scoreHistory);
-          if (url.includes("public-contract.json")) return fileResponse(contractSnapshot);
+          }
+          if (url.includes("test-coverage.json")) {
+            return fileResponse(coverage);
+          }
+          if (url.includes("history.json")) {
+            return fileResponse(scoreHistory);
+          }
+          if (url.includes("public-contract.json")) {
+            return fileResponse(contractSnapshot);
+          }
           throw new Error(`Unexpected request: ${url}`);
         },
       },
@@ -163,7 +170,9 @@ describe("GitHub Pages analysis KPIs", () => {
       repositorySnapshot(),
       {
         fetchImpl: async (url) => {
-          if (url.includes("history.json")) return fileResponse(scoreHistory);
+          if (url.includes("history.json")) {
+            return fileResponse(scoreHistory);
+          }
           return jsonResponse({}, 404);
         },
       },

@@ -65,10 +65,13 @@ export function readHistoryDocument(root: string, branch: string, path: string):
     (candidate) =>
       git(root, ["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`]).status === 0,
   );
-  if (ref === undefined)
+  if (ref === undefined) {
     return { reason: `history branch ${branch} not found (tried ${refs.join(", ")})` };
+  }
   const shown = git(root, ["show", `${ref}:${path}`]);
-  if (shown.status !== 0) return { ref, reason: `history file ${path} is missing on ${ref}` };
+  if (shown.status !== 0) {
+    return { ref, reason: `history file ${path} is missing on ${ref}` };
+  }
   let document: unknown;
   try {
     document = JSON.parse(shown.stdout);
@@ -82,13 +85,15 @@ export function readHistoryDocument(root: string, branch: string, path: string):
     typeof document === "object" && document !== null && !Array.isArray(document)
       ? (document as Record<string, unknown>)
       : {};
-  if (value.schema_version !== scoreHistorySchemaVersion)
+  if (value.schema_version !== scoreHistorySchemaVersion) {
     return {
       ref,
       reason: `history file ${path} on ${ref} has unsupported schema_version ${JSON.stringify(value.schema_version ?? null)} (expected ${scoreHistorySchemaVersion})`,
     };
-  if (!Array.isArray(value.entries))
+  }
+  if (!Array.isArray(value.entries)) {
     return { ref, reason: `history file ${path} on ${ref} has no entries array` };
+  }
   return {
     ref,
     entries: value.entries.filter(
@@ -137,7 +142,9 @@ export function matchingEntries(
 
 /** Newest by timestamp; on a tie the later-appended entry wins. */
 export function newestEntry(entries: HistoryEntry[]): HistoryEntry | undefined {
-  if (entries.length === 0) return undefined;
+  if (entries.length === 0) {
+    return undefined;
+  }
   return entries.reduce((best, entry) => (time(entry) >= time(best) ? entry : best));
 }
 
@@ -149,16 +156,18 @@ function scenarioHistory(declared: ControlledHistory, document: HistoryDocument)
     scenario: declared.scenario,
     ...(document.ref === undefined ? {} : { ref: document.ref }),
   };
-  if ("reason" in document)
+  if ("reason" in document) {
     return { ...base, status: "unavailable", reason: document.reason, entries: 0 };
+  }
   const matching = matchingEntries(declared, document.entries);
-  if (matching.length === 0)
+  if (matching.length === 0) {
     return {
       ...base,
       status: "unavailable",
       reason: `no history entry has scenario_id ${declared.scenario}`,
       entries: 0,
     };
+  }
   const newest = newestEntry(matching)!;
   return { ...base, status: "available", entries: matching.length, latest: latestOf(newest) };
 }
@@ -225,12 +234,13 @@ export function performanceHistory(root: string): ResultEnvelope<PerformanceHist
     }
     const scenario = scenarioHistory(declared, document);
     data.scenarios.push(scenario);
-    if (scenario.status === "unavailable")
+    if (scenario.status === "unavailable") {
       diagnostics.push({
         code: "performance-history-unavailable",
         message: `Controlled history for scenario ${scenario.id} is unavailable: ${scenario.reason}.`,
         path: performanceContractPath,
       });
+    }
   }
   return result(
     data.scenarios.some((value) => value.status === "unavailable") ? "unavailable" : "passed",

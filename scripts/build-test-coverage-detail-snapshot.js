@@ -11,14 +11,18 @@ export function buildTestCoverageDetailSnapshot({
   sourcePath,
   sourceFormat,
 }) {
-  if (!repository || !repository.includes("/"))
+  if (!repository || !repository.includes("/")) {
     throw new Error("--repository must be owner/repository");
-  if (!/^[0-9a-f]{40}$/i.test(revision ?? ""))
+  }
+  if (!/^[0-9a-f]{40}$/i.test(revision ?? "")) {
     throw new Error("--revision must be an exact Git commit SHA");
-  if (!generatedAt || Number.isNaN(Date.parse(generatedAt)))
+  }
+  if (!generatedAt || Number.isNaN(Date.parse(generatedAt))) {
     throw new Error("--generated-at must be an ISO-8601 timestamp");
-  if (sourceFormat !== "lcov")
+  }
+  if (sourceFormat !== "lcov") {
     throw new Error("Detailed coverage publication currently supports LCOV only");
+  }
 
   return {
     schemaVersion: 1,
@@ -52,7 +56,9 @@ export async function main(argv = process.argv.slice(2)) {
   ]);
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (!known.has(flag) || !argv[index + 1]) usage();
+    if (!known.has(flag) || !argv[index + 1]) {
+      usage();
+    }
     index += 1;
   }
 
@@ -62,7 +68,9 @@ export async function main(argv = process.argv.slice(2)) {
   const revision = option(argv, "revision");
   const generatedAt = option(argv, "generated-at");
   const output = option(argv, "output");
-  if (!input || !format || !repository || !revision || !generatedAt || !output) usage();
+  if (!input || !format || !repository || !revision || !generatedAt || !output) {
+    usage();
+  }
 
   const files = parseCoverageDetail(await readFile(input, "utf8"), format);
   const snapshot = buildTestCoverageDetailSnapshot({
@@ -89,4 +97,6 @@ function usage() {
   );
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  await main();
+}

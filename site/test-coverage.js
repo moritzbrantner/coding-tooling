@@ -16,8 +16,9 @@ const coverageCandidates = [
 
 export async function testCoverageJson(value, options = {}) {
   const reference = typeof value === "string" ? parseRepositoryReference(value) : value;
-  if (!reference?.owner || !reference?.name)
+  if (!reference?.owner || !reference?.name) {
     throw new Error("Enter owner/repository or a github.com repository URL.");
+  }
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const signal = options.signal;
@@ -118,7 +119,9 @@ export async function testCoverageJson(value, options = {}) {
 
   for (const candidate of coverageCandidates) {
     const entry = blobs.get(candidate.path);
-    if (!entry) continue;
+    if (!entry) {
+      continue;
+    }
 
     try {
       const blob = await githubJson(
@@ -126,7 +129,9 @@ export async function testCoverageJson(value, options = {}) {
         fetchImpl,
         signal,
       );
-      if (blob.encoding !== "base64") throw new Error("Unsupported GitHub blob encoding");
+      if (blob.encoding !== "base64") {
+        throw new Error("Unsupported GitHub blob encoding");
+      }
       const content = decodeBase64(blob.content);
       const coverage = parseCoverage(content, candidate.format);
       sources.push({ path: candidate.path, format: candidate.format, status: "read" });
@@ -141,7 +146,9 @@ export async function testCoverageJson(value, options = {}) {
         treeTruncated: Boolean(tree.truncated),
       });
     } catch (error) {
-      if (error?.name === "AbortError") throw error;
+      if (error?.name === "AbortError") {
+        throw error;
+      }
       sources.push({
         path: candidate.path,
         format: candidate.format,
@@ -169,7 +176,9 @@ async function readPublishedCoverage(reference, repository, fetchImpl, signal) {
     fetchImpl,
     signal,
   );
-  if (!resource) return null;
+  if (!resource) {
+    return null;
+  }
 
   const source = {
     path: publishedCoverage.path,
@@ -178,12 +187,15 @@ async function readPublishedCoverage(reference, repository, fetchImpl, signal) {
     status: "unreadable",
   };
   try {
-    if (resource.type !== "file" || resource.encoding !== "base64")
+    if (resource.type !== "file" || resource.encoding !== "base64") {
       throw new Error("Published coverage snapshot is not a readable file");
+    }
     const snapshot = parsePublishedSnapshot(decodeBase64(resource.content), repository.full_name);
     return { status: "read", snapshot, source: { ...source, status: "read" } };
   } catch (error) {
-    if (error?.name === "AbortError") throw error;
+    if (error?.name === "AbortError") {
+      throw error;
+    }
     return {
       status: "unreadable",
       source: {
@@ -196,16 +208,20 @@ async function readPublishedCoverage(reference, repository, fetchImpl, signal) {
 
 export function parsePublishedSnapshot(content, expectedRepository) {
   const parsed = JSON.parse(content);
-  if (parsed?.schemaVersion !== 1 || parsed?.kind !== "coding-tooling-test-coverage-snapshot")
+  if (parsed?.schemaVersion !== 1 || parsed?.kind !== "coding-tooling-test-coverage-snapshot") {
     throw new Error("Unsupported published coverage snapshot schema");
-  if (parsed?.repository?.fullName !== expectedRepository)
+  }
+  if (parsed?.repository?.fullName !== expectedRepository) {
     throw new Error(
       "Published coverage snapshot repository does not match the requested repository",
     );
-  if (!/^[0-9a-f]{40}$/i.test(parsed?.repository?.revision ?? ""))
+  }
+  if (!/^[0-9a-f]{40}$/i.test(parsed?.repository?.revision ?? "")) {
     throw new Error("Published coverage snapshot revision is not an exact Git commit SHA");
-  if (!parsed.generatedAt || Number.isNaN(Date.parse(parsed.generatedAt)))
+  }
+  if (!parsed.generatedAt || Number.isNaN(Date.parse(parsed.generatedAt))) {
     throw new Error("Published coverage snapshot has an invalid generation timestamp");
+  }
 
   return {
     ...parsed,
@@ -214,21 +230,28 @@ export function parsePublishedSnapshot(content, expectedRepository) {
 }
 
 function normalizePublishedCoverage(value) {
-  if (!value || typeof value !== "object") throw new Error("Published snapshot has no coverage");
+  if (!value || typeof value !== "object") {
+    throw new Error("Published snapshot has no coverage");
+  }
   const coverage = {
     lines: publishedMetric(value.lines),
     statements: publishedMetric(value.statements),
     functions: publishedMetric(value.functions),
     branches: publishedMetric(value.branches),
   };
-  if (!Object.values(coverage).some(Boolean))
+  if (!Object.values(coverage).some(Boolean)) {
     throw new Error("Published snapshot has no coverage totals");
+  }
   return coverage;
 }
 
 function publishedMetric(value) {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== "object") throw new Error("Published coverage metric is invalid");
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== "object") {
+    throw new Error("Published coverage metric is invalid");
+  }
   const covered = Number(value.covered);
   const total = Number(value.total);
   const percent = Number(value.percent);
@@ -238,8 +261,9 @@ function publishedMetric(value) {
     covered < 0 ||
     total < 0 ||
     covered > total
-  )
+  ) {
     throw new Error("Published coverage metric counts are invalid");
+  }
   return {
     covered,
     total,
@@ -248,15 +272,21 @@ function publishedMetric(value) {
 }
 
 export function parseCoverage(content, format) {
-  if (format === "istanbul-summary") return parseIstanbulSummary(content);
-  if (format === "lcov") return parseLcov(content);
+  if (format === "istanbul-summary") {
+    return parseIstanbulSummary(content);
+  }
+  if (format === "lcov") {
+    return parseLcov(content);
+  }
   throw new Error(`Unsupported coverage format: ${format}`);
 }
 
 function parseIstanbulSummary(content) {
   const parsed = JSON.parse(content);
   const total = parsed?.total;
-  if (!total || typeof total !== "object") throw new Error("Missing Istanbul total coverage");
+  if (!total || typeof total !== "object") {
+    throw new Error("Missing Istanbul total coverage");
+  }
 
   const coverage = {
     lines: metricFromSummary(total.lines),
@@ -264,7 +294,9 @@ function parseIstanbulSummary(content) {
     functions: metricFromSummary(total.functions),
     branches: metricFromSummary(total.branches),
   };
-  if (!Object.values(coverage).some(Boolean)) throw new Error("No coverage totals found");
+  if (!Object.values(coverage).some(Boolean)) {
+    throw new Error("No coverage totals found");
+  }
   return coverage;
 }
 
@@ -290,24 +322,33 @@ function parseLcov(content) {
     functions: metricFromCounts(counts.functions),
     branches: metricFromCounts(counts.branches),
   };
-  if (!coverage.lines && !coverage.functions && !coverage.branches)
+  if (!coverage.lines && !coverage.functions && !coverage.branches) {
     throw new Error("No LCOV totals found");
+  }
   return coverage;
 }
 
 function addLcovCount(line, prefix, target, key) {
-  if (!line.startsWith(prefix)) return;
+  if (!line.startsWith(prefix)) {
+    return;
+  }
   const value = Number(line.slice(prefix.length));
-  if (!Number.isFinite(value) || value < 0) throw new Error(`Invalid LCOV ${prefix} value`);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`Invalid LCOV ${prefix} value`);
+  }
   target[key] += value;
 }
 
 function metricFromSummary(value) {
-  if (!value || typeof value !== "object") return null;
+  if (!value || typeof value !== "object") {
+    return null;
+  }
   const covered = Number(value.covered);
   const total = Number(value.total);
   const percent = Number(value.pct);
-  if (!Number.isFinite(covered) || !Number.isFinite(total) || total < 0 || covered < 0) return null;
+  if (!Number.isFinite(covered) || !Number.isFinite(total) || total < 0 || covered < 0) {
+    return null;
+  }
   return {
     covered,
     total,
@@ -316,7 +357,9 @@ function metricFromSummary(value) {
 }
 
 function metricFromCounts(value) {
-  if (value.total === 0) return null;
+  if (value.total === 0) {
+    return null;
+  }
   return {
     covered: value.covered,
     total: value.total,
@@ -325,7 +368,9 @@ function metricFromCounts(value) {
 }
 
 function percentage(covered, total) {
-  if (total === 0) return null;
+  if (total === 0) {
+    return null;
+  }
   return Math.round((covered / total) * 10000) / 100;
 }
 
@@ -374,8 +419,12 @@ async function githubOptionalJson(path, fetchImpl, signal) {
     signal,
     headers: githubHeaders(),
   });
-  if (response.ok) return response.json();
-  if (response.status === 404) return null;
+  if (response.ok) {
+    return response.json();
+  }
+  if (response.status === 404) {
+    return null;
+  }
   throw githubError(response.status);
 }
 
@@ -384,7 +433,9 @@ async function githubJson(path, fetchImpl, signal) {
     signal,
     headers: githubHeaders(),
   });
-  if (response.ok) return response.json();
+  if (response.ok) {
+    return response.json();
+  }
   throw githubError(response.status);
 }
 
@@ -396,14 +447,16 @@ function githubHeaders() {
 }
 
 function githubError(status) {
-  if (status === 404)
+  if (status === 404) {
     return new Error(
       "Repository not found. This zero-token Pages observation supports public GitHub repositories only.",
     );
-  if (status === 403)
+  }
+  if (status === 403) {
     return new Error(
       "GitHub rejected the anonymous request, usually because the public API rate limit was reached.",
     );
+  }
   return new Error(`GitHub API request failed (${status}).`);
 }
 

@@ -9,7 +9,9 @@ function repository(root: string, name: string, metadata: string, agents?: strin
   const path = join(root, name);
   mkdirSync(join(path, ".git"), { recursive: true });
   writeFileSync(join(path, ".repository.toml"), metadata);
-  if (agents) writeFileSync(join(path, "AGENTS.md"), agents);
+  if (agents) {
+    writeFileSync(join(path, "AGENTS.md"), agents);
+  }
   return path;
 }
 

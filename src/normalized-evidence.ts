@@ -1,8 +1,6 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { discoverComponents } from "./core.ts";
-import { relativePosix, walkFiles } from "./shared.ts";
 import { createPackageEvidence, type PackageEvidenceV1 } from "../site/evidence-model.js";
 import {
   createProjectManifestEvidence,
@@ -13,6 +11,8 @@ import {
   projectToolchainPaths,
   type ProjectToolchainEvidenceV1,
 } from "../site/project-toolchain.js";
+import { discoverComponents } from "./core.ts";
+import { relativePosix, walkFiles } from "./shared.ts";
 
 type PackageManifest = {
   name?: string;
@@ -92,7 +92,9 @@ export function collectLocalProjectManifestEvidence(root: string): ProjectManife
     .map((file) => relativePosix(root, file));
 
   return discoverComponents(root).flatMap((component) => {
-    if (component.kind !== "rust" && component.kind !== "dotnet") return [];
+    if (component.kind !== "rust" && component.kind !== "dotnet") {
+      return [];
+    }
     const kind = component.kind;
     const ownedPaths = relativeManifestPaths.filter((manifestPath) =>
       manifestBelongsToComponent(manifestPath, component.path, kind),
@@ -118,8 +120,12 @@ function manifestBelongsToComponent(
   kind: "rust" | "dotnet",
 ): boolean {
   const manifestDirectory = dirname(manifestPath).replaceAll("\\", "/") || ".";
-  if (manifestDirectory !== componentPath) return false;
-  if (kind === "rust") return basename(manifestPath) === "Cargo.toml";
+  if (manifestDirectory !== componentPath) {
+    return false;
+  }
+  if (kind === "rust") {
+    return basename(manifestPath) === "Cargo.toml";
+  }
   return manifestPath.endsWith(".sln") || manifestPath.endsWith(".csproj");
 }
 
@@ -130,7 +136,9 @@ export function collectLocalProjectToolchainEvidence(root: string): ProjectToolc
       const absolutePath = join(root, path);
       try {
         const metadata = lstatSync(absolutePath, { throwIfNoEntry: false });
-        if (!metadata) continue;
+        if (!metadata) {
+          continue;
+        }
         files[path] = metadata.isFile() ? readFileSync(absolutePath, "utf8") : null;
       } catch {
         files[path] = null;

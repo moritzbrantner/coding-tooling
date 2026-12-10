@@ -46,16 +46,21 @@ coding-tooling source-deps deactivate [--config <path>] [--json]
 coding-tooling agent-capabilities validate [--root <path>] [--json]
 coding-tooling agent-capabilities catalog [--root <path>] [--json]
 coding-tooling agent-capabilities profile <profile> [--root <path>] [--json]
+coding-tooling agent-evals <validate|brief|criteria|report> [--case <id>] [--results <path>] [--root <path>] [--json]
 coding-tooling conventions init [module...] [--profile <name>] [--json]
 coding-tooling conventions add <module...> [--profile <name>] [--json]
 coding-tooling conventions check [--json]
 coding-tooling conventions diff [--json]
 coding-tooling conventions update [--json]
+coding-tooling adoption plan [--root <path>] [--target <path> ...] [--proposal <file>] [--conventions-root <path>] [--json]
+coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--tier <name> | --skip-validation] [--json]
+coding-tooling adoption portfolio (--fleet-root <dir> | --repo <path> ...) [--conventions-root <path>] [--json]
 coding-tooling workflow-profile audit [--root <path>] [--json]
 coding-tooling findings [--new|--baseline] [--all] [--json]
 coding-tooling remediation plan [--include-baseline] [--json]
 coding-tooling hotspots [--root <path>] [--days 21] [--min-commits 5] [--min-lines 800] [--json]
 coding-tooling ci durations [--repo owner/name] [--workflow <name|file>] [--runs 10] [--branch <name> | --any-branch] [--event <name>] [--json]
+coding-tooling ci reliability [--repo owner/name] [--workflow <name|file>] [--days 14 | --since <date> [--until <date>]] [--max-runs 300] [--branch <name>] [--event <name>] [--annotations <path>] [--json]
 coding-tooling performance size [--root <path>] [--baseline <path>] [--report <path>] [--json]
 coding-tooling performance applicability [--root <path>] [--json]
 coding-tooling performance work [--root <path>] [--evidence <path>] [--json]
@@ -73,6 +78,52 @@ against summed runner time, the most common critical path (inferred from
 timestamps, since the API does not expose `needs`), and the slowest jobs and
 steps. `--repo` defaults to the repository `gh` resolves from `--root`; without
 `--json` it prints a table.
+
+`ci reliability` is read-only evidence over a time window, not a gate and not a
+fleet-wide rate. It groups every attempt by workflow, event and exact head SHA,
+so a rerun stays on its head and a later green head never recovers an earlier
+one. It reports first-attempt success among completed, applicable heads (with
+the denominator, split by pull request or default branch and bot or human);
+queued, in-progress, skipped and cancelled first attempts are excluded and
+counted. It also reports first-red-to-green delay per head and, separately, per
+pull request across heads; heads still red; runner time per merged pull request
+(job timestamps, not billing); and failure incidents with their first failing
+job and step, normalized fingerprint, URLs, attempts and timestamps.
+
+Categories follow `AGENT-011`: `candidate-regression`, `pre-existing-baseline`,
+`test-harness`, `environment-infrastructure`, `noisy-performance` and
+`unavailable-unknown`. Check annotations and the failed step's log only propose
+a hypothesis. It is confirmed by independent support:
+
+| Hypothesis                   | Confirmed by                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| `environment-infrastructure` | green same-head retry, same failure on the default branch, GitHub billing report |
+| `noisy-performance`          | green same-head retry, same failure on the default branch                        |
+| `test-harness`               | same failure on the default branch                                               |
+| `pre-existing-baseline`      | same failure on the default branch                                               |
+| `candidate-regression`       | passing default branch and the failure reproduced on the same head               |
+
+A maintainer annotation confirms any category. Pass a file with
+`--annotations`; each entry needs `runId` or `fingerprint`, plus `category` and
+`annotator`:
+
+```json
+{
+  "schemaVersion": "coding-tooling/ci-failure-annotations/v1",
+  "annotations": [
+    { "runId": 123, "category": "test-harness", "annotator": "maintainer", "reference": "#396" }
+  ]
+}
+```
+
+A confirmed category attributes one failure; it does not prove the code free of
+defects, and a green rerun never waives a deterministic gate (`TEST-012`).
+Recurring causes rank confirmed categories only, by wasted runner time and then
+red-to-green delay. Coverage warnings report truncated history, inaccessible
+logs, missing jobs, no completed attempts and unavailable merge metadata.
+`--branch` and `--event` narrow the report while default-branch runs are still
+read for base comparison. `--since` and `--until` take `YYYY-MM-DD`, so a report
+can be reproduced for a fixed window.
 
 `--report` keeps the requested file as the latest result and retains immutable
 copies in its sibling `<filename>.history/` directory. Retrying a failed run at
@@ -113,6 +164,93 @@ Alternatively, build the optional Docker toolbox to use the same utilities in
 a disposable container. Neither option changes the repository's CI toolchains.
 See [common coding-agent CLI tools](docs/agent-tools.md) for the list, setup,
 verification, and Docker commands.
+
+## Repository adoption
+
+`coding-tooling adoption` makes adopting the current shared conventions and correctly scoped instruction files ([REPO-022](https://github.com/moritzbrantner/coding-agent-conventions/blob/main/conventions/repository/README.md)) a reviewable, per-repository migration. Policy authority stays in `coding-agent-conventions`; architecture, local rules and exceptions stay with the repository owner. The tool reports deterministic evidence and applies only groups the owner approved by hash.
+
+### Plan (read-only)
+
+```sh
+coding-tooling adoption plan --json
+coding-tooling adoption plan --target crates/api --target web --json   # also resolve this task's instruction chain
+```
+
+The plan reports:
+
+- **Conventions:** each module's recommendation (technology-backed or discretionary, with component evidence), approved selection (`conventions.json`), installed snapshot and freshness (`stale`), plus foundation prerequisites and enforcement state. It never removes a selected module.
+- **Exceptions:** `taskKnowledge.exceptions` with source availability and whether the rule exists. Exceptions are always preserved.
+- **Instructions:** every `AGENTS.md`/`CLAUDE.md`, package/crate boundaries from `package.json` and Cargo `[package]` manifests (including workspace members), canonical context roots (REPO-009), and instruction chains for the repository, each boundary, a cross-boundary task and any `--target`. Chains reuse task-inspection discovery.
+- **Review diagnostics:** literal duplicates of inherited or sibling guidance, verbatim copies of shared convention rules, broken or escaping links and `@` imports, `CLAUDE.md` imports other than `@AGENTS.md`, nested scopes without manifest evidence, unlinked canonical context, unresolved exceptions, and unsafe, untracked or dirty files. These are review candidates, not proof of a semantic conflict.
+
+### Groups
+
+Each group has its own approval hash. The hash binds the group's exact changes (including the full text of instruction files) and the content hashes they were derived from.
+
+| Group                    | Changes                                                                                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `technology-conventions` | Adds modules for detected technologies                                                                                                                                                                             |
+| `review-conventions`     | Adds discretionary modules                                                                                                                                                                                         |
+| `refresh-conventions`    | Refreshes a stale `.conventions/` snapshot                                                                                                                                                                         |
+| `instructions`           | Creates missing `CLAUDE.md` adapters and a root `AGENTS.md` scaffold built only from discovered commands, boundaries and context; replaces a `CLAUDE.md` whose every line already appears in its `AGENTS.md` chain |
+| `boundary-scaffolds`     | Creates nested `AGENTS.md` stubs (name, manifest, validation commands) for manifest-evidenced boundaries; approve only where the boundary is meaningful                                                            |
+| `claude-migration`       | Moves a substantive `CLAUDE.md` verbatim into an absent colocated `AGENTS.md` and leaves `@AGENTS.md`                                                                                                              |
+| `proposal`               | Applies an agent- or owner-authored relocation (`--proposal <file>`)                                                                                                                                               |
+
+The `toolchain` group comes before convention groups when installed or candidate rules need oxlint, oxlint-tsgolint or (for a root package without `format:check`) oxfmt, and the repository does not declare them. It adds coding-tooling's own exact, validated versions as devDependencies to the package that owns installation (the workspace root when there is one), adds `lint`/`lint:fix`/`format:check`/`format:write` scripts only where none exist, and runs the repository's install command (`bun install`, `npm install`, `pnpm install`, `yarn install`, or `npm install --no-package-lock` when the repository keeps no lockfile) so CI installs the same tools. A lint script that runs another linter is reported as `adoption-toolchain-other-linter`: convention oxlint rules still run, but the package has two linters until it migrates. Repositories without a JavaScript package manager may pin such tools in `mise.toml` instead; TypeScript and JavaScript convention rules only apply to package components, so the toolchain group always targets `package.json`.
+
+Convention groups also list `newEnforcement`: rules the group would start enforcing, their tool prerequisites (for example `oxlint-tsgolint` for type-aware rules), and a read-only count of current violations from running oxlint, clippy (with `--message-format=short`) or builtin checks without fixes. Capability rules are described but not run; a clippy rule that cannot check (for example `--frozen` without a committed `Cargo.lock`) is `unavailable` with the reason. Missing tools and rules that would fail are review diagnostics. These counts are informative and are not part of the approval hash.
+
+`conventions.authority` reports whether the convention authority checkout is current against its upstream tracking branch, using only local refs (run `git fetch` there first; the plan never touches the network). A checkout behind or diverged from its upstream yields `adoption-authority-behind`, and uncommitted authority changes yield `adoption-authority-dirty`: REPO-018 requires adopting from the current authority, so update it before applying convention groups.
+
+A substantive `CLAUDE.md` next to an existing `AGENTS.md` is never overwritten. Its unique lines are reported for migration. Dirty or untracked instruction files and convention files are excluded until committed.
+
+### Proposals
+
+Relocating or condensing existing prose is a judgment, so it arrives as an explicit proposal:
+
+```json
+{
+  "schemaVersion": 1,
+  "rationale": "Move CLAUDE.md-only guidance into AGENTS.md",
+  "edits": [
+    {
+      "path": "AGENTS.md",
+      "beforeSha256": "<current sha256>",
+      "after": "<full new content>",
+      "reason": "...",
+      "provenance": [{ "path": "CLAUDE.md" }]
+    }
+  ],
+  "retired": [
+    { "path": "AGENTS.md", "text": "<removed line>", "reason": "<why it no longer applies>" }
+  ]
+}
+```
+
+Only `AGENTS.md`/`CLAUDE.md` inside the repository can be edited, and `beforeSha256` must match. Every removed substantive line must reappear in the same or a broader scope, or be listed under `retired` with a reason. Moving guidance into a narrower scope is refused.
+
+### Apply
+
+```sh
+coding-tooling adoption apply instructions --approval <hash-from-plan>
+coding-tooling adoption apply proposal --approval <hash> --proposal proposal.json
+```
+
+Apply recomputes the plan and refuses unknown groups, stale approvals, changed content, symlinks and nested checkouts. It creates files exclusively and replaces files atomically per file, then runs the repository's `fast` tier (`--tier`, or `--skip-validation`). It reports the per-file diff, remaining unresolved review items, remaining groups, convention groups blocked by the change it just made (`blockedGroups`: commit first), failed validation checks (`validation.failedChecks`) and follow-up commands. With `--normalize`, apply runs `coding-tooling normalize` after writing the group and before validation, so formatter and lint autofixes that a newly selected module switches on (for example TS-008 import sorting) are applied with the composed convention config; the result reports a `normalization` summary. Without it, a failed `lint` or `format:check` validation suggests `coding-tooling normalize` as the first follow-up. Apply one group at a time and re-plan between groups. Reruns are idempotent: an applied group disappears from the next plan.
+
+### Portfolio (read-only)
+
+```sh
+coding-tooling adoption portfolio --fleet-root .. --json
+coding-tooling adoption portfolio --repo ../mmorpg --repo ../charts --json
+```
+
+The portfolio classifies each selected repository as `not-installed`, `stale`, `missing-prerequisites`, `instruction-gaps` or `manual-review`. It never applies a group, commits or opens pull requests; each repository's adoption is approved, validated and merged in its own PR.
+
+### Limitations
+
+Findings are literal and structural. They do not detect paraphrased duplicates or semantic contradictions, and they do not prove convention compliance. Package/crate boundaries are the only evidence for nested scopes today. Multi-file apply is not a transaction across an I/O failure; use a clean, exclusively owned worktree and review `git diff`.
 
 ## Installed conventions
 
@@ -263,6 +401,8 @@ External deterministic tools may be wired through `capabilityCommands`. `coding-
 The machine-readable capability catalog and family contracts describe validation tiers, artifact conventions, opt-in performance work, and baseline requirements.
 
 General coding-agent capabilities are sourced from `coding-agent-skills`. The `agent-capabilities` command family validates that source, derives its catalog, and resolves named profiles; it does not own or reinterpret reasoning procedures.
+
+The `agent-evals` command family handles the deterministic parts of behavioral evaluation for `evals/cases/*.md` and calls no model. `validate` checks case structure and capability references. `brief` emits only a case's task, given facts, and capability sources, so a caller's agent can attempt it blind. `criteria` gives a judge the indexed checklist and the case digest. `report` scores judged results and rejects results for a different case revision, incomplete judgments, or entries without evidence. The caller runs the agent, judges its answer, and keeps any run history.
 
 ## Design rules
 

@@ -39,7 +39,9 @@ function groupedDiagnostics(
 ): Map<string, AnalysisDiagnostic[]> {
   const byFile = new Map<string, AnalysisDiagnostic[]>();
   for (const diagnostic of provider.diagnostics) {
-    if (diagnostic.code !== diagnosticCode || !diagnostic.location?.path) continue;
+    if (diagnostic.code !== diagnosticCode || !diagnostic.location?.path) {
+      continue;
+    }
     const current = byFile.get(diagnostic.location.path) ?? [];
     current.push(diagnostic);
     byFile.set(diagnostic.location.path, current);
@@ -52,14 +54,18 @@ function providerDiagnosticFindings(
   config: DiagnosticFindingConfig,
 ): RawFinding[] {
   const provider = context.analysisProvider(config.providerId);
-  if (!provider || provider.status !== "applied") return [];
+  if (!provider || provider.status !== "applied") {
+    return [];
+  }
 
   return [...groupedDiagnostics(provider, config.diagnosticCode).entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([path, diagnostics]) => {
       const relatedFiles = new Set<string>([path]);
       for (const diagnostic of diagnostics) {
-        if (diagnostic.project) relatedFiles.add(diagnostic.project);
+        if (diagnostic.project) {
+          relatedFiles.add(diagnostic.project);
+        }
       }
       return {
         subject: {

@@ -1,5 +1,5 @@
-import { analysisApiEnvelope, apiErrorEnvelope, envelopeRequested } from "../site/api-envelope.js";
 import { analysisQueryJson } from "../site/analysis-query.js";
+import { analysisApiEnvelope, apiErrorEnvelope, envelopeRequested } from "../site/api-envelope.js";
 
 const jsonHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -117,9 +117,15 @@ function cacheControl(parameters) {
 }
 
 function errorStatus(message) {
-  if (message.startsWith("Repository not found.")) return 404;
-  if (message.startsWith("GitHub rejected")) return 429;
-  if (message.startsWith("GitHub API request failed")) return 502;
+  if (message.startsWith("Repository not found.")) {
+    return 404;
+  }
+  if (message.startsWith("GitHub rejected")) {
+    return 429;
+  }
+  if (message.startsWith("GitHub API request failed")) {
+    return 502;
+  }
   if (
     /^(Enter owner\/repository|Missing required|Unsupported analysis query parameter|view must|focus must|min-severity must|limit must|head requires|tier requires|Unknown analysis scope|Finding is not available)/.test(
       message,

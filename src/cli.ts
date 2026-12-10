@@ -3,14 +3,17 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { adoptionPortfolio } from "./adoption-portfolio.ts";
+import { adoptionCommand } from "./adoption.ts";
 import { agentCapabilitiesCommand } from "./agent-capabilities.ts";
+import { agentEvalsCommand } from "./agent-evals.ts";
 import { bootstrapRepository } from "./bootstrap.ts";
 import { conformanceReport } from "./conformance.ts";
 import { conventionRegistryCommand } from "./convention-registry.ts";
 import { resolveConventions } from "./conventions.ts";
-import { convergeRepository } from "./convergence.ts";
 import { convergenceRuleModes, type ConvergenceRuleMode } from "./convergence-rule-policy.ts";
 import { convergenceRulesCommand } from "./convergence-rules.ts";
+import { convergeRepository } from "./convergence.ts";
 import { affected, check, doctor, inspect, planEnvelope, runPlan, writeReport } from "./core.ts";
 import { auditDependencies } from "./dependency-audit.ts";
 import { inspectDependencies } from "./dependency-inspection.ts";
@@ -52,12 +55,17 @@ function parse(argv: string[]): { command?: string; positional: string[]; option
     }
     const key = value.slice(2);
     const next = rest[index + 1];
-    if (!next || next.startsWith("--")) options[key] = true;
-    else {
+    if (!next || next.startsWith("--")) {
+      options[key] = true;
+    } else {
       const previous = options[key];
-      if (typeof previous === "string") options[key] = [previous, next];
-      else if (Array.isArray(previous)) options[key] = [...previous, next];
-      else options[key] = next;
+      if (typeof previous === "string") {
+        options[key] = [previous, next];
+      } else if (Array.isArray(previous)) {
+        options[key] = [...previous, next];
+      } else {
+        options[key] = next;
+      }
       index += 1;
     }
   }
@@ -71,7 +79,9 @@ function stringOption(options: Options, name: string): string | undefined {
 
 function stringOptions(options: Options, name: string): string[] {
   const value = options[name];
-  if (typeof value === "string") return [value];
+  if (typeof value === "string") {
+    return [value];
+  }
   return Array.isArray(value) ? value : [];
 }
 
@@ -79,16 +89,48 @@ function generatorInputs(options: Options): Record<string, string> | undefined {
   const result: Record<string, string> = {};
   for (const value of stringOptions(options, "input")) {
     const separator = value.indexOf("=");
-    if (separator <= 0) return undefined;
+    if (separator <= 0) {
+      return undefined;
+    }
     const name = value.slice(0, separator);
-    if (Object.prototype.hasOwnProperty.call(result, name)) return undefined;
+    if (Object.prototype.hasOwnProperty.call(result, name)) {
+      return undefined;
+    }
     result[name] = value.slice(separator + 1);
   }
   return result;
 }
 
 function exitCode(status: ResultEnvelope<Record<string, unknown>>["status"]): number {
-  return status === "passed" ? 0 : status === "failed" ? 1 : status === "unavailable" ? 2 : 3;
+  if (status === "passed") {
+    return 0;
+  }
+  if (status === "failed") {
+    return 1;
+  }
+  if (status === "unavailable") {
+    return 2;
+  }
+  return 3;
+}
+
+function plannedCheckComponent(planned: PlannedCheckView): string {
+  if (
+    Array.isArray(planned.components) &&
+    planned.components.every((name) => typeof name === "string")
+  ) {
+    return planned.components.join(", ");
+  }
+  return typeof planned.component === "string" ? planned.component : "repository";
+}
+
+function convergenceRuleModeForAction(
+  action: "enable" | "disable" | "suggest",
+): ConvergenceRuleMode {
+  if (action === "enable") {
+    return "apply";
+  }
+  return action === "disable" ? "disabled" : "suggest";
 }
 
 function reportPullRequestIntegrationStart(
@@ -109,13 +151,7 @@ function reportPullRequestIntegrationStart(
       `  Local ${tier} pipeline: ${checks.length} planned check${checks.length === 1 ? "" : "s"}:`,
     );
     for (const check of checks) {
-      const component =
-        Array.isArray(check.components) &&
-        check.components.every((name) => typeof name === "string")
-          ? check.components.join(", ")
-          : typeof check.component === "string"
-            ? check.component
-            : "repository";
+      const component = plannedCheckComponent(check);
       const capability = typeof check.capability === "string" ? check.capability : "unknown";
       console.error(`    - ${component}: ${capability}`);
     }
@@ -140,10 +176,13 @@ function reportPullRequestIntegrationResult(
   const pipeline = result.data.pipeline;
   if (pipeline && typeof pipeline === "object" && "status" in pipeline) {
     const status = (pipeline as { status?: unknown }).status;
-    if (typeof status === "string") console.error(`  Local pipeline: ${status}.`);
+    if (typeof status === "string") {
+      console.error(`  Local pipeline: ${status}.`);
+    }
   }
-  if (result.status === "passed" && dryRun)
+  if (result.status === "passed" && dryRun) {
     console.error("  Dry run passed; no merge was attempted.");
+  }
   for (const diagnostic of result.diagnostics) {
     const label = diagnostic.code ? `${diagnostic.code}: ` : "";
     console.error(`  ${label}${diagnostic.message}`);
@@ -158,6 +197,9 @@ function usage(): never {
   coding-tooling doctor [--json]
   coding-tooling conformance [--config <path>] [--json]
   coding-tooling bootstrap <plan|apply> [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption plan [--root <path>] [--target <path> ...] [--proposal <file>] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--normalize] [--tier <name> | --skip-validation] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling adoption portfolio (--fleet-root <dir> | --repo <path> ...) [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling environment <fingerprint|verify> [--profile <default|source-development>] [--json]
   coding-tooling environment generate [--check] [--json]
   coding-tooling plan --tier <name> [--component <name>] [--config <path>] [--json]
@@ -169,6 +211,7 @@ function usage(): never {
   coding-tooling dependencies inspect [--component <name>] [--config <path>] [--json]
   coding-tooling dependencies resolve [--static] [--strict] [--json]
   coding-tooling agent-capabilities <validate|catalog|profile> [profile-name] [--root <path>] [--contracts-root <path>] [--json]
+  coding-tooling agent-evals <validate|brief|criteria|report> [--case <id>] [--results <path>] [--root <path>] [--json]
   coding-tooling conventions init [module...] [--profile <name>] [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling conventions add <module...> [--profile <name>] [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling conventions check [--root <path>] [--json]
@@ -208,15 +251,20 @@ export function main(argv = process.argv.slice(2)): number {
           (!valueFlags.has(key) && key !== "json" && key !== "task-context") ||
           (valueFlags.has(key) && typeof value !== "string" && !Array.isArray(value)),
       )
-    )
+    ) {
       return usage();
-    for (const name of ["task-kind", "policy-context", "config", "root"])
-      if (Array.isArray(options[name])) return usage();
+    }
+    for (const name of ["task-kind", "policy-context", "config", "root"]) {
+      if (Array.isArray(options[name])) {
+        return usage();
+      }
+    }
     if (
       (options.json !== undefined && options.json !== true) ||
       (options["task-context"] !== undefined && options["task-context"] !== true)
-    )
+    ) {
       return usage();
+    }
     const targetRoot = resolve(stringOption(options, "root") ?? root);
     const scoped = Object.keys(options).some((key) => key !== "root" && key !== "json");
     result = scoped
@@ -228,17 +276,63 @@ export function main(argv = process.argv.slice(2)): number {
           policyContextPath: stringOption(options, "policy-context"),
         })
       : inspect(targetRoot);
-  } else if (command === "doctor") result = doctor(root);
-  else if (command === "conformance")
+  } else if (command === "doctor") {
+    result = doctor(root);
+  } else if (command === "conformance") {
     result = conformanceReport({ root, configPath: stringOption(options, "config") });
-  else if (command === "bootstrap") {
+  } else if (command === "bootstrap") {
     const action = positional[0];
-    if (action !== "plan" && action !== "apply") return usage();
+    if (action !== "plan" && action !== "apply") {
+      return usage();
+    }
     result = bootstrapRepository(action, {
       root: resolve(stringOption(options, "root") ?? root),
       conventionsRoot: stringOption(options, "conventions-root"),
       registryPath: stringOption(options, "registry"),
     });
+  } else if (command === "adoption") {
+    const action = positional[0];
+    const valueFlags: Record<string, Set<string>> = {
+      plan: new Set(["root", "conventions-root", "registry", "target", "proposal"]),
+      apply: new Set(["root", "conventions-root", "registry", "approval", "proposal", "tier"]),
+      portfolio: new Set(["fleet-root", "repo", "conventions-root", "registry"]),
+    };
+    const repeatable = new Set(["target", "repo"]);
+    const allowed = action ? valueFlags[action] : undefined;
+    if (
+      !allowed ||
+      Object.entries(options).some(([key, value]) =>
+        key === "json" || ((key === "skip-validation" || key === "normalize") && action === "apply")
+          ? value !== true
+          : !allowed.has(key) ||
+            (typeof value !== "string" && !(repeatable.has(key) && Array.isArray(value))),
+      ) ||
+      positional.length !== (action === "apply" ? 2 : 1) ||
+      (action === "apply" && !stringOption(options, "approval"))
+    ) {
+      return usage();
+    }
+    if (action === "portfolio") {
+      result = adoptionPortfolio({
+        fleetRoot: stringOption(options, "fleet-root"),
+        repositories: stringOptions(options, "repo"),
+        conventionsRoot: stringOption(options, "conventions-root"),
+        registryPath: stringOption(options, "registry"),
+      });
+    } else {
+      result = adoptionCommand(action as "plan" | "apply", {
+        root: resolve(stringOption(options, "root") ?? root),
+        conventionsRoot: stringOption(options, "conventions-root"),
+        registryPath: stringOption(options, "registry"),
+        group: positional[1],
+        approval: stringOption(options, "approval"),
+        targets: stringOptions(options, "target"),
+        proposalPath: stringOption(options, "proposal"),
+        validate: options["skip-validation"] !== true,
+        normalize: options.normalize === true,
+        tier: stringOption(options, "tier"),
+      });
+    }
   } else if (command === "environment") {
     const action = positional[0];
     const profile = stringOption(options, "profile") ?? "default";
@@ -246,28 +340,34 @@ export function main(argv = process.argv.slice(2)): number {
       if (
         positional.length > 1 ||
         Object.keys(options).some((key) => key !== "json" && key !== "check")
-      )
+      ) {
         return usage();
+      }
       result = generateEnvironmentScript(root, { check: Boolean(options.check) });
     } else if (
       (action !== "fingerprint" && action !== "verify") ||
       (profile !== "default" && profile !== "source-development")
-    )
+    ) {
       return usage();
-    else
+    } else {
       result =
         action === "fingerprint"
           ? expectedEnvironmentFingerprint(root, profile as EnvironmentFingerprintProfile)
           : verifyEnvironmentFingerprint(root, profile as EnvironmentFingerprintProfile);
-  } else if (command === "affected")
+    }
+  } else if (command === "affected") {
     result = affected(root, stringOption(options, "base") ?? "HEAD");
-  else if (command === "check") {
+  } else if (command === "check") {
     const capability = positional[0] as Capability | undefined;
-    if (!capability || !capabilities.includes(capability)) return usage();
+    if (!capability || !capabilities.includes(capability)) {
+      return usage();
+    }
     result = check(root, capability, stringOption(options, "component"));
   } else if (command === "plan" || command === "run") {
     const tier = stringOption(options, "tier");
-    if (!tier) return usage();
+    if (!tier) {
+      return usage();
+    }
     const common = {
       root,
       tier,
@@ -279,11 +379,15 @@ export function main(argv = process.argv.slice(2)): number {
         ? planEnvelope(root, tier, common.component, common.configPath)
         : runPlan({ ...common, strict: Boolean(options.strict) });
     const report = stringOption(options, "report");
-    if (report) writeReport(result, resolve(root, report));
+    if (report) {
+      writeReport(result, resolve(root, report));
+    }
   } else if (command === "install") {
     const action = positional[0];
     const tier = stringOption(options, "tier");
-    if ((action !== "plan" && action !== "prepare") || !tier) return usage();
+    if ((action !== "plan" && action !== "prepare") || !tier) {
+      return usage();
+    }
     const common = {
       root,
       tier,
@@ -302,8 +406,9 @@ export function main(argv = process.argv.slice(2)): number {
       prNumber <= 0 ||
       (mergeMethodOption && !["squash", "merge", "rebase"].includes(mergeMethodOption)) ||
       (remoteChecksOption && !["required", "advisory"].includes(remoteChecksOption))
-    )
+    ) {
       return usage();
+    }
     const tier = stringOption(options, "tier") ?? "full";
     const remoteChecks = (remoteChecksOption ?? "advisory") as RemoteChecksPolicy;
     const dryRun = Boolean(options["dry-run"]);
@@ -318,7 +423,9 @@ export function main(argv = process.argv.slice(2)): number {
     reportPullRequestIntegrationResult(prNumber, result, dryRun);
   } else if (command === "source-deps") {
     const action = positional[0];
-    if (action !== "activate" && action !== "status" && action !== "deactivate") return usage();
+    if (action !== "activate" && action !== "status" && action !== "deactivate") {
+      return usage();
+    }
     result = sourceDependencies(root, action, stringOption(options, "config"));
   } else if (command === "dependencies") {
     const action = positional[0];
@@ -334,11 +441,17 @@ export function main(argv = process.argv.slice(2)): number {
         execute: !options.static,
         strict: Boolean(options.strict),
       });
-    } else return usage();
+    } else {
+      return usage();
+    }
   } else if (command === "agent-capabilities") {
     const action = positional[0];
-    if (action !== "validate" && action !== "catalog" && action !== "profile") return usage();
-    if (action === "profile" && !positional[1]) return usage();
+    if (action !== "validate" && action !== "catalog" && action !== "profile") {
+      return usage();
+    }
+    if (action === "profile" && !positional[1]) {
+      return usage();
+    }
     const contractsRoot = stringOption(options, "contracts-root");
     result = agentCapabilitiesCommand(
       resolve(stringOption(options, "root") ?? root),
@@ -346,6 +459,16 @@ export function main(argv = process.argv.slice(2)): number {
       positional[1],
       contractsRoot ? resolve(contractsRoot) : undefined,
     );
+  } else if (command === "agent-evals") {
+    const action = positional[0];
+    if (!action) {
+      return usage();
+    }
+    const resultsPath = stringOption(options, "results");
+    result = agentEvalsCommand(resolve(stringOption(options, "root") ?? root), action, {
+      caseId: stringOption(options, "case"),
+      resultsPath: resultsPath ? resolve(resultsPath) : undefined,
+    });
   } else if (command === "conventions") {
     const action = positional[0];
     const targetRoot = resolve(stringOption(options, "root") ?? root);
@@ -363,38 +486,50 @@ export function main(argv = process.argv.slice(2)): number {
       action === "diff" ||
       action === "update"
     ) {
-      if (action === "add" && positional.length < 2 && !stringOption(options, "profile"))
+      if (action === "add" && positional.length < 2 && !stringOption(options, "profile")) {
         return usage();
+      }
       result = conventionRegistryCommand(action, positional.slice(1), {
         root: targetRoot,
         conventionsRoot: stringOption(options, "conventions-root"),
         registryPath: stringOption(options, "registry"),
         profile: stringOption(options, "profile"),
       });
-    } else return usage();
-  } else if (command === "convergence") {
-    if (positional[0] !== "rules" || Object.keys(options).some((key) => key !== "json"))
+    } else {
       return usage();
+    }
+  } else if (command === "convergence") {
+    if (positional[0] !== "rules" || Object.keys(options).some((key) => key !== "json")) {
+      return usage();
+    }
     const action = positional[1] ?? "list";
     if (action === "list") {
-      if (positional.length !== 2 && positional.length !== 1) return usage();
+      if (positional.length !== 2 && positional.length !== 1) {
+        return usage();
+      }
       result = convergenceRulesCommand(root, "list");
     } else if (action === "describe") {
-      if (positional.length !== 3 || !positional[2]) return usage();
+      if (positional.length !== 3 || !positional[2]) {
+        return usage();
+      }
       result = convergenceRulesCommand(root, "describe", positional[2]);
     } else if (action === "set") {
       const id = positional[2];
       const mode = positional[3] as ConvergenceRuleMode | undefined;
-      if (!id || !mode || positional.length !== 4 || !convergenceRuleModes.includes(mode))
+      if (!id || !mode || positional.length !== 4 || !convergenceRuleModes.includes(mode)) {
         return usage();
+      }
       result = convergenceRulesCommand(root, "set", id, mode);
     } else if (action === "enable" || action === "disable" || action === "suggest") {
       const id = positional[2];
-      if (!id || positional.length !== 3) return usage();
-      const mode: ConvergenceRuleMode =
-        action === "enable" ? "apply" : action === "disable" ? "disabled" : "suggest";
+      if (!id || positional.length !== 3) {
+        return usage();
+      }
+      const mode: ConvergenceRuleMode = convergenceRuleModeForAction(action);
       result = convergenceRulesCommand(root, "set", id, mode);
-    } else return usage();
+    } else {
+      return usage();
+    }
   } else if (command === "normalize") {
     // Boolean flags may have swallowed a following path; give it back.
     const paths = [...positional];
@@ -410,30 +545,36 @@ export function main(argv = process.argv.slice(2)): number {
       Object.keys(options).some((key) => !["json", "staged", "changed", "base"].includes(key)) ||
       modes.filter(Boolean).length > 1 ||
       (options.base !== undefined && (!options.changed || !base))
-    )
+    ) {
       return usage();
-    result = normalizeRepository(
-      root,
-      {},
-      paths.length
-        ? { mode: "paths", paths }
-        : options.staged
-          ? { mode: "staged" }
-          : options.changed
-            ? { mode: "changed", base }
-            : undefined,
-    );
+    }
+    let request: Parameters<typeof normalizeRepository>[2];
+    if (paths.length) {
+      request = { mode: "paths", paths };
+    } else if (options.staged) {
+      request = { mode: "staged" };
+    } else if (options.changed) {
+      request = { mode: "changed", base };
+    } else {
+      request = undefined;
+    }
+    result = normalizeRepository(root, {}, request);
   } else if (command === "converge") {
-    if (positional.length > 0) return usage();
+    if (positional.length > 0) {
+      return usage();
+    }
     const maxRoundsOption = stringOption(options, "max-rounds");
     const maxRounds = maxRoundsOption === undefined ? undefined : Number(maxRoundsOption);
     if (
       maxRounds !== undefined &&
       (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 100)
-    )
+    ) {
       return usage();
+    }
     const explicitVerifyTier = stringOption(options, "verify-tier");
-    if (options["no-verify"] && explicitVerifyTier) return usage();
+    if (options["no-verify"] && explicitVerifyTier) {
+      return usage();
+    }
     result = convergeRepository(root, {
       includeBaseline: Boolean(options["include-baseline"]),
       maxRounds,
@@ -441,19 +582,27 @@ export function main(argv = process.argv.slice(2)): number {
     });
   } else if (command === "generate") {
     const action = positional[0];
-    if (!action) return usage();
+    if (!action) {
+      return usage();
+    }
     const inputs = generatorInputs(options);
-    if (!inputs) return usage();
+    if (!inputs) {
+      return usage();
+    }
     const target = stringOption(options, "target");
     if (action === "list" || action === "describe" || action === "plan") {
-      if ((action === "describe" || action === "plan") && !positional[1]) return usage();
+      if ((action === "describe" || action === "plan") && !positional[1]) {
+        return usage();
+      }
       result = generatorCommand(root, action, positional[1], inputs, target);
     } else {
       result = options["dry-run"]
         ? generatorCommand(root, "plan", action, inputs, target)
         : executeGeneratorCommand(root, action, inputs, target);
     }
-  } else return usage();
+  } else {
+    return usage();
+  }
   console.log(JSON.stringify(result, null, options.json ? 0 : 2));
   return exitCode(result.status);
 }

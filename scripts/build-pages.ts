@@ -20,4 +20,6 @@ const result = await Bun.build({
   splitting: true,
   minify: true,
 });
-if (!result.success) throw new AggregateError(result.logs, "Pages browser bundle failed");
+if (!result.success) {
+  throw new AggregateError(result.logs, "Pages browser bundle failed");
+}

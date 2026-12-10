@@ -92,10 +92,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { daqCommand } from "../src/daq-cli.ts";
 import { resolveAtlasAnchors } from "../src/decision-atlas-anchors.ts";
 import { indexRepository } from "../src/decision-atlas-cli.ts";
 import { renderAtlasPreview } from "../src/decision-atlas-preview.ts";
-import { daqCommand } from "../src/daq-cli.ts";
 import { evidenceProgress, type AtlasIndex } from "../src/decision-atlas.ts";
 
 const repository = "moritzbrantner/execution-fixture";
@@ -103,26 +103,26 @@ const sourcePath = "docs/decisions/atlas.md";
 const declaredDir = ".artifacts/coding-tooling/test-case-evidence";
 const proofUrl = `https://github.com/${repository}/blob/${"d".repeat(40)}/docs/proof.md`;
 
-interface Execution {
+type Execution = {
   status: "passed" | "failed" | "not-run";
   revision?: string;
   current: boolean;
   source?: "report" | "run";
   reportPath?: string;
-}
-interface Result {
+};
+type Result = {
   decisionId: string;
   evidence: string;
   anchor: { kind: string; path?: string; symbol?: string };
   status: string;
   revision?: string;
   execution?: Execution;
-}
-interface Options {
+};
+type Options = {
   decisionIds?: ReadonlySet<string>;
   reports?: string[];
   runTests?: boolean;
-}
+};
 const resolveWith = resolveAtlasAnchors as unknown as (
   root: string,
   index: AtlasIndex,
@@ -191,17 +191,19 @@ const MARKER = "tests/marker.test.ts::writes marker";
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-interface Checkout {
+type Checkout = {
   root: string;
   git: (...args: string[]) => string;
   write: (path: string, content: string) => void;
   commit: (message: string) => string;
   /** Commits, oldest first; the last one is HEAD. */
   commits: string[];
-}
+};
 
 function checkout(files: Record<string, string>, extraCommits = 0): Checkout {
   const root = mkdtempSync(join(tmpdir(), "atlas-execution-"));
@@ -227,7 +229,9 @@ function checkout(files: Record<string, string>, extraCommits = 0): Checkout {
   git("config", "user.email", "atlas@example.invalid");
   git("remote", "add", "origin", "https://github.com/" + repository + ".git");
   write(".gitignore", ".artifacts/\nci/\nran.marker\n");
-  for (const [path, content] of Object.entries(files)) write(path, content);
+  for (const [path, content] of Object.entries(files)) {
+    write(path, content);
+  }
   commit("fixture");
   for (let i = 1; i <= extraCommits; i++) {
     write("NOTES.md", `revision ${i}\n`);
@@ -286,7 +290,9 @@ function report(revision: string, cases: Record<string, Outcome>): string {
 function declare(repo: Checkout, name: string, content: string, mtimeSeconds?: number): string {
   const path = `${declaredDir}/${name}`;
   repo.write(path, content);
-  if (mtimeSeconds !== undefined) utimesSync(join(repo.root, path), mtimeSeconds, mtimeSeconds);
+  if (mtimeSeconds !== undefined) {
+    utimesSync(join(repo.root, path), mtimeSeconds, mtimeSeconds);
+  }
   return path;
 }
 
@@ -294,7 +300,9 @@ function executionOf(results: Result[], target: string): Execution | undefined {
   const matches = results.filter(
     (r) => r.anchor.kind === "test" && `${r.anchor.path}::${r.anchor.symbol}` === target,
   );
-  if (matches.length !== 1) throw new Error(`expected one test result for ${target}`);
+  if (matches.length !== 1) {
+    throw new Error(`expected one test result for ${target}`);
+  }
   expect(matches[0]!.status).toBe("resolved");
   return matches[0]!.execution;
 }
@@ -313,17 +321,17 @@ async function capture(argv: string[]) {
   return { code, out, err };
 }
 
-interface JsonAnchor {
+type JsonAnchor = {
   kind: string;
   path?: string;
   symbol?: string;
   resolution?: { status: string; revision?: string; execution?: Execution };
-}
-interface JsonEntry {
+};
+type JsonEntry = {
   id: string;
   evidence: { text: string; checked: boolean; anchors?: JsonAnchor[] }[];
   [key: string]: unknown;
-}
+};
 
 async function getJson(repo: Checkout, id: string, extra: string[] = []) {
   const run = await capture([
@@ -341,11 +349,15 @@ async function getJson(repo: Checkout, id: string, extra: string[] = []) {
 }
 
 function jsonExecution(entries: JsonEntry[], target: string): Execution | undefined {
-  for (const entry of entries)
-    for (const item of entry.evidence)
-      for (const anchor of item.anchors ?? [])
-        if (anchor.kind === "test" && `${anchor.path}::${anchor.symbol}` === target)
+  for (const entry of entries) {
+    for (const item of entry.evidence) {
+      for (const anchor of item.anchors ?? []) {
+        if (anchor.kind === "test" && `${anchor.path}::${anchor.symbol}` === target) {
           return anchor.resolution?.execution;
+        }
+      }
+    }
+  }
   throw new Error("no test anchor " + target);
 }
 
@@ -435,8 +447,11 @@ test("with no report anywhere every test anchor is not-run and src/proof carry n
   const repo = fixtureRepo();
   const results = resolveWith(repo.root, indexAt(repo));
   for (const r of results) {
-    if (r.anchor.kind === "test") expect(r.execution).toEqual(notRun);
-    else expect("execution" in r).toBe(false);
+    if (r.anchor.kind === "test") {
+      expect(r.execution).toEqual(notRun);
+    } else {
+      expect("execution" in r).toBe(false);
+    }
   }
   expect(results.filter((r) => r.anchor.kind !== "test").length).toBe(2);
 });
@@ -567,8 +582,9 @@ test("malformed reports are ignored with a diagnostic; valid reports still count
 
   const json = await getJson(repo, "1.1.1", ["--report", "ci/bad.json"]);
   expect(jsonExecution(json.entries, ADDS)).toMatchObject({ status: "passed", current: true });
-  for (const path of [broken, wrongSchema, badFields, "ci/bad.json"])
+  for (const path of [broken, wrongSchema, badFields, "ci/bad.json"]) {
     expect(json.err).toContain(path.split("/").at(-1)!);
+  }
 
   const text = await capture(["get", "1.1.1", "--root", repo.root, "--resolve-anchors"]);
   expect(text.code).toBe(0);

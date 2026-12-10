@@ -6,7 +6,9 @@ export type ReconcileFileResult = "created" | "changed" | "unchanged";
 export function reconcileTextFile(path: string, desiredContent: string): ReconcileFileResult {
   if (existsSync(path)) {
     const current = readFileSync(path, "utf8");
-    if (current === desiredContent) return "unchanged";
+    if (current === desiredContent) {
+      return "unchanged";
+    }
     writeFileSync(path, desiredContent, "utf8");
     return "changed";
   }

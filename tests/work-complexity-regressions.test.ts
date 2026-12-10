@@ -11,7 +11,9 @@ import { workComplexityEvidence } from "../src/work-complexity.ts";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const SCALE = [1_000, 10_000, 100_000];
@@ -70,7 +72,9 @@ function fixture(declared: unknown, files: Record<string, string> = {}): string 
     join(root, "scripts/work.ts"),
     'process.stdout.write(require("node:fs").readFileSync("evidence.json", "utf8"));\n',
   );
-  for (const [path, contents] of Object.entries(files)) writeFileSync(join(root, path), contents);
+  for (const [path, contents] of Object.entries(files)) {
+    writeFileSync(join(root, path), contents);
+  }
   return root;
 }
 
@@ -120,10 +124,11 @@ describe("prototype-sensitive names", () => {
   });
 
   test("constructor and prototype are reserved metric and dimension names", () => {
-    for (const name of ["constructor", "prototype"])
+    for (const name of ["constructor", "prototype"]) {
       expect(performanceContractValidationError(contract({ ...uploads, name }))).toContain(
         "reserved",
       );
+    }
     const declared = contract(uploads);
     declared.operations[0]!.dimensions = { constructor: {} } as never;
     expect(performanceContractValidationError(declared)).toBeDefined();
@@ -132,10 +137,11 @@ describe("prototype-sensitive names", () => {
 
 describe("operation metric notes", () => {
   test("notes must be a non-empty string like the schema requires", () => {
-    for (const notes of [0, "", "  ", null])
+    for (const notes of [0, "", "  ", null]) {
       expect(performanceContractValidationError(contract({ ...uploads, notes }))).toContain(
         "notes must be a non-empty string",
       );
+    }
     expect(
       performanceContractValidationError(contract({ ...uploads, notes: "counted per frame" })),
     ).toBeUndefined();
@@ -243,7 +249,7 @@ describe("applicability validates every existing contract", () => {
     ["a malformed v1 contract", { schemaVersion: 1, suite: "fixture/work" }],
     ["an unsupported contract version", { schemaVersion: 3, suite: "fixture/work", scenarios }],
     ["invalid JSON", "{ not json"],
-  ] as const)
+  ] as const) {
     test(`${name} is reported as performance-contract-invalid`, () => {
       const root = fixture(declared, { ".coding-tooling.json": config });
       const report = performanceApplicability(root, { available: () => true });
@@ -252,6 +258,7 @@ describe("applicability validates every existing contract", () => {
         "performance-contract-invalid",
       );
     });
+  }
 
   test("a valid v1 contract stays clean and not applicable", () => {
     const root = fixture(

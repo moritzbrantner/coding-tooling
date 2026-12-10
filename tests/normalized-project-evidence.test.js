@@ -1,16 +1,15 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { describe, expect, test } from "bun:test";
-
-import { collectLocalProjectManifestEvidence } from "../src/normalized-evidence.ts";
+import { analyzeSnapshot } from "../site/preflight.js";
 import {
   collectGithubProjectManifestEvidence,
   createProjectManifestEvidence,
   projectManifestSemantics,
 } from "../site/project-evidence.js";
-import { analyzeSnapshot } from "../site/preflight.js";
+import { collectLocalProjectManifestEvidence } from "../src/normalized-evidence.ts";
 
 function write(path, content = "\n") {
   mkdirSync(dirname(path), { recursive: true });

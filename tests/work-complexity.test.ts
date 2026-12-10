@@ -32,7 +32,9 @@ import { workComplexityEvidence } from "../src/work-complexity.ts";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 type Sample = { dimensions: Record<string, number>; metrics: Record<string, number> };

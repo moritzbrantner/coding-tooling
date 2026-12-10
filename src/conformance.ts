@@ -69,14 +69,20 @@ function sortFindings(findings: ConformanceFinding[]): ConformanceFinding[] {
 
 function reportStatus(findings: ConformanceFinding[]): ResultStatus {
   const blocking = findings.filter((finding) => finding.severity === "error");
-  if (blocking.some((finding) => finding.status === "failed")) return "failed";
-  if (blocking.some((finding) => finding.status === "unavailable")) return "unavailable";
+  if (blocking.some((finding) => finding.status === "failed")) {
+    return "failed";
+  }
+  if (blocking.some((finding) => finding.status === "unavailable")) {
+    return "unavailable";
+  }
   return "passed";
 }
 
 function selectedModules(root: string): string[] {
   const value = readJson<ConsumerManifest>(join(root, "conventions.json"));
-  if (!Array.isArray(value?.modules)) return [];
+  if (!Array.isArray(value?.modules)) {
+    return [];
+  }
   return value.modules.filter((module): module is string => typeof module === "string").sort();
 }
 
@@ -154,7 +160,9 @@ export function conformanceReport(
     for (const tier of tiers) {
       try {
         const plan = planChecks({ root, tier, configPath });
-        for (const check of plan.checks) plannedCommands.add(check.command[0]);
+        for (const check of plan.checks) {
+          plannedCommands.add(check.command[0]);
+        }
         for (const missing of plan.missing) {
           findings.push({
             code: missing.optional ? "optional-capability-unavailable" : "capability-unavailable",
@@ -185,7 +193,9 @@ export function conformanceReport(
     .sort()
     .map((name) => ({ name, status: commandAvailable(name) ? "passed" : "unavailable" }));
   for (const tool of tools) {
-    if (tool.status === "passed") continue;
+    if (tool.status === "passed") {
+      continue;
+    }
     findings.push({
       code: "tool-unavailable",
       status: "unavailable",
@@ -218,7 +228,9 @@ export function conformanceReport(
       command: result.command,
     }));
     for (const result of enforcement.results) {
-      if (result.status === "passed") continue;
+      if (result.status === "passed") {
+        continue;
+      }
       findings.push({
         code:
           result.status === "unavailable"

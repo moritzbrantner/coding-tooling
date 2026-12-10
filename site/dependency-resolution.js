@@ -58,9 +58,13 @@ function probeLines(probeValue) {
     );
   } else {
     const specs = list(probe.specs).filter((value) => typeof value === "string");
-    if (specs.length > 0) lines.push(`Requested: ${specs.join(", ")}`);
+    if (specs.length > 0) {
+      lines.push(`Requested: ${specs.join(", ")}`);
+    }
   }
-  if (text(probe.reason)) lines.push(`Reason: ${probe.reason}`);
+  if (text(probe.reason)) {
+    lines.push(`Reason: ${probe.reason}`);
+  }
   for (const detail of list(probe.details)
     .filter((value) => typeof value === "string")
     .slice(0, 4)) {
@@ -73,14 +77,18 @@ function repositoryLines(repositoryStateValue) {
   const repositoryState = record(repositoryStateValue);
   const lines = [`State: ${text(repositoryState.status) || "unavailable"}`];
   const lockfiles = list(repositoryState.lockfiles).filter((value) => typeof value === "string");
-  if (lockfiles.length > 0) lines.push(`Lockfiles: ${lockfiles.join(", ")}`);
+  if (lockfiles.length > 0) {
+    lines.push(`Lockfiles: ${lockfiles.join(", ")}`);
+  }
   const declared = Object.entries(record(repositoryState.declaredVersions));
   if (declared.length > 0) {
     lines.push(
       `Declared locally: ${declared.map(([name, version]) => `${name}@${version}`).join(", ")}`,
     );
   }
-  if (text(repositoryState.proves)) lines.push(repositoryState.proves);
+  if (text(repositoryState.proves)) {
+    lines.push(repositoryState.proves);
+  }
   return lines;
 }
 
@@ -168,7 +176,9 @@ function renderText(value) {
 renderButton.addEventListener("click", () => renderText(jsonInput.value));
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
-  if (!file) return;
+  if (!file) {
+    return;
+  }
   const contents = await file.text();
   jsonInput.value = contents;
   renderText(contents);
