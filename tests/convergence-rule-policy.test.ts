@@ -43,7 +43,9 @@ function generator(
 }
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a composed generator keeps its own independently configurable rule", () => {

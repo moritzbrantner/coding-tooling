@@ -138,7 +138,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function managedPath(value: string): boolean {
-  if (!value || value.startsWith("/") || value.includes("\\")) return false;
+  if (!value || value.startsWith("/") || value.includes("\\")) {
+    return false;
+  }
   return value.split("/").every((segment) => segment && segment !== "." && segment !== "..");
 }
 
@@ -260,8 +262,9 @@ function parseDescriptor(path: string): GeneratorDescriptor {
   const inputNames = new Set(Object.keys(inputs));
 
   let target: GeneratorTarget;
-  if (value.target.kind === "root") target = { kind: "root" };
-  else if (
+  if (value.target.kind === "root") {
+    target = { kind: "root" };
+  } else if (
     value.target.kind === "concept" &&
     typeof value.target.concept === "string" &&
     generatorIdPattern.test(value.target.concept)
@@ -425,14 +428,19 @@ function parseDescriptor(path: string): GeneratorDescriptor {
 
 function conventionGenerators(root: string): LoadedGenerator[] {
   const modulesRoot = join(root, ".conventions", "modules");
-  if (!existsSync(modulesRoot)) return [];
+  if (!existsSync(modulesRoot)) {
+    return [];
+  }
   const result: LoadedGenerator[] = [];
   for (const path of walkFiles(modulesRoot, 16).sort()) {
-    if (!path.endsWith(`${sep}generator.json`) || !path.includes(`${sep}generators${sep}`))
+    if (!path.endsWith(`${sep}generator.json`) || !path.includes(`${sep}generators${sep}`)) {
       continue;
+    }
     const relativePath = relative(modulesRoot, path);
     const module = relativePath.split(sep)[0];
-    if (!module) continue;
+    if (!module) {
+      continue;
+    }
     result.push({
       descriptor: parseDescriptor(path),
       source: "convention",
@@ -446,15 +454,21 @@ function conventionGenerators(root: string): LoadedGenerator[] {
 
 function localGenerators(root: string): LoadedGenerator[] {
   const generatorsRoot = join(root, ".coding-tooling", "generators");
-  if (!existsSync(generatorsRoot)) return [];
+  if (!existsSync(generatorsRoot)) {
+    return [];
+  }
   const result: LoadedGenerator[] = [];
   for (const entry of readdirSync(generatorsRoot, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
-    if (!entry.isDirectory() || !generatorIdPattern.test(entry.name)) continue;
+    if (!entry.isDirectory() || !generatorIdPattern.test(entry.name)) {
+      continue;
+    }
     const directory = join(generatorsRoot, entry.name);
     const descriptorPath = join(directory, "generator.json");
-    if (!existsSync(descriptorPath) || !statSync(descriptorPath).isFile()) continue;
+    if (!existsSync(descriptorPath) || !statSync(descriptorPath).isFile()) {
+      continue;
+    }
     const realDirectory = realpathSync(directory);
     const realRoot = realpathSync(generatorsRoot);
     if (!withinRoot(realRoot, realDirectory)) {
@@ -499,7 +513,9 @@ function validateComposition(catalog: Map<string, LoadedGenerator>): void {
         `Generator composition cycle at ${id}`,
       );
     }
-    if (visited.has(id)) return;
+    if (visited.has(id)) {
+      return;
+    }
     const generator = catalog.get(id);
     if (!generator) {
       throw new GeneratorError("unknown-composed-generator", `Unknown composed generator: ${id}`);
@@ -517,7 +533,9 @@ function validateComposition(catalog: Map<string, LoadedGenerator>): void {
     visiting.delete(id);
     visited.add(id);
   };
-  for (const id of catalog.keys()) visit(id);
+  for (const id of catalog.keys()) {
+    visit(id);
+  }
 }
 
 function catalogEntry(root: string, generator: LoadedGenerator): GeneratorCatalogEntry {
@@ -544,7 +562,9 @@ function normalizeInput(
   raw: string | undefined,
 ): string | boolean | undefined {
   if (raw === undefined) {
-    if (descriptor.default !== undefined) return descriptor.default;
+    if (descriptor.default !== undefined) {
+      return descriptor.default;
+    }
     if (descriptor.required) {
       throw new GeneratorError(
         "missing-generator-input",
@@ -598,7 +618,9 @@ function resolveInputs(
   const result: Record<string, string | boolean> = {};
   for (const [name, input] of Object.entries(descriptor.inputs)) {
     const value = normalizeInput(descriptor.id, name, input, rawInputs[name]);
-    if (value !== undefined) result[name] = value;
+    if (value !== undefined) {
+      result[name] = value;
+    }
   }
   return result;
 }
@@ -612,20 +634,29 @@ function words(value: string): string[] {
 }
 
 function transform(value: string, kind: string | undefined): string {
-  if (!kind) return value;
+  if (!kind) {
+    return value;
+  }
   const parts = words(value);
-  if (kind === "kebab") return parts.join("-");
-  if (kind === "snake") return parts.join("_");
-  if (kind === "camel")
+  if (kind === "kebab") {
+    return parts.join("-");
+  }
+  if (kind === "snake") {
+    return parts.join("_");
+  }
+  if (kind === "camel") {
     return parts
       .map((part, index) =>
         index === 0 ? part : `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`,
       )
       .join("");
-  if (kind === "pascal")
+  }
+  if (kind === "pascal") {
     return parts.map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`).join("");
-  if (kind === "title")
+  }
+  if (kind === "title") {
     return parts.map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1)}`).join(" ");
+  }
   throw new GeneratorError("unsupported-template-expression", `Unsupported transform: ${kind}`);
 }
 
@@ -646,14 +677,24 @@ function render(value: string, inputs: Record<string, string | boolean>): string
 function targetCandidates(root: string, concept: string): string[] {
   const config = readJson<GeneratorConfig>(join(root, ".coding-tooling.json"));
   const configured = config?.generatorTargets?.[concept];
-  const values =
-    typeof configured === "string" ? [configured] : Array.isArray(configured) ? configured : [];
+  let values: string[];
+  if (typeof configured === "string") {
+    values = [configured];
+  } else if (Array.isArray(configured)) {
+    values = configured;
+  } else {
+    values = [];
+  }
   return values.map((candidate) => safePath(root, candidate, "invalid-generator-target"));
 }
 
 function resolveTarget(root: string, target: GeneratorTarget, explicitTarget?: string): string {
-  if (explicitTarget) return safePath(root, explicitTarget, "invalid-generator-target");
-  if (target.kind === "root") return resolve(root);
+  if (explicitTarget) {
+    return safePath(root, explicitTarget, "invalid-generator-target");
+  }
+  if (target.kind === "root") {
+    return resolve(root);
+  }
   const candidates = targetCandidates(root, target.concept);
   if (candidates.length !== 1) {
     throw new GeneratorError(
@@ -695,7 +736,9 @@ function uniquePrerequisites(values: GeneratorPrerequisite[]): GeneratorPrerequi
   const seen = new Set<string>();
   return values.filter((value) => {
     const key = JSON.stringify(value);
-    if (seen.has(key)) return false;
+    if (seen.has(key)) {
+      return false;
+    }
     seen.add(key);
     return true;
   });
@@ -715,7 +758,9 @@ export function planGenerator(
 ): GeneratorPlan {
   const catalog = discover(root);
   const generator = catalog.get(id);
-  if (!generator) throw new GeneratorError("unknown-generator", `Unknown generator: ${id}`);
+  if (!generator) {
+    throw new GeneratorError("unknown-generator", `Unknown generator: ${id}`);
+  }
   const topInputs = resolveInputs(generator.descriptor, rawInputs);
   const target = resolveTarget(root, generator.descriptor.target, explicitTarget);
   const operations: PlannedGeneratorOperation[] = [];
@@ -853,13 +898,17 @@ export function generatorCommand(
 ): ResultEnvelope<Record<string, unknown>> {
   const started = Date.now();
   try {
-    if (action === "list")
+    if (action === "list") {
       return envelope(started, "passed", { generators: generatorCatalog(root) });
-    if (!id)
+    }
+    if (!id) {
       throw new GeneratorError("generator-required", `Generator ID is required for ${action}`);
+    }
     if (action === "describe") {
       const entry = generatorCatalog(root).find((item) => item.id === id);
-      if (!entry) throw new GeneratorError("unknown-generator", `Unknown generator: ${id}`);
+      if (!entry) {
+        throw new GeneratorError("unknown-generator", `Unknown generator: ${id}`);
+      }
       return envelope(started, "passed", { generator: entry });
     }
     return envelope(started, "passed", {

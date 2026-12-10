@@ -1,5 +1,5 @@
 export function declaredMergeAuthorityEvidence(config) {
-  if (!config?.merge)
+  if (!config?.merge) {
     return {
       state: "unavailable",
       authority: null,
@@ -8,20 +8,24 @@ export function declaredMergeAuthorityEvidence(config) {
       source: null,
       observedEnforcement: "not-evaluated",
     };
+  }
 
   const merge = config.merge;
-  if (!merge || typeof merge !== "object" || Array.isArray(merge))
+  if (!merge || typeof merge !== "object" || Array.isArray(merge)) {
     return invalidDeclaration("merge-must-be-an-object");
-  if (!new Set(["hosted", "local"]).has(merge.authority))
+  }
+  if (!new Set(["hosted", "local"]).has(merge.authority)) {
     return invalidDeclaration("merge-authority-must-be-hosted-or-local");
+  }
 
   if (merge.authority === "hosted") {
     if (
       !Array.isArray(merge.requiredChecks) ||
       merge.requiredChecks.length === 0 ||
       merge.requiredChecks.some((check) => typeof check !== "string" || !check.trim())
-    )
+    ) {
       return invalidDeclaration("hosted-authority-requires-required-checks");
+    }
 
     return {
       state: "declared",
@@ -33,8 +37,9 @@ export function declaredMergeAuthorityEvidence(config) {
     };
   }
 
-  if (typeof merge.reason !== "string" || !merge.reason.trim())
+  if (typeof merge.reason !== "string" || !merge.reason.trim()) {
     return invalidDeclaration("local-authority-requires-reason");
+  }
   return {
     state: "declared",
     authority: "local",
@@ -46,34 +51,41 @@ export function declaredMergeAuthorityEvidence(config) {
 }
 
 export function mergeAuthorityConsistency(declaration, defaultBranchProtection) {
-  if (declaration?.state === "invalid")
+  if (declaration?.state === "invalid") {
     return consistency("invalid", declaration, defaultBranchProtection, {
       reason: "declared-merge-authority-invalid",
     });
-  if (declaration?.state !== "declared")
+  }
+  if (declaration?.state !== "declared") {
     return consistency("not-applicable", declaration, defaultBranchProtection, {
       reason: "merge-authority-not-declared",
     });
-  if (declaration.authority === "local")
+  }
+  if (declaration.authority === "local") {
     return consistency("not-applicable", declaration, defaultBranchProtection, {
       reason: "local-authority-does-not-depend-on-github-enforcement",
     });
-  if (defaultBranchProtection?.status !== "observed")
+  }
+  if (defaultBranchProtection?.status !== "observed") {
     return consistency("unavailable", declaration, defaultBranchProtection, {
       reason: defaultBranchProtection?.reason ?? "default-branch-protection-unavailable",
     });
-  if (!defaultBranchProtection.protected)
+  }
+  if (!defaultBranchProtection.protected) {
     return consistency("mismatch", declaration, defaultBranchProtection, {
       reason: "default-branch-unprotected",
       enforcedRequiredChecks: observedCheckNames(defaultBranchProtection),
       missingDeclaredChecks: declaration.requiredChecks,
     });
+  }
   const requiredStatus = defaultBranchProtection.requiredStatusChecks?.status;
   const unavailable = consistency("unavailable", declaration, defaultBranchProtection, {
     reason:
       defaultBranchProtection.requiredStatusChecks?.reason ?? "required-status-checks-unavailable",
   });
-  if (requiredStatus !== "observed" && requiredStatus !== "partial") return unavailable;
+  if (requiredStatus !== "observed" && requiredStatus !== "partial") {
+    return unavailable;
+  }
 
   const declared = declaration.requiredChecks;
   const enforced = observedCheckNames(defaultBranchProtection);
@@ -82,7 +94,9 @@ export function mergeAuthorityConsistency(declaration, defaultBranchProtection) 
   const missingDeclaredChecks = declared.filter((check) => !enforcedSet.has(check));
   // Partial evidence (an unreadable source such as branch rulesets) can still prove
   // alignment, but a missing check might be enforced by the unreadable source.
-  if (requiredStatus === "partial" && missingDeclaredChecks.length) return unavailable;
+  if (requiredStatus === "partial" && missingDeclaredChecks.length) {
+    return unavailable;
+  }
   const additionalEnforcedChecks = enforced.filter((check) => !declaredSet.has(check));
   return consistency(
     missingDeclaredChecks.length ? "mismatch" : "aligned",

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { analyzeProvider } from "./analysis.ts";
 import type { AnalysisDiagnostic } from "./analysis-model.ts";
+import { analyzeProvider } from "./analysis.ts";
 import {
   convergenceRuleModeForPlanning,
   scaffoldRuleId,
@@ -78,7 +78,9 @@ function branchToken(value: string): string {
 
 function uniqueCommands(commands: string[][]): string[][] {
   const byKey = new Map<string, string[]>();
-  for (const command of commands) byKey.set(JSON.stringify(command), command);
+  for (const command of commands) {
+    byKey.set(JSON.stringify(command), command);
+  }
   return [...byKey.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([, command]) => command);
@@ -133,13 +135,16 @@ function candidateFor(
     allScaffoldable &&
     convergenceRules.every((rule) => rule.mode === "apply");
   const nonInfo = ordered.some((finding) => finding.severity !== "info");
-  const kind: RemediationCandidateKind = automaticScaffoldable
-    ? "deterministic-scaffold"
-    : suppressionPolicyMatches.length > 0
-      ? "review"
-      : nonInfo
-        ? "implementation"
-        : "review";
+  let kind: RemediationCandidateKind;
+  if (automaticScaffoldable) {
+    kind = "deterministic-scaffold";
+  } else if (suppressionPolicyMatches.length > 0) {
+    kind = "review";
+  } else if (nonInfo) {
+    kind = "implementation";
+  } else {
+    kind = "review";
+  }
   const priority =
     Math.min(
       ...ordered.map(
@@ -220,7 +225,9 @@ type MobileDiagnosticMetadata = {
 function mobileScenarioId(diagnostic: AnalysisDiagnostic): string | undefined {
   const metadata = diagnostic.metadata as MobileDiagnosticMetadata | undefined;
   const context = metadata?.context;
-  if (typeof context !== "object" || context === null || Array.isArray(context)) return undefined;
+  if (typeof context !== "object" || context === null || Array.isArray(context)) {
+    return undefined;
+  }
   const scenarioId = (context as Record<string, unknown>).scenarioId;
   return typeof scenarioId === "string" && scenarioId.length > 0 ? scenarioId : undefined;
 }
@@ -232,9 +239,13 @@ function mobileCategory(diagnostic: AnalysisDiagnostic): string | undefined {
 
 function mobileEvidencePaths(diagnostic: AnalysisDiagnostic): string[] {
   const metadata = diagnostic.metadata as MobileDiagnosticMetadata | undefined;
-  if (!Array.isArray(metadata?.evidence)) return [];
+  if (!Array.isArray(metadata?.evidence)) {
+    return [];
+  }
   return metadata.evidence.flatMap((value) => {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return [];
+    }
     const evidence = value as Record<string, unknown>;
     if (
       (evidence.kind !== "artifact" && evidence.kind !== "screenshot") ||
@@ -249,7 +260,9 @@ function mobileEvidencePaths(diagnostic: AnalysisDiagnostic): string[] {
 
 function mobileAnalysisCandidates(root: string): RemediationCandidate[] {
   const provider = analyzeProvider(root, "mobile-analysis");
-  if (!provider || provider.status !== "applied" || provider.diagnostics.length === 0) return [];
+  if (!provider || provider.status !== "applied" || provider.diagnostics.length === 0) {
+    return [];
+  }
 
   const bySubject = new Map<string, AnalysisDiagnostic[]>();
   for (const diagnostic of provider.diagnostics) {

@@ -36,9 +36,23 @@ function unwrap(node: ts.Expression): ts.Expression {
     ts.isAsExpression(node) ||
     ts.isNonNullExpression(node) ||
     ts.isSatisfiesExpression(node)
-  )
+  ) {
     node = node.expression;
+  }
   return node;
+}
+
+function scriptKind(path: string): ts.ScriptKind {
+  if (path.endsWith(".jsx")) {
+    return ts.ScriptKind.JSX;
+  }
+  if (path.endsWith(".tsx")) {
+    return ts.ScriptKind.TSX;
+  }
+  if (/\.[cm]?js$/.test(path)) {
+    return ts.ScriptKind.JS;
+  }
+  return ts.ScriptKind.TS;
 }
 
 /** Syntax evidence only: imported React bindings and same-file, directly invoked callbacks. */
@@ -46,19 +60,7 @@ export function analyzeReactUpdateBoundaries(
   path: string,
   content: string,
 ): ReactUpdateBoundaryFinding[] {
-  const file = ts.createSourceFile(
-    path,
-    content,
-    ts.ScriptTarget.Latest,
-    true,
-    path.endsWith(".jsx")
-      ? ts.ScriptKind.JSX
-      : path.endsWith(".tsx")
-        ? ts.ScriptKind.TSX
-        : /\.[cm]?js$/.test(path)
-          ? ts.ScriptKind.JS
-          : ts.ScriptKind.TS,
-  );
+  const file = ts.createSourceFile(path, content, ts.ScriptTarget.Latest, true, scriptKind(path));
   if (
     !file.statements.some(
       (node) =>
@@ -66,8 +68,9 @@ export function analyzeReactUpdateBoundaries(
         ts.isStringLiteral(node.moduleSpecifier) &&
         node.moduleSpecifier.text === "react",
     )
-  )
+  ) {
     return [];
+  }
   const program = ts.createProgram(
     [path],
     { noLib: true, noResolve: true, allowJs: true },
@@ -96,7 +99,9 @@ export function analyzeReactUpdateBoundaries(
 
   function reactCall(node: ts.Expression, name: string): boolean {
     node = unwrap(node);
-    if (ts.isIdentifier(node)) return imports.get(symbol(node)!) === name;
+    if (ts.isIdentifier(node)) {
+      return imports.get(symbol(node)!) === name;
+    }
     return (
       ts.isPropertyAccessExpression(node) &&
       node.name.text === name &&
@@ -105,15 +110,27 @@ export function analyzeReactUpdateBoundaries(
     );
   }
   function callback(node: ts.Expression | undefined): Callback | undefined {
-    if (!node) return undefined;
+    if (!node) {
+      return undefined;
+    }
     node = unwrap(node);
-    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return node;
-    if (!ts.isIdentifier(node)) return undefined;
-    if (mutated.has(symbol(node)!)) return undefined;
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+      return node;
+    }
+    if (!ts.isIdentifier(node)) {
+      return undefined;
+    }
+    if (mutated.has(symbol(node)!)) {
+      return undefined;
+    }
     const declarations = symbol(node)?.declarations;
-    if (declarations?.length !== 1) return undefined;
+    if (declarations?.length !== 1) {
+      return undefined;
+    }
     const declaration = declarations[0]!;
-    if (ts.isFunctionDeclaration(declaration)) return declaration;
+    if (ts.isFunctionDeclaration(declaration)) {
+      return declaration;
+    }
     if (
       ts.isVariableDeclaration(declaration) &&
       declaration.initializer &&
@@ -121,7 +138,9 @@ export function analyzeReactUpdateBoundaries(
       declaration.parent.flags & ts.NodeFlags.Const
     ) {
       const value = unwrap(declaration.initializer);
-      if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) return value;
+      if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+        return value;
+      }
     }
     return undefined;
   }
@@ -133,7 +152,9 @@ export function analyzeReactUpdateBoundaries(
     recommendation: string,
   ): void {
     const key = `${kind}:${node.getStart(file)}`;
-    if (seen.has(key)) return;
+    if (seen.has(key)) {
+      return;
+    }
     seen.add(key);
     const start = file.getLineAndCharacterOfPosition(node.getStart(file));
     const end = file.getLineAndCharacterOfPosition(node.getEnd());
@@ -157,33 +178,47 @@ export function analyzeReactUpdateBoundaries(
       !ts.isStringLiteral(statement.moduleSpecifier) ||
       statement.moduleSpecifier.text !== "react" ||
       statement.importClause?.isTypeOnly
-    )
+    ) {
       continue;
+    }
     const clause = statement.importClause;
-    if (clause?.name) namespaces.add(symbol(clause.name)!);
+    if (clause?.name) {
+      namespaces.add(symbol(clause.name)!);
+    }
     const bindings = clause?.namedBindings;
-    if (bindings && ts.isNamespaceImport(bindings)) namespaces.add(symbol(bindings.name)!);
+    if (bindings && ts.isNamespaceImport(bindings)) {
+      namespaces.add(symbol(bindings.name)!);
+    }
     if (bindings && ts.isNamedImports(bindings)) {
       for (const binding of bindings.elements) {
-        if (!binding.isTypeOnly)
+        if (!binding.isTypeOnly) {
           imports.set(symbol(binding.name)!, binding.propertyName?.text ?? binding.name.text);
+        }
       }
     }
   }
-  if (imports.size === 0 && namespaces.size === 0) return [];
+  if (imports.size === 0 && namespaces.size === 0) {
+    return [];
+  }
 
   walk(file, (node) => {
-    if (!ts.isVariableDeclaration(node) || !node.initializer) return;
+    if (!ts.isVariableDeclaration(node) || !node.initializer) {
+      return;
+    }
     const initializer = unwrap(node.initializer);
-    if (!ts.isCallExpression(initializer)) return;
-    if (reactCall(initializer.expression, "createContext") && ts.isIdentifier(node.name))
+    if (!ts.isCallExpression(initializer)) {
+      return;
+    }
+    if (reactCall(initializer.expression, "createContext") && ts.isIdentifier(node.name)) {
       contexts.add(symbol(node.name)!);
+    }
     if (
       !reactCall(initializer.expression, "useState") ||
       !ts.isArrayBindingPattern(node.name) ||
       node.name.elements.length !== 2
-    )
+    ) {
       return;
+    }
     const [value, setter] = node.name.elements;
     if (
       value &&
@@ -207,8 +242,9 @@ export function analyzeReactUpdateBoundaries(
       node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
       node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
       ts.isIdentifier(node.left)
-    )
+    ) {
       mutated.add(symbol(node.left)!);
+    }
   });
 
   function inspectFrame(fn: Callback, visited: Set<Callback>, depth: number): void {
@@ -217,11 +253,14 @@ export function analyzeReactUpdateBoundaries(
       visited.has(fn) ||
       depth > 8 ||
       fn.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.AsyncKeyword)
-    )
+    ) {
       return;
+    }
     visited.add(fn);
     const visit = (node: ts.Node): void => {
-      if (ts.isFunctionLike(node)) return;
+      if (ts.isFunctionLike(node)) {
+        return;
+      }
       if (ts.isCallExpression(node)) {
         const callee = unwrap(node.expression);
         const state = ts.isIdentifier(callee)
@@ -229,7 +268,7 @@ export function analyzeReactUpdateBoundaries(
               (candidate) => candidate.setter === symbol(callee) && !mutated.has(candidate.setter),
             )
           : undefined;
-        if (state)
+        if (state) {
           add(
             "animation-frame-state",
             node,
@@ -237,8 +276,11 @@ export function analyzeReactUpdateBoundaries(
             `Animation-frame callback directly publishes React state through ${callee.getText(file)}.`,
             "Use renderer refs/frame callbacks or publish React UI state at a bounded cadence; explicitly suppress this finding when React-rendered UI must update every frame.",
           );
+        }
         const local = callback(callee);
-        if (local) inspectFrame(local, visited, depth + 1);
+        if (local) {
+          inspectFrame(local, visited, depth + 1);
+        }
       }
       node.forEachChild(visit);
     };
@@ -246,8 +288,9 @@ export function analyzeReactUpdateBoundaries(
   }
   function isFrameCall(node: ts.CallExpression): boolean {
     const callee = unwrap(node.expression);
-    if (ts.isIdentifier(callee) && callee.text === "requestAnimationFrame")
+    if (ts.isIdentifier(callee) && callee.text === "requestAnimationFrame") {
       return !symbol(callee)?.declarations?.length;
+    }
     return (
       ts.isPropertyAccessExpression(callee) &&
       callee.name.text === "requestAnimationFrame" &&
@@ -259,24 +302,38 @@ export function analyzeReactUpdateBoundaries(
   function isReactValue(value: ts.Expression, effect: Callback): boolean {
     let root = value;
     if (ts.isPropertyAccessExpression(root)) {
-      if (!ts.isIdentifier(root.expression) || root.name.text === "current") return false;
+      if (!ts.isIdentifier(root.expression) || root.name.text === "current") {
+        return false;
+      }
       root = root.expression;
     }
-    if (!ts.isIdentifier(root)) return false;
-    if (root === value && states.some((state) => state.value === symbol(root))) return true;
+    if (!ts.isIdentifier(root)) {
+      return false;
+    }
+    if (root === value && states.some((state) => state.value === symbol(root))) {
+      return true;
+    }
     let owner: ts.Node | undefined = effect.parent;
-    while (owner && !ts.isFunctionLike(owner)) owner = owner.parent;
-    if (!owner || !ts.isFunctionLike(owner)) return false;
+    while (owner && !ts.isFunctionLike(owner)) {
+      owner = owner.parent;
+    }
+    if (!owner || !ts.isFunctionLike(owner)) {
+      return false;
+    }
     return owner.parameters.some((parameter) => {
       if (ts.isObjectBindingPattern(parameter.name)) {
         // A field on a destructured prop can belong to a DOM node, media element, or store.
-        if (root !== value) return false;
+        if (root !== value) {
+          return false;
+        }
       } else if (!ts.isIdentifier(parameter.name) || parameter.name.text !== "props") {
         return false;
       }
       let matches = false;
       walk(parameter.name, (node) => {
-        if (ts.isIdentifier(node) && symbol(node) === symbol(root)) matches = true;
+        if (ts.isIdentifier(node) && symbol(node) === symbol(root)) {
+          matches = true;
+        }
       });
       return matches;
     });
@@ -284,20 +341,26 @@ export function analyzeReactUpdateBoundaries(
   function inspectEffect(node: ts.CallExpression): void {
     const fn = callback(node.arguments[0]);
     const dependencies = node.arguments[1];
-    if (!fn?.body || !dependencies || !ts.isArrayLiteralExpression(dependencies)) return;
+    if (!fn?.body || !dependencies || !ts.isArrayLiteralExpression(dependencies)) {
+      return;
+    }
     const body = fn.body;
-    const expression = ts.isBlock(body)
-      ? body.statements.length === 1 && ts.isExpressionStatement(body.statements[0]!)
-        ? body.statements[0]!.expression
-        : undefined
-      : body;
+    let expression: ts.Expression | undefined;
+    if (!ts.isBlock(body)) {
+      expression = body;
+    } else if (body.statements.length === 1 && ts.isExpressionStatement(body.statements[0]!)) {
+      expression = body.statements[0]!.expression;
+    } else {
+      expression = undefined;
+    }
     if (
       !expression ||
       !ts.isCallExpression(expression) ||
       !ts.isIdentifier(expression.expression) ||
       expression.arguments.length !== 1
-    )
+    ) {
       return;
+    }
     const state = states.find(
       (candidate) =>
         candidate.setter === symbol(expression.expression) && !mutated.has(candidate.setter),
@@ -308,8 +371,9 @@ export function analyzeReactUpdateBoundaries(
       !isReactValue(value, fn) ||
       dependencies.elements.length !== 1 ||
       dependencies.elements[0]!.getText(file) !== value.getText(file)
-    )
+    ) {
       return;
+    }
     add(
       "effect-mirrored-state",
       expression,
@@ -322,7 +386,9 @@ export function analyzeReactUpdateBoundaries(
     const tag = node.tagName;
     const context =
       ts.isPropertyAccessExpression(tag) && tag.name.text === "Provider" ? tag.expression : tag;
-    if (!ts.isIdentifier(context) || !contexts.has(symbol(context)!)) return;
+    if (!ts.isIdentifier(context) || !contexts.has(symbol(context)!)) {
+      return;
+    }
     const attribute = node.attributes.properties.find(
       (property) => ts.isJsxAttribute(property) && property.name.getText(file) === "value",
     );
@@ -332,8 +398,9 @@ export function analyzeReactUpdateBoundaries(
       !attribute.initializer ||
       !ts.isJsxExpression(attribute.initializer) ||
       !attribute.initializer.expression
-    )
+    ) {
       return;
+    }
     let value = unwrap(attribute.initializer.expression);
     if (ts.isIdentifier(value)) {
       const declaration = symbol(value)?.valueDeclaration;
@@ -343,32 +410,36 @@ export function analyzeReactUpdateBoundaries(
         !declaration.initializer ||
         !ts.isVariableDeclarationList(declaration.parent) ||
         !(declaration.parent.flags & ts.NodeFlags.Const)
-      )
+      ) {
         return;
+      }
       value = unwrap(declaration.initializer);
     }
-    if (!ts.isObjectLiteralExpression(value) || value.properties.some(ts.isSpreadAssignment))
+    if (!ts.isObjectLiteralExpression(value) || value.properties.some(ts.isSpreadAssignment)) {
       return;
-    const values = value.properties.flatMap((property) =>
-      ts.isShorthandPropertyAssignment(property)
-        ? [checker.getShorthandAssignmentValueSymbol(property)]
-        : ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)
-          ? [symbol(property.initializer)]
-          : [],
-    );
+    }
+    const values = value.properties.flatMap((property) => {
+      if (ts.isShorthandPropertyAssignment(property)) {
+        return [checker.getShorthandAssignmentValueSymbol(property)];
+      }
+      return ts.isPropertyAssignment(property) && ts.isIdentifier(property.initializer)
+        ? [symbol(property.initializer)]
+        : [];
+    });
     for (const state of states) {
       const tokens = state.name.replace(/([a-z])([A-Z])/g, "$1_$2");
       if (
         !/(?:^|_)(?:hover|pointer|frame|tick)(?:_|$)/i.test(tokens) ||
         !values.includes(state.value) ||
         !values.includes(state.setter)
-      )
+      ) {
         continue;
+      }
       const capability = value.properties.some((property) => {
         const name = property.name?.getText(file) ?? "";
         return /service|client|api|repository|commands|capabilities/i.test(name);
       });
-      if (capability)
+      if (capability) {
         add(
           "broad-context-update-risk",
           attribute,
@@ -376,6 +447,7 @@ export function analyzeReactUpdateBoundaries(
           `Provider combines potentially frequent ${state.name} state and its setter with unrelated services or capabilities.`,
           "Review consumer update boundaries and split context by update frequency where appropriate; naming alone does not establish actual runtime frequency.",
         );
+      }
     }
   }
 
@@ -383,12 +455,20 @@ export function analyzeReactUpdateBoundaries(
     if (ts.isCallExpression(node)) {
       if (isFrameCall(node)) {
         const fn = callback(node.arguments[0]);
-        if (fn) inspectFrame(fn, new Set(), 0);
+        if (fn) {
+          inspectFrame(fn, new Set(), 0);
+        }
       }
-      if (reactCall(node.expression, "useEffect") || reactCall(node.expression, "useLayoutEffect"))
+      if (
+        reactCall(node.expression, "useEffect") ||
+        reactCall(node.expression, "useLayoutEffect")
+      ) {
         inspectEffect(node);
+      }
     }
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) inspectProvider(node);
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      inspectProvider(node);
+    }
   });
   // oxlint-disable-next-line unicorn/no-array-sort -- Repository compiler lib targets ES2022; result is locally owned.
   return result.sort(

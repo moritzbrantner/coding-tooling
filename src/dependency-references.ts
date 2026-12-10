@@ -41,8 +41,9 @@ function readText(path: string): string {
 }
 
 function packageRoot(specifier: string): string | undefined {
-  if (specifier.startsWith(".") || specifier.startsWith("/") || specifier.includes(":"))
+  if (specifier.startsWith(".") || specifier.startsWith("/") || specifier.includes(":")) {
     return undefined;
+  }
   const parts = specifier.replace(/^~/, "").split("/");
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
@@ -51,8 +52,9 @@ function byDeclaration(
   dependencies: readonly DeclaredDependency[],
 ): Map<string, DeclaredDependency[]> {
   const groups = new Map<string, DeclaredDependency[]>();
-  for (const dependency of dependencies)
+  for (const dependency of dependencies) {
     groups.set(dependency.declaration, [...(groups.get(dependency.declaration) ?? []), dependency]);
+  }
   return groups;
 }
 
@@ -90,13 +92,17 @@ function installedManifest(root: string, scope: string, name: string): Installed
         return {};
       }
     }
-    if (directory === root || directory === dirname(directory)) return {};
+    if (directory === root || directory === dirname(directory)) {
+      return {};
+    }
   }
 }
 
 function binNames(manifest: InstalledManifest, name: string): string[] {
   const names = [name.split("/").at(-1)!];
-  if (typeof manifest.bin === "object" && manifest.bin) names.push(...Object.keys(manifest.bin));
+  if (typeof manifest.bin === "object" && manifest.bin) {
+    names.push(...Object.keys(manifest.bin));
+  }
   return names;
 }
 
@@ -115,10 +121,14 @@ function javascriptCandidates(
       if (javascriptSourceExtensions.has(extname(file))) {
         for (const match of readText(file).matchAll(specifierPattern)) {
           const name = packageRoot(match[1]!);
-          if (name) imported.add(name);
+          if (name) {
+            imported.add(name);
+          }
         }
       }
-      if (isConfigText(file)) texts.push(readText(file));
+      if (isConfigText(file)) {
+        texts.push(readText(file));
+      }
     }
     // The manifest's own non-dependency fields (scripts, prettier, eslintConfig, ...) count too.
     const manifest = JSON.parse(readText(join(root, declaration))) as Record<string, unknown>;
@@ -127,8 +137,9 @@ function javascriptCandidates(
       "devDependencies",
       "optionalDependencies",
       "peerDependencies",
-    ])
+    ]) {
       delete manifest[section];
+    }
     texts.push(JSON.stringify(manifest));
     const text = texts.join("\n");
     const installed = new Map(
@@ -150,9 +161,15 @@ function javascriptCandidates(
 
     for (const dependency of declared) {
       // Peer and ambient type packages are consumed implicitly.
-      if (dependency.kind === "peer" || dependency.name.startsWith("@types/")) continue;
-      if (imported.has(dependency.name) || requiredPeers.has(dependency.name)) continue;
-      if (dependency.name === "typescript" && typescriptProject) continue;
+      if (dependency.kind === "peer" || dependency.name.startsWith("@types/")) {
+        continue;
+      }
+      if (imported.has(dependency.name) || requiredPeers.has(dependency.name)) {
+        continue;
+      }
+      if (dependency.name === "typescript" && typescriptProject) {
+        continue;
+      }
       const tokens = [
         dependency.name,
         ...binNames(installed.get(dependency.name) ?? {}, dependency.name),
@@ -162,7 +179,9 @@ function javascriptCandidates(
           text,
         ),
       );
-      if (!named) candidates.push(candidate(component, dependency));
+      if (!named) {
+        candidates.push(candidate(component, dependency));
+      }
     }
   }
   return candidates;
@@ -185,7 +204,9 @@ function rustCandidates(
       const pattern = new RegExp(
         `\\b${identifier}\\s*::|\\bextern\\s+crate\\s+${identifier}\\b|\\buse\\s+${identifier}\\b`,
       );
-      if (!pattern.test(source)) candidates.push(candidate(component, dependency));
+      if (!pattern.test(source)) {
+        candidates.push(candidate(component, dependency));
+      }
     }
   }
   return candidates;
@@ -200,9 +221,11 @@ export function unusedDependencyCandidates(
   root: string,
   component: { id: string; ecosystem: string; dependencies: readonly DeclaredDependency[] },
 ): UnusedDependencyCandidate[] {
-  if (component.ecosystem === "javascript")
+  if (component.ecosystem === "javascript") {
     return javascriptCandidates(root, component.id, component.dependencies);
-  if (component.ecosystem === "rust")
+  }
+  if (component.ecosystem === "rust") {
     return rustCandidates(root, component.id, component.dependencies);
+  }
   return [];
 }

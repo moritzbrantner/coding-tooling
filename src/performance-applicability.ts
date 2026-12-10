@@ -99,8 +99,9 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function keys(value: Record<string, unknown>, allowed: string[]): void {
-  if (Object.keys(value).some((key) => !allowed.includes(key)))
+  if (Object.keys(value).some((key) => !allowed.includes(key))) {
     throw new Error("Unknown performance applicability field.");
+  }
 }
 function text(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -119,15 +120,19 @@ function hash(bytes: string | Buffer): string {
 }
 function declarations(root: string): { values: Declaration[]; sha256: string | null } {
   const file = join(root, ".performance/applicability.json");
-  if (!existsSync(file)) return { values: [], sha256: null };
+  if (!existsSync(file)) {
+    return { values: [], sha256: null };
+  }
   const bytes = readFileSync(file);
   const parsed: unknown = JSON.parse(bytes.toString());
-  if (!record(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.components))
+  if (!record(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.components)) {
     throw new Error("performance applicability must declare schemaVersion 1 and components");
+  }
   keys(parsed, ["schemaVersion", "components"]);
   const values = parsed.components.map((value: unknown): Declaration => {
-    if (!record(value) || !text(value.component))
+    if (!record(value) || !text(value.component)) {
       throw new Error("performance component selector must be non-empty");
+    }
     keys(value, ["component", "roles", "scenarios", "notApplicable"]);
     const selectedRoles: unknown = value.roles ?? [];
     const selectedScenarios: unknown = value.scenarios ?? [];
@@ -137,8 +142,9 @@ function declarations(root: string): { values: Declaration[]; sha256: string | n
       !selectedRoles.every(role) ||
       !Array.isArray(selectedScenarios) ||
       !Array.isArray(exceptions)
-    )
+    ) {
       throw new Error("performance roles/scenarios/notApplicable must be supported arrays");
+    }
     const scenarios = selectedScenarios.map((entry: unknown): Scenario => {
       if (
         !record(entry) ||
@@ -147,19 +153,22 @@ function declarations(root: string): { values: Declaration[]; sha256: string | n
         !text(entry.path) ||
         !texts(entry.tools) ||
         !texts(entry.platforms)
-      )
+      ) {
         throw new Error(
           "each performance scenario requires family, capability, path, tools and platforms",
         );
+      }
       keys(entry, ["family", "capability", "path", "tools", "platforms"]);
-      if (!familyCapabilities[entry.family].includes(entry.capability))
+      if (!familyCapabilities[entry.family].includes(entry.capability)) {
         throw new Error(`Unsupported capability ${entry.capability} for ${entry.family}.`);
+      }
       if (
         isAbsolute(entry.path) ||
         entry.path.includes("\\") ||
         entry.path.split("/").some((part) => !part || part === "." || part === "..")
-      )
+      ) {
         throw new Error("performance scenario paths must be portable repository-relative paths");
+      }
       return {
         family: entry.family,
         capability: entry.capability,
@@ -169,14 +178,16 @@ function declarations(root: string): { values: Declaration[]; sha256: string | n
       };
     });
     const notApplicable = exceptions.map((entry: unknown) => {
-      if (!record(entry) || !family(entry.family) || !text(entry.reason))
+      if (!record(entry) || !family(entry.family) || !text(entry.reason)) {
         throw new Error("non-applicability needs a supported family and a reason");
+      }
       keys(entry, ["family", "reason"]);
       return { family: entry.family, reason: entry.reason };
     });
     const selectedFamilies = [...scenarios, ...notApplicable].map((entry) => entry.family);
-    if (new Set(selectedFamilies).size !== selectedFamilies.length)
+    if (new Set(selectedFamilies).size !== selectedFamilies.length) {
       throw new Error("duplicate or conflicting performance family declarations");
+    }
     return {
       component: value.component,
       roles: [...new Set(selectedRoles)],
@@ -184,8 +195,9 @@ function declarations(root: string): { values: Declaration[]; sha256: string | n
       notApplicable,
     };
   });
-  if (new Set(values.map((value) => value.component)).size !== values.length)
+  if (new Set(values.map((value) => value.component)).size !== values.length) {
     throw new Error("duplicate performance component selectors");
+  }
   return { values, sha256: hash(bytes) };
 }
 function inferredRoles(root: string, component: Component): Role[] {
@@ -200,13 +212,15 @@ function inferredRoles(root: string, component: Component): Role[] {
           ...(record(cargo.dependencies) ? cargo.dependencies : {}),
           ...(record(workspace.dependencies) ? workspace.dependencies : {}),
         };
-        if (["axum", "actix-web", "warp", "rocket"].some((name) => name in dependencies))
+        if (["axum", "actix-web", "warp", "rocket"].some((name) => name in dependencies)) {
           result.add("service");
+        }
         if (
           (Array.isArray(cargo.bench) && cargo.bench.length) ||
           walkFiles(join(dirname(manifest), "benches"), 1).some((file) => file.endsWith(".rs"))
-        )
+        ) {
           result.add("rust-kernel");
+        }
       }
     }
   }
@@ -217,14 +231,16 @@ function inferredRoles(root: string, component: Component): Role[] {
         file.endsWith(".csproj") &&
         /Sdk\s*=\s*["']Microsoft\.NET\.Sdk\.Web["']/.test(readFileSync(file, "utf8")),
     )
-  )
+  ) {
     result.add("dotnet-service");
+  }
   if (component.technologies.includes("react")) {
     result.add("web");
     result.add("react-interaction");
   }
-  if (component.technologies.includes("vite") || component.technologies.includes("nextjs"))
+  if (component.technologies.includes("vite") || component.technologies.includes("nextjs")) {
     result.add("web");
+  }
   const manifest = join(root, component.path, "package.json");
   if (existsSync(manifest)) {
     const parsed: unknown = JSON.parse(readFileSync(manifest, "utf8"));
@@ -235,23 +251,26 @@ function inferredRoles(root: string, component: Component): Role[] {
       };
       if (
         ["express", "fastify", "hono", "koa", "@nestjs/core"].some((name) => name in dependencies)
-      )
+      ) {
         result.add("service");
+      }
       if ("expo" in dependencies || "react-native" in dependencies) {
         result.delete("web");
         result.delete("react-interaction");
         result.add("mobile");
       }
-      if (parsed.private !== true && (parsed.exports !== undefined || parsed.bin !== undefined))
+      if (parsed.private !== true && (parsed.exports !== undefined || parsed.bin !== undefined)) {
         result.add("distributable");
+      }
     }
   }
   // A repository's CI pipeline is a build-time workload owned by its root component.
   if (
     component.path === "." &&
     walkFiles(join(root, ".github", "workflows"), 0).some((file) => /\.ya?ml$/.test(file))
-  )
+  ) {
     result.add("ci-pipeline");
+  }
   if (readRepositoryMetadata(root).metadata?.kind === "service") {
     result.add(component.kind === "dotnet" ? "dotnet-service" : "service");
   }
@@ -263,7 +282,9 @@ function inferredRoles(root: string, component: Component): Role[] {
  */
 function declaresWorkOperations(root: string, diagnostics: Diagnostic[]): boolean {
   const file = join(root, performanceContractPath);
-  if (!existsSync(file)) return false;
+  if (!existsSync(file)) {
+    return false;
+  }
   try {
     // Validate every existing contract (any version) before reading its operations.
     return parsePerformanceContract(JSON.parse(readFileSync(file, "utf8"))).operations.some(
@@ -382,17 +403,20 @@ function observeFamily(
   const exception = declared?.notApplicable.find((value) => value.family === selected);
   const scenario = declared?.scenarios.find((value) => value.family === selected);
   const base = { family: selected, command: null, scenario: null, missingTools: [] };
-  if (exception) return { ...base, state: "not-applicable", reason: exception.reason };
-  if (!applicable.has(selected) && !scenario)
+  if (exception) {
+    return { ...base, state: "not-applicable", reason: exception.reason };
+  }
+  if (!applicable.has(selected) && !scenario) {
     return {
       ...base,
       state: "not-applicable",
       reason:
         "No matching repository shape or declared workload role; this is a structural applicability assessment.",
     };
+  }
   if (selected === "build-time") {
     const command = ["coding-tooling", "ci", "durations"];
-    if (!available("gh", root))
+    if (!available("gh", root)) {
       return {
         ...base,
         command,
@@ -400,6 +424,7 @@ function observeFamily(
         state: "unsupported-environment",
         reason: "The built-in `ci durations` collector reads workflow timings through gh.",
       };
+    }
     return {
       ...base,
       command,
@@ -408,19 +433,21 @@ function observeFamily(
         "The built-in `ci durations` collector reads GitHub Actions job and step timings; measurement has not run.",
     };
   }
-  if (!scenario)
+  if (!scenario) {
     return {
       ...base,
       state: "applicable-missing",
       reason:
         "Applicable shape/workload has no repository-owned representative scenario declaration.",
     };
-  if (selected === "work-complexity" && !applicable.has(selected))
+  }
+  if (selected === "work-complexity" && !applicable.has(selected)) {
     return {
       ...base,
       state: "applicable-missing",
       reason: "Declared work-complexity wiring has no operations in a schemaVersion 2 contract.",
     };
+  }
   const command = Object.entries(component.capabilities).find(
     ([name]) => name === scenario.capability,
   )?.[1];
@@ -435,8 +462,9 @@ function observeFamily(
       local === ".." ||
       local.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) ||
       !lstatSync(absolute).isFile()
-    )
+    ) {
       throw new Error("scenario is not a regular in-repository file");
+    }
     const bytes = readFileSync(absolute);
     scenarioHash = hash(bytes);
     evidence = scenarioEvidence(scenario.path, bytes);
@@ -457,27 +485,29 @@ function observeFamily(
     });
     return { ...base, state: "applicable-missing", reason: mismatch };
   }
-  if (!command || !scenarioHash || !evidence)
+  if (!command || !scenarioHash || !evidence) {
     return {
       ...base,
       state: "applicable-missing",
       reason: "Declared scenario lacks an available capability command or valid source file.",
     };
+  }
   const wired = {
     command,
     scenario: { path: scenario.path, sha256: scenarioHash, kind: evidence.kind, id: evidence.id },
   };
-  if (scenario.platforms.length && !scenario.platforms.includes(process.platform))
+  if (scenario.platforms.length && !scenario.platforms.includes(process.platform)) {
     return {
       ...base,
       ...wired,
       state: "unsupported-environment",
       reason: `Declared collector does not support ${process.platform}.`,
     };
+  }
   const missingTools = [...new Set([command[0]!, ...scenario.tools])].filter(
     (tool) => !available(tool, join(root, component.path)),
   );
-  if (missingTools.length)
+  if (missingTools.length) {
     return {
       ...base,
       ...wired,
@@ -485,6 +515,7 @@ function observeFamily(
       state: "unsupported-environment",
       reason: "Declared command/collector prerequisites are unavailable.",
     };
+  }
   return {
     ...base,
     ...wired,
@@ -527,28 +558,32 @@ export function performanceApplicability(
     const rootComponents = components.filter((value) => value.path === ".");
     const collectorRoots = rootComponents.filter((value) => value.capabilities["performance:work"]);
     const workRoots = new Set(collectorRoots.length ? collectorRoots : rootComponents);
-    if (!components.length)
+    if (!components.length) {
       diagnostics.push({
         code: "performance-components-unavailable",
         message: "No supported repository components were discovered; applicability is unresolved.",
       });
-    for (const declaration of declared.values)
+    }
+    for (const declaration of declared.values) {
       if (
         !components.some(
           (value) => value.path === declaration.component || value.name === declaration.component,
         )
-      )
+      ) {
         diagnostics.push({
           code: "performance-component-unresolved",
           message: `No component matches ${declaration.component}.`,
           path: ".performance/applicability.json",
         });
+      }
+    }
     data.components = components.map((component) => {
       const selected = declared.values.filter(
         (value) => value.component === component.path || value.component === component.name,
       );
-      if (selected.length > 1)
+      if (selected.length > 1) {
         throw new Error(`ambiguous performance declarations for ${component.name}`);
+      }
       const declaration = selected[0];
       const roleSet = new Set([
         ...inferredRoles(resolvedRoot, component),
@@ -556,7 +591,9 @@ export function performanceApplicability(
       ]);
       const selectedRoles = roles.filter((value) => roleSet.has(value));
       const applicable = new Set<Family>(selectedRoles.flatMap((value) => roleFamilies[value]));
-      if (workOperations && workRoots.has(component)) applicable.add("work-complexity");
+      if (workOperations && workRoots.has(component)) {
+        applicable.add("work-complexity");
+      }
       // A declaration selected by the shared "." path (not by this component's name) is matched to
       // every root component; its work-complexity wiring belongs to the collector roots only.
       const sharedRootWiring =
@@ -620,17 +657,22 @@ export function formatPerformanceApplicability(data: AuditData): string {
     const relevant = component.families.filter((result) => result.state !== "not-applicable");
     const width = Math.max(0, ...relevant.map((result) => result.family.length));
     for (const result of relevant) {
-      const detail = result.missingTools.length
-        ? `missing ${result.missingTools.join(", ")}`
-        : result.command
-          ? result.command.join(" ")
-          : result.reason;
+      let detail: string;
+      if (result.missingTools.length) {
+        detail = `missing ${result.missingTools.join(", ")}`;
+      } else if (result.command) {
+        detail = result.command.join(" ");
+      } else {
+        detail = result.reason;
+      }
       lines.push(`  ${result.family.padEnd(width)}  ${result.state.padEnd(23)}  ${detail}`);
     }
     const skipped = component.families
       .filter((result) => result.state === "not-applicable")
       .map((result) => result.family);
-    if (skipped.length) lines.push(`  not-applicable: ${skipped.join(", ")}`);
+    if (skipped.length) {
+      lines.push(`  not-applicable: ${skipped.join(", ")}`);
+    }
   }
   return lines.join("\n");
 }
@@ -647,7 +689,9 @@ export function fleetPerformanceApplicability(root: string): ResultEnvelope<{
   const diagnostics: Diagnostic[] = [];
   const entries: unknown[] = Array.isArray(graph.data.repositories) ? graph.data.repositories : [];
   for (const entry of entries) {
-    if (!record(entry) || !text(entry.root) || !text(entry.id)) continue;
+    if (!record(entry) || !text(entry.root) || !text(entry.id)) {
+      continue;
+    }
     if (
       record(entry.metadata) &&
       ["archived", "retiring"].includes(String(entry.metadata.status))
@@ -655,13 +699,14 @@ export function fleetPerformanceApplicability(root: string): ResultEnvelope<{
       excluded.push(entry.id);
       continue;
     }
-    if (!record(entry.metadata))
+    if (!record(entry.metadata)) {
       diagnostics.push({
         code: "performance-repository-metadata-unavailable",
         path: entry.root,
         message:
           "Maintained status is unresolved; the repository remains visible with conservative shape evidence.",
       });
+    }
     const report = performanceApplicability(entry.root);
     repositories.push({ id: entry.id, report });
     diagnostics.push(...report.diagnostics);

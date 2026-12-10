@@ -13,7 +13,9 @@ import { workComplexityEvidence } from "../src/work-complexity.ts";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 type Point = Record<string, number>;
@@ -204,7 +206,11 @@ describe("product bounds", () => {
   });
   test("per-dimension bounds on a grid hold the other dimension fixed", () => {
     const grid: Point[] = [];
-    for (const m of [4, 16, 64]) for (const n of [64, 512, 4096, 32768]) grid.push({ m, n });
+    for (const m of [4, 16, 64]) {
+      for (const n of [64, 512, 4096, 32768]) {
+        grid.push({ m, n });
+      }
+    }
     const growth = [
       { dimension: "m", bound: "linear" },
       { dimension: "n", bound: "logarithmic" },
@@ -231,10 +237,11 @@ describe("contract validation", () => {
       },
     ],
   ];
-  for (const [name, growth] of invalid)
+  for (const [name, growth] of invalid) {
     test(`refuses ${name}`, () => {
       const report = evaluate([{ n: 8 }, { n: 64 }], [growth], (p) => p.n!);
       expect(report.status).toBe("unavailable");
       expect(report.diagnostics[0]!.code).toBe("performance-contract-invalid");
     });
+  }
 });

@@ -81,14 +81,17 @@ describe("GitHub Pages test coverage observation", () => {
       now: new Date("2026-09-03T14:00:00.000Z"),
       fetchImpl: async (url) => {
         requests.push(url);
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === publishedUrl())
+        }
+        if (url === publishedUrl()) {
           return encodedFile(
             JSON.stringify(publishedSnapshot({ repository: "example/repo", revision })),
           );
-        if (url === "https://api.github.com/repos/example/repo/branches/main")
+        }
+        if (url === "https://api.github.com/repos/example/repo/branches/main") {
           return jsonResponse({ commit: { sha: revision } });
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -114,14 +117,17 @@ describe("GitHub Pages test coverage observation", () => {
   test("keeps stale published coverage visible instead of pretending it is current", async () => {
     const coverage = await testCoverageJson("example/repo", {
       fetchImpl: async (url) => {
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === publishedUrl())
+        }
+        if (url === publishedUrl()) {
           return encodedFile(
             JSON.stringify(publishedSnapshot({ repository: "example/repo", revision })),
           );
-        if (url === "https://api.github.com/repos/example/repo/branches/main")
+        }
+        if (url === "https://api.github.com/repos/example/repo/branches/main") {
           return jsonResponse({ commit: { sha: "2222222222222222222222222222222222222222" } });
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -136,15 +142,19 @@ describe("GitHub Pages test coverage observation", () => {
       now: new Date("2026-09-03T12:00:00.000Z"),
       fetchImpl: async (url) => {
         requests.push(url);
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === publishedUrl()) return jsonResponse({}, 404);
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === publishedUrl()) {
+          return jsonResponse({}, 404);
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({
             tree: [{ path: "coverage/coverage-summary.json", sha: "coverage", type: "blob" }],
             truncated: false,
           });
-        if (url === "https://api.github.com/repos/example/repo/git/blobs/coverage")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/blobs/coverage") {
           return encodedBlob(
             JSON.stringify({
               total: {
@@ -155,6 +165,7 @@ describe("GitHub Pages test coverage observation", () => {
               },
             }),
           );
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -176,18 +187,24 @@ describe("GitHub Pages test coverage observation", () => {
       ref: "feature",
       fetchImpl: async (url) => {
         requests.push(url);
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === "https://api.github.com/repos/example/repo/commits/feature")
+        }
+        if (url === "https://api.github.com/repos/example/repo/commits/feature") {
           return jsonResponse({ sha: revision });
-        if (url === publishedUrl()) return jsonResponse({}, 404);
-        if (url === `https://api.github.com/repos/example/repo/git/trees/${revision}?recursive=1`)
+        }
+        if (url === publishedUrl()) {
+          return jsonResponse({}, 404);
+        }
+        if (url === `https://api.github.com/repos/example/repo/git/trees/${revision}?recursive=1`) {
           return jsonResponse({
             tree: [{ path: "coverage/lcov.info", sha: "coverage", type: "blob" }],
             truncated: false,
           });
-        if (url === "https://api.github.com/repos/example/repo/git/blobs/coverage")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/blobs/coverage") {
           return encodedBlob(sampleLcov());
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -210,11 +227,15 @@ describe("GitHub Pages test coverage observation", () => {
   test("reports missing coverage as unavailable rather than zero", async () => {
     const coverage = await testCoverageJson("example/repo", {
       fetchImpl: async (url) => {
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === publishedUrl()) return jsonResponse({}, 404);
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === publishedUrl()) {
+          return jsonResponse({}, 404);
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({ tree: [], truncated: false });
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -227,9 +248,12 @@ describe("GitHub Pages test coverage observation", () => {
   test("marks a malformed published snapshot incomplete instead of falling through", async () => {
     const coverage = await testCoverageJson("example/repo", {
       fetchImpl: async (url) => {
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === publishedUrl()) return encodedFile("not json");
+        }
+        if (url === publishedUrl()) {
+          return encodedFile("not json");
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });
@@ -242,16 +266,21 @@ describe("GitHub Pages test coverage observation", () => {
   test("marks a discovered but unreadable committed coverage report incomplete", async () => {
     const coverage = await testCoverageJson("example/repo", {
       fetchImpl: async (url) => {
-        if (url === "https://api.github.com/repos/example/repo")
+        if (url === "https://api.github.com/repos/example/repo") {
           return jsonResponse(githubRepositoryMetadata());
-        if (url === publishedUrl()) return jsonResponse({}, 404);
-        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+        }
+        if (url === publishedUrl()) {
+          return jsonResponse({}, 404);
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
           return jsonResponse({
             tree: [{ path: "coverage/lcov.info", sha: "broken", type: "blob" }],
             truncated: false,
           });
-        if (url === "https://api.github.com/repos/example/repo/git/blobs/broken")
+        }
+        if (url === "https://api.github.com/repos/example/repo/git/blobs/broken") {
           return encodedBlob("not lcov");
+        }
         throw new Error(`Unexpected request: ${url}`);
       },
     });

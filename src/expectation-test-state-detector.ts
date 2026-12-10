@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
-import type { DetectorContext } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { DetectorContext } from "./expectation-package-context.ts";
 import { relativePosix } from "./shared.ts";
 
 type TestState = "focused" | "disabled";
@@ -121,7 +121,9 @@ function matches(content: string): Match[] {
       continue;
     }
     const todo = todoPattern.exec(line);
-    if (todo) result.push({ state: "disabled", api: `${todo[1]}.todo`, line: index + 1 });
+    if (todo) {
+      result.push({ state: "disabled", api: `${todo[1]}.todo`, line: index + 1 });
+    }
   }
   return result;
 }

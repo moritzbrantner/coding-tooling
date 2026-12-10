@@ -53,7 +53,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isManagedPath(path: string): boolean {
-  if (!path || path.startsWith("/") || path.includes("\\")) return false;
+  if (!path || path.startsWith("/") || path.includes("\\")) {
+    return false;
+  }
   return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
@@ -81,14 +83,20 @@ function stripComments(source: string): string {
       if (char === "*" && next === "/") {
         blockComment = false;
         index += 1;
-      } else if (char === "\n") result += "\n";
+      } else if (char === "\n") {
+        result += "\n";
+      }
       continue;
     }
     if (inString) {
       result += char;
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
       continue;
     }
     if (char === '"') {
@@ -119,9 +127,13 @@ function stripTrailingCommas(source: string): string {
     const char = source[index]!;
     if (inString) {
       result += char;
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') inString = false;
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
       continue;
     }
     if (char === '"') {
@@ -131,8 +143,12 @@ function stripTrailingCommas(source: string): string {
     }
     if (char === ",") {
       let cursor = index + 1;
-      while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
-      if (source[cursor] === "}" || source[cursor] === "]") continue;
+      while (cursor < source.length && /\s/.test(source[cursor]!)) {
+        cursor += 1;
+      }
+      if (source[cursor] === "}" || source[cursor] === "]") {
+        continue;
+      }
     }
     result += char;
   }
@@ -152,13 +168,17 @@ export function loadInstalledConventionConfigurations(
 ): InstalledConventionConfiguration[] {
   const installRoot = resolve(root, ".conventions");
   const manifestPath = resolve(root, configurationManifestPath);
-  if (!existsSync(manifestPath)) return [];
+  if (!existsSync(manifestPath)) {
+    return [];
+  }
   const value = readJson<unknown>(manifestPath);
   if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.configurations)) {
     throw new Error(`${configurationManifestPath} is invalid`);
   }
   return value.configurations.map((item) => {
-    if (!isRecord(item)) throw new Error(`${configurationManifestPath} contains invalid metadata`);
+    if (!isRecord(item)) {
+      throw new Error(`${configurationManifestPath} contains invalid metadata`);
+    }
     const module = item.module;
     const rule = item.rule;
     const path = item.path;
@@ -192,7 +212,9 @@ export function loadInstalledConventionConfigurations(
 }
 
 function equal(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
+  if (Object.is(left, right)) {
+    return true;
+  }
   if (Array.isArray(left) || Array.isArray(right)) {
     return (
       Array.isArray(left) &&
@@ -202,7 +224,9 @@ function equal(left: unknown, right: unknown): boolean {
     );
   }
   if (isRecord(left) || isRecord(right)) {
-    if (!isRecord(left) || !isRecord(right)) return false;
+    if (!isRecord(left) || !isRecord(right)) {
+      return false;
+    }
     const leftKeys = Object.keys(left);
     const rightKeys = Object.keys(right);
     return (
@@ -216,9 +240,15 @@ function equal(left: unknown, right: unknown): boolean {
 }
 
 function severity(value: unknown): number | undefined {
-  if (value === 0 || value === "off") return 0;
-  if (value === 1 || value === "warn" || value === "warning") return 1;
-  if (value === 2 || value === "error") return 2;
+  if (value === 0 || value === "off") {
+    return 0;
+  }
+  if (value === 1 || value === "warn" || value === "warning") {
+    return 1;
+  }
+  if (value === 2 || value === "error") {
+    return 2;
+  }
   return undefined;
 }
 
@@ -232,10 +262,14 @@ function ruleSetting(value: unknown): { severity: number; options: unknown[] } |
 }
 
 function mergeRuleSetting(base: unknown, requirement: unknown, path: string): unknown | undefined {
-  if (!path.startsWith("rules.")) return undefined;
+  if (!path.startsWith("rules.")) {
+    return undefined;
+  }
   const baseSetting = ruleSetting(base);
   const requiredSetting = ruleSetting(requirement);
-  if (!baseSetting || !requiredSetting) return undefined;
+  if (!baseSetting || !requiredSetting) {
+    return undefined;
+  }
   if (
     baseSetting.severity > 0 &&
     requiredSetting.severity > 0 &&
@@ -247,9 +281,13 @@ function mergeRuleSetting(base: unknown, requirement: unknown, path: string): un
 }
 
 function mergeRequirement(base: unknown, requirement: unknown, path: string): unknown {
-  if (base === undefined) return structuredClone(requirement);
+  if (base === undefined) {
+    return structuredClone(requirement);
+  }
   const ruleValue = mergeRuleSetting(base, requirement, path);
-  if (ruleValue !== undefined) return ruleValue;
+  if (ruleValue !== undefined) {
+    return ruleValue;
+  }
   if (isRecord(base) && isRecord(requirement)) {
     const result: Record<string, unknown> = structuredClone(base);
     for (const [key, value] of Object.entries(requirement)) {
@@ -265,10 +303,14 @@ function mergeRequirement(base: unknown, requirement: unknown, path: string): un
     ) {
       return [...new Set([...base, ...requirement])].sort();
     }
-    if (equal(base, requirement)) return structuredClone(base);
+    if (equal(base, requirement)) {
+      return structuredClone(base);
+    }
     throw new Error(`convention-config-conflict at ${path}`);
   }
-  if (equal(base, requirement)) return structuredClone(base);
+  if (equal(base, requirement)) {
+    return structuredClone(base);
+  }
   throw new Error(`convention-config-conflict at ${path}`);
 }
 
@@ -320,10 +362,16 @@ function findRepositoryConfigPath(
     if (supported.length > 1) {
       throw new Error(`Multiple ${tool} configuration files are present in ${current}`);
     }
-    if (supported.length === 1) return supported[0];
-    if (current === boundary) return undefined;
+    if (supported.length === 1) {
+      return supported[0];
+    }
+    if (current === boundary) {
+      return undefined;
+    }
     const parent = dirname(current);
-    if (parent === current || !withinRoot(boundary, parent)) return undefined;
+    if (parent === current || !withinRoot(boundary, parent)) {
+      return undefined;
+    }
     current = parent;
   }
 }
@@ -355,17 +403,22 @@ function repositoryToolConfig(
 ): RepositoryToolConfig {
   const path = findRepositoryConfigPath(root, component, tool);
   assertNoNestedConfigs(root, component, tool, path);
-  if (!path) return { value: {} };
+  if (!path) {
+    return { value: {} };
+  }
   const parsed = parseJsonc(readFileSync(path, "utf8"), path);
-  if (!isRecord(parsed)) throw new Error(`${path} must contain a JSON object`);
+  if (!isRecord(parsed)) {
+    throw new Error(`${path} must contain a JSON object`);
+  }
   return { path, value: parsed };
 }
 
 function fragment(root: string, config: InstalledConventionConfiguration): ConventionFragment {
   const path = resolve(root, ".conventions", config.path);
   const parsed = parseJsonc(readFileSync(path, "utf8"), path);
-  if (!isRecord(parsed))
+  if (!isRecord(parsed)) {
     throw new Error(`Convention configuration ${config.rule} must contain a JSON object`);
+  }
   return { rule: config.rule, path, value: parsed };
 }
 
@@ -385,7 +438,9 @@ function assertPortableFragment(tool: SupportedTool, item: ConventionFragment): 
 }
 
 function assertPortableOxfmtRepositoryConfig(config: RepositoryToolConfig): void {
-  if (!config.path) return;
+  if (!config.path) {
+    return;
+  }
   const forbidden = ["ignorePatterns", "overrides", "sortTailwindcss"];
   const key = forbidden.find((candidate) =>
     Object.prototype.hasOwnProperty.call(config.value, candidate),
@@ -397,13 +452,41 @@ function assertPortableOxfmtRepositoryConfig(config: RepositoryToolConfig): void
   }
 }
 
+/**
+ * oxlint does not inherit `ignorePatterns` through `extends`, and they are relative to the config
+ * file, so the composed temp config cannot carry them. When the repository config lives in the
+ * component directory (the tool's working directory), pass them as `--ignore-pattern` flags, which
+ * keep the same base; elsewhere refuse rather than change their path semantics.
+ */
+function oxlintIgnoreFlags(
+  root: string,
+  component: Component,
+  config: RepositoryToolConfig,
+): string[] {
+  const patterns = config.value.ignorePatterns;
+  if (!config.path || patterns === undefined) {
+    return [];
+  }
+  if (!Array.isArray(patterns) || !patterns.every((item) => typeof item === "string")) {
+    throw new Error(`${config.path} ignorePatterns must be an array of strings`);
+  }
+  if (dirname(resolve(config.path)) !== resolve(componentDirectory(root, component))) {
+    throw new Error(
+      `Oxlint repository config ${config.path} uses path-sensitive field ignorePatterns outside the component directory; convention composition refuses to change its path semantics`,
+    );
+  }
+  return patterns.map((pattern) => `--ignore-pattern=${pattern}`);
+}
+
 function packageScriptName(command: string[]): string | undefined {
   const manager = basename(command[0] ?? "");
   if (manager !== "bun" && manager !== "npm" && manager !== "pnpm" && manager !== "yarn") {
     return undefined;
   }
   const runIndex = command.indexOf("run");
-  if (runIndex < 0) return undefined;
+  if (runIndex < 0) {
+    return undefined;
+  }
   const name = command[runIndex + 1];
   return name && !name.startsWith("-") ? name : undefined;
 }
@@ -413,9 +496,13 @@ function packageScriptForCommand(
   component: Component,
   command: string[],
 ): string | undefined {
-  if (component.kind !== "package") return undefined;
+  if (component.kind !== "package") {
+    return undefined;
+  }
   const name = packageScriptName(command);
-  if (!name) return undefined;
+  if (!name) {
+    return undefined;
+  }
   const manifest = readJson<PackageManifest>(
     join(componentDirectory(root, component), "package.json"),
   );
@@ -424,8 +511,12 @@ function packageScriptForCommand(
 
 function tokenIsTool(token: string, tool: SupportedTool): boolean {
   const name = basename(token);
-  if (name === tool || token === tool) return true;
-  if (!name.startsWith(`${tool}@`)) return false;
+  if (name === tool || token === tool) {
+    return true;
+  }
+  if (!name.startsWith(`${tool}@`)) {
+    return false;
+  }
   const version = name.slice(tool.length + 1);
   return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version);
 }
@@ -440,9 +531,13 @@ function tokenSelectsConfig(token: string): boolean {
 }
 
 function packageScriptToolIndex(tokens: string[], tool: SupportedTool): number {
-  if (tokenIsTool(tokens[0] ?? "", tool)) return 0;
+  if (tokenIsTool(tokens[0] ?? "", tool)) {
+    return 0;
+  }
   const runner = basename(tokens[0] ?? "");
-  if ((runner === "bunx" || runner === "npx") && tokenIsTool(tokens[1] ?? "", tool)) return 1;
+  if ((runner === "bunx" || runner === "npx") && tokenIsTool(tokens[1] ?? "", tool)) {
+    return 1;
+  }
   if (
     (runner === "pnpm" || runner === "yarn") &&
     tokens[1] === "dlx" &&
@@ -455,7 +550,9 @@ function packageScriptToolIndex(tokens: string[], tool: SupportedTool): number {
 
 function safePackageScriptUsesTool(script: string, tool: SupportedTool): boolean {
   const mentionsTool = new RegExp(`(^|[^a-zA-Z0-9_-])${tool}([^a-zA-Z0-9_-]|$)`).test(script);
-  if (!mentionsTool) return false;
+  if (!mentionsTool) {
+    return false;
+  }
   if (/&&|\|\||[;|<>\n\r]/.test(script)) {
     throw new Error(
       `Cannot safely inject convention config into compound package script: ${script}`,
@@ -480,7 +577,9 @@ function commandUsesTool(
   command: string[],
   tool: SupportedTool,
 ): boolean {
-  if (command.some((token) => tokenIsTool(token, tool))) return true;
+  if (command.some((token) => tokenIsTool(token, tool))) {
+    return true;
+  }
   const script = packageScriptForCommand(root, component, command);
   return Boolean(script && safePackageScriptUsesTool(script, tool));
 }
@@ -490,7 +589,9 @@ function invocationConfig(
   repositoryConfig: RepositoryToolConfig,
   fragments: ConventionFragment[],
 ): Record<string, unknown> {
-  for (const item of fragments) assertPortableFragment(tool, item);
+  for (const item of fragments) {
+    assertPortableFragment(tool, item);
+  }
   const conventionOnly = composeToolConfiguration(
     {},
     fragments.map((item) => ({ rule: item.rule, value: item.value })),
@@ -521,12 +622,19 @@ function effectiveConfigPath(tool: SupportedTool, config: Record<string, unknown
   mkdirSync(directory, { recursive: true });
   const filename = tool === "oxlint" ? ".oxlintrc.json" : ".oxfmtrc.json";
   const path = join(directory, filename);
-  if (!existsSync(path) || readFileSync(path, "utf8") !== content) writeFileSync(path, content);
+  if (!existsSync(path) || readFileSync(path, "utf8") !== content) {
+    writeFileSync(path, content);
+  }
   return path;
 }
 
-function commandWithConfig(command: string[], tool: SupportedTool, configPath: string): string[] {
-  const flags = ["--config", configPath, "--disable-nested-config"];
+function commandWithConfig(
+  command: string[],
+  tool: SupportedTool,
+  configPath: string,
+  extraFlags: string[] = [],
+): string[] {
+  const flags = ["--config", configPath, "--disable-nested-config", ...extraFlags];
   const toolIndex = command.findIndex((token) => tokenIsTool(token, tool));
   if (toolIndex >= 0) {
     if (command.slice(toolIndex + 1).some(tokenSelectsConfig)) {
@@ -536,8 +644,12 @@ function commandWithConfig(command: string[], tool: SupportedTool, configPath: s
     }
     return [...command.slice(0, toolIndex + 1), ...flags, ...command.slice(toolIndex + 1)];
   }
-  if (command[0] === "bun" && command.includes("run")) return [...command, ...flags];
-  if (command[0] === "npm" && command.includes("run")) return [...command, "--", ...flags];
+  if (command[0] === "bun" && command.includes("run")) {
+    return [...command, ...flags];
+  }
+  if (command[0] === "npm" && command.includes("run")) {
+    return [...command, "--", ...flags];
+  }
   if ((command[0] === "pnpm" || command[0] === "yarn") && command.includes("run")) {
     return [...command, ...flags];
   }
@@ -556,24 +668,32 @@ function configurationApplies(
 
 export function applyConventionConfigurations(root: string, components: Component[]): Component[] {
   const configurations = loadInstalledConventionConfigurations(root);
-  if (!configurations.length) return components;
+  if (!configurations.length) {
+    return components;
+  }
 
   return components.map((component) => {
     const capabilities = { ...component.capabilities };
     for (const capability of ["lint", "format:check"] as const) {
       const original = capabilities[capability];
-      if (!original) continue;
+      if (!original) {
+        continue;
+      }
       const applicable = configurations.filter(
         (configuration) =>
           configuration.capability === capability && configurationApplies(component, configuration),
       );
-      if (!applicable.length) continue;
+      if (!applicable.length) {
+        continue;
+      }
 
       const tools = [...new Set(applicable.map((configuration) => configuration.tool))];
       const matchingTools = tools.filter((tool) =>
         commandUsesTool(root, component, original, tool),
       );
-      if (matchingTools.length === 0) continue;
+      if (matchingTools.length === 0) {
+        continue;
+      }
       if (matchingTools.length !== 1) {
         throw new Error(
           `No unique convention configuration adapter matches ${component.name} ${capability}; configured tools: ${tools.join(", ")}`,
@@ -589,6 +709,7 @@ export function applyConventionConfigurations(root: string, components: Componen
         original,
         tool,
         effectiveConfigPath(tool, effective),
+        tool === "oxlint" ? oxlintIgnoreFlags(root, component, repositoryConfig) : [],
       );
     }
     return { ...component, capabilities };

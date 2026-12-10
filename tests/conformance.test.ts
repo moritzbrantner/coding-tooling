@@ -1,8 +1,8 @@
+import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { conformanceReport } from "../src/conformance.ts";
 import { walkFiles } from "../src/shared.ts";

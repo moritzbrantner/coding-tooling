@@ -36,15 +36,21 @@ function isCfgTestItem(tokens: RustToken[], start: number, limit: number): boole
   let cursor = start;
   while (cursor < limit && tokens[cursor]?.text === "#") {
     cursor += 1;
-    if (tokens[cursor]?.text === "!") cursor += 1;
-    if (tokens[cursor]?.text !== "[") return false;
+    if (tokens[cursor]?.text === "!") {
+      cursor += 1;
+    }
+    if (tokens[cursor]?.text !== "[") {
+      return false;
+    }
     const bracket = cursor;
     const next = skipBalanced(tokens, bracket, "[", "]", limit);
     const attribute = tokens
       .slice(bracket + 1, Math.max(bracket + 1, next - 1))
       .map((token) => token.text)
       .join("");
-    if (attribute === "cfg(test)") return true;
+    if (attribute === "cfg(test)") {
+      return true;
+    }
     cursor = next;
   }
   return false;
@@ -54,9 +60,15 @@ function macroLike(tokens: RustToken[], start: number, limit: number): boolean {
   let cursor = start;
   while (cursor < limit) {
     const text = tokens[cursor]!.text;
-    if (text === "!") return true;
-    if (text === ";" || text === "{" || text === "=") return false;
-    if (!(text === "::" || /^[A-Za-z_][A-Za-z0-9_#]*$/.test(text))) return false;
+    if (text === "!") {
+      return true;
+    }
+    if (text === ";" || text === "{" || text === "=") {
+      return false;
+    }
+    if (!(text === "::" || /^[A-Za-z_][A-Za-z0-9_#]*$/.test(text))) {
+      return false;
+    }
     cursor += 1;
   }
   return false;
@@ -67,8 +79,12 @@ function functionAfterQualifier(tokens: RustToken[], start: number, limit: numbe
   const qualifiers = new Set(["async", "const", "unsafe", "extern", "default"]);
   while (cursor < limit) {
     const text = tokens[cursor]!.text;
-    if (text === "fn") return true;
-    if (!qualifiers.has(text)) return false;
+    if (text === "fn") {
+      return true;
+    }
+    if (!qualifiers.has(text)) {
+      return false;
+    }
     cursor += 1;
   }
   return false;
@@ -89,7 +105,9 @@ function classifyRustItem(
   | undefined {
   let cursor = skipAttributes(tokens, start, limit);
   cursor = skipVisibility(tokens, cursor, limit);
-  if (cursor >= limit) return undefined;
+  if (cursor >= limit) {
+    return undefined;
+  }
   const first = tokens[cursor]!.text;
 
   if (first === "mod") {
@@ -211,26 +229,36 @@ function scanRustItem(
   braces: Map<number, number>,
 ): RustItem | undefined {
   const classification = classifyRustItem(tokens, start, limit);
-  if (!classification) return undefined;
+  if (!classification) {
+    return undefined;
+  }
 
   let cursor = start;
   let parens = 0;
   let brackets = 0;
   while (cursor < limit) {
     const text = tokens[cursor]!.text;
-    if (text === "(") parens += 1;
-    else if (text === ")") parens = Math.max(0, parens - 1);
-    else if (text === "[") brackets += 1;
-    else if (text === "]") brackets = Math.max(0, brackets - 1);
-    else if (text === "{" && parens === 0 && brackets === 0) {
+    if (text === "(") {
+      parens += 1;
+    } else if (text === ")") {
+      parens = Math.max(0, parens - 1);
+    } else if (text === "[") {
+      brackets += 1;
+    } else if (text === "]") {
+      brackets = Math.max(0, brackets - 1);
+    } else if (text === "{" && parens === 0 && brackets === 0) {
       const close = braces.get(cursor);
-      if (close === undefined) return undefined;
+      if (close === undefined) {
+        return undefined;
+      }
       if (classification.mode === "semicolon") {
         cursor = close + 1;
         continue;
       }
       let end = close + 1;
-      if (tokens[end]?.text === ";") end += 1;
+      if (tokens[end]?.text === ";") {
+        end += 1;
+      }
       return {
         group: classification.group,
         label: classification.label,
@@ -267,15 +295,23 @@ function skipUnknownRustItem(
   let brackets = 0;
   while (cursor < limit) {
     const text = tokens[cursor]!.text;
-    if (text === "(") parens += 1;
-    else if (text === ")") parens = Math.max(0, parens - 1);
-    else if (text === "[") brackets += 1;
-    else if (text === "]") brackets = Math.max(0, brackets - 1);
-    else if (text === "{" && parens === 0 && brackets === 0) {
+    if (text === "(") {
+      parens += 1;
+    } else if (text === ")") {
+      parens = Math.max(0, parens - 1);
+    } else if (text === "[") {
+      brackets += 1;
+    } else if (text === "]") {
+      brackets = Math.max(0, brackets - 1);
+    } else if (text === "{" && parens === 0 && brackets === 0) {
       const close = braces.get(cursor);
-      if (close === undefined) return cursor + 1;
+      if (close === undefined) {
+        return cursor + 1;
+      }
       let end = close + 1;
-      if (tokens[end]?.text === ";") end += 1;
+      if (tokens[end]?.text === ";") {
+        end += 1;
+      }
       return end;
     } else if (text === ";" && parens === 0 && brackets === 0) {
       return cursor + 1;
@@ -292,10 +328,16 @@ function traitItemKind(
 ): { order: number; label: string } | undefined {
   let cursor = skipAttributes(tokens, start, limit);
   cursor = skipVisibility(tokens, cursor, limit);
-  if (cursor >= limit) return undefined;
+  if (cursor >= limit) {
+    return undefined;
+  }
   const first = tokens[cursor]!.text;
-  if (first === "const") return { order: 0, label: "associated constant" };
-  if (first === "type") return { order: 1, label: "associated type" };
+  if (first === "const") {
+    return { order: 0, label: "associated constant" };
+  }
+  if (first === "type") {
+    return { order: 1, label: "associated type" };
+  }
   if (first === "fn" || functionAfterQualifier(tokens, cursor, limit)) {
     return { order: 2, label: "associated function" };
   }
@@ -314,7 +356,9 @@ function checkTraitRange(
   let previous: { order: number; label: string } | undefined;
   while (cursor < end) {
     const itemStart = skipAttributes(tokens, cursor, end);
-    if (itemStart >= end) break;
+    if (itemStart >= end) {
+      break;
+    }
     const cfgTest = isCfgTestItem(tokens, cursor, end);
     const kind = traitItemKind(tokens, cursor, end);
     const item = scanRustItem(tokens, cursor, end, braces);
@@ -328,8 +372,11 @@ function checkTraitRange(
       );
       return;
     }
-    if (kind) previous = kind;
-    else previous = undefined;
+    if (kind) {
+      previous = kind;
+    } else {
+      previous = undefined;
+    }
     cursor = item?.end ?? skipUnknownRustItem(tokens, cursor, end, braces);
   }
 }
@@ -371,11 +418,15 @@ function checkModuleRange(
 
     if (item.nestedModule && item.bodyOpen !== undefined && item.bodyClose !== undefined) {
       checkModuleRange(tokens, item.bodyOpen + 1, item.bodyClose, braces, relativePath, failures);
-      if (failures.length > 0) return;
+      if (failures.length > 0) {
+        return;
+      }
     }
     if (item.traitBody && item.bodyOpen !== undefined && item.bodyClose !== undefined) {
       checkTraitRange(tokens, item.bodyOpen + 1, item.bodyClose, braces, relativePath, failures);
-      if (failures.length > 0) return;
+      if (failures.length > 0) {
+        return;
+      }
     }
     cursor = item.end;
   }
@@ -401,7 +452,9 @@ export function rustSourceOrderingFailures(root: string, components: Component[]
       (candidate) => extname(candidate) === ".rs",
     )) {
       try {
-        if (statSync(file).size > 1_000_000) continue;
+        if (statSync(file).size > 1_000_000) {
+          continue;
+        }
         const relativePath = relative(root, file).replaceAll("\\", "/");
         failures.push(
           ...rustSourceOrderingFailuresForSource(readFileSync(file, "utf8"), relativePath),

@@ -71,7 +71,9 @@ function assertHistoryBranch(value: unknown): string {
 }
 
 function parseRepository(value: unknown, index: number): ScoreAdoptionRepository {
-  if (!isObject(value)) throw new Error(`repositories[${index}] must be an object`);
+  if (!isObject(value)) {
+    throw new Error(`repositories[${index}] must be an object`);
+  }
   assertKeys(
     value,
     [
@@ -116,7 +118,9 @@ function parseRepository(value: unknown, index: number): ScoreAdoptionRepository
 }
 
 export function parseScoreAdoptionRegistry(value: unknown): ScoreAdoptionRegistry {
-  if (!isObject(value)) throw new Error("score adoption registry must be an object");
+  if (!isObject(value)) {
+    throw new Error("score adoption registry must be an object");
+  }
   assertKeys(value, ["schemaVersion", "reusableWorkflow", "repositories"], "registry");
   if (value.schemaVersion !== SCORE_ADOPTION_REGISTRY_SCHEMA_V1) {
     throw new Error(`schemaVersion must be ${SCORE_ADOPTION_REGISTRY_SCHEMA_V1}`);
@@ -149,7 +153,9 @@ export function parseScoreAdoptionRegistry(value: unknown): ScoreAdoptionRegistr
   const repositories = value.repositories.map(parseRepository);
   const names = repositories.map((entry) => entry.repository);
   const unique = new Set(names);
-  if (unique.size !== names.length) throw new Error("repository entries must be unique");
+  if (unique.size !== names.length) {
+    throw new Error("repository entries must be unique");
+  }
   const sorted = [...names].sort((left, right) => left.localeCompare(right));
   if (names.some((name, index) => name !== sorted[index])) {
     throw new Error("repository entries must be sorted by repository");

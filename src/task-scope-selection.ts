@@ -23,11 +23,14 @@ function ancestor(parent: string, child: string): boolean {
 }
 
 export function containedTaskPath(root: string, path: string): boolean {
-  if (!portableTaskPath(path)) return false;
+  if (!portableTaskPath(path)) {
+    return false;
+  }
   const absolute = resolve(root, path);
   const child = relative(resolve(root), absolute);
-  if (isAbsolute(child) || child === ".." || child.startsWith("../") || child.startsWith("..\\"))
+  if (isAbsolute(child) || child === ".." || child.startsWith("../") || child.startsWith("..\\")) {
     return false;
+  }
   try {
     const resolved = relative(realpathSync(root), realpathSync(absolute));
     return (
@@ -42,10 +45,13 @@ export function containedTaskPath(root: string, path: string): boolean {
 }
 
 function matches(root: string, pattern: string, target: TaskTarget): boolean {
-  if (new Glob(pattern).match(target.path)) return true;
-  const literal = pattern.split(/[*?[{]/)[0]!.replace(/\/$/, "") || ".";
-  if (target.directory && (ancestor(target.path, literal) || ancestor(literal, target.path)))
+  if (new Glob(pattern).match(target.path)) {
     return true;
+  }
+  const literal = pattern.split(/[*?[{]/)[0]!.replace(/\/$/, "") || ".";
+  if (target.directory && (ancestor(target.path, literal) || ancestor(literal, target.path))) {
+    return true;
+  }
   return (
     !/[*?[{]/.test(pattern) &&
     lstatSync(join(root, pattern), { throwIfNoEntry: false })?.isDirectory() === true &&
@@ -86,7 +92,9 @@ export function selectTaskScope(
     }
     targets.set(normalized, { path: normalized, directory: entry.isDirectory() });
   }
-  for (const path of options.targets ?? []) target(path);
+  for (const path of options.targets ?? []) {
+    target(path);
+  }
   const selected = new Set<Component>();
   for (const selector of options.components ?? []) {
     const byPath = components.filter((component) => component.path === selector);
@@ -102,11 +110,12 @@ export function selectTaskScope(
       target(component.path);
     }
   }
-  if (!targets.size)
+  if (!targets.size) {
     gap(
       "task-scope-unspecified",
       "No resolved target or component; retain repository-wide validation",
     );
+  }
   const scopes = (knowledge?.scopes ?? []).filter(
     (scope) =>
       (!options.taskKind ||
@@ -117,27 +126,36 @@ export function selectTaskScope(
       ),
   );
   for (const item of targets.values()) {
-    if (!scopes.some((scope) => scope.paths.some((pattern) => matches(root, pattern, item))))
+    if (!scopes.some((scope) => scope.paths.some((pattern) => matches(root, pattern, item)))) {
       gap("task-relationship-undeclared", `No declared knowledge relationship covers ${item.path}`);
+    }
     const containing = components.filter((component) => ancestor(component.path, item.path));
     const longest = Math.max(...containing.map((component) => component.path.length));
-    for (const component of containing.filter((candidate) => candidate.path.length === longest))
+    for (const component of containing.filter((candidate) => candidate.path.length === longest)) {
       selected.add(component);
-    if (item.directory)
-      for (const component of components.filter((candidate) => ancestor(item.path, candidate.path)))
+    }
+    if (item.directory) {
+      for (const component of components.filter((candidate) =>
+        ancestor(item.path, candidate.path),
+      )) {
         selected.add(component);
+      }
+    }
   }
   for (const scope of scopes) {
     for (const selector of scope.components ?? []) {
       const found = components.filter(
         (component) => component.path === selector || component.name === selector,
       );
-      if (!found.length)
+      if (!found.length) {
         gap(
           "task-related-component-unresolved",
           `${scope.id} declares an unknown component: ${selector}`,
         );
-      for (const component of found) selected.add(component);
+      }
+      for (const component of found) {
+        selected.add(component);
+      }
     }
   }
   return {

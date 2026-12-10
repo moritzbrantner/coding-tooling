@@ -17,7 +17,9 @@ export function tokenizeRust(source: string): RustToken[] {
 
   const advance = (count = 1): void => {
     for (let offset = 0; offset < count; offset += 1) {
-      if (source[index + offset] === "\n") line += 1;
+      if (source[index + offset] === "\n") {
+        line += 1;
+      }
     }
     index += count;
   };
@@ -39,7 +41,9 @@ export function tokenizeRust(source: string): RustToken[] {
 
   const rawString = (): { prefixLength: number; hashes: string } | undefined => {
     const match = source.slice(index).match(/^(?:b|c)?r(#{0,255})"/);
-    if (!match) return undefined;
+    if (!match) {
+      return undefined;
+    }
     return { prefixLength: match[0].length, hashes: match[1] ?? "" };
   };
 
@@ -79,7 +83,9 @@ export function tokenizeRust(source: string): RustToken[] {
       continue;
     }
     if (char === "/" && next === "/") {
-      while (index < source.length && source[index] !== "\n") advance();
+      while (index < source.length && source[index] !== "\n") {
+        advance();
+      }
       continue;
     }
     if (char === "/" && next === "*") {
@@ -121,10 +127,14 @@ export function tokenizeRust(source: string): RustToken[] {
       const start = index;
       const tokenLine = line;
       advance();
-      while (index < source.length && /[A-Za-z0-9_]/.test(source[index]!)) advance();
+      while (index < source.length && /[A-Za-z0-9_]/.test(source[index]!)) {
+        advance();
+      }
       if (source.slice(start, index) === "r" && source[index] === "#") {
         advance();
-        while (index < source.length && /[A-Za-z0-9_]/.test(source[index]!)) advance();
+        while (index < source.length && /[A-Za-z0-9_]/.test(source[index]!)) {
+          advance();
+        }
       }
       tokens.push({ text: source.slice(start, index), line: tokenLine });
       continue;
@@ -150,8 +160,9 @@ export function matchingBraces(tokens: RustToken[]): Map<number, number> {
   const stack: number[] = [];
   const matches = new Map<number, number>();
   for (const [index, token] of tokens.entries()) {
-    if (token.text === "{") stack.push(index);
-    else if (token.text === "}") {
+    if (token.text === "{") {
+      stack.push(index);
+    } else if (token.text === "}") {
       const open = stack.pop();
       if (open !== undefined) {
         matches.set(open, index);
@@ -169,12 +180,17 @@ export function skipBalanced(
   close: string,
   limit: number,
 ): number {
-  if (tokens[start]?.text !== open) return start;
+  if (tokens[start]?.text !== open) {
+    return start;
+  }
   let depth = 1;
   let cursor = start + 1;
   while (cursor < limit && depth > 0) {
-    if (tokens[cursor]!.text === open) depth += 1;
-    else if (tokens[cursor]!.text === close) depth -= 1;
+    if (tokens[cursor]!.text === open) {
+      depth += 1;
+    } else if (tokens[cursor]!.text === close) {
+      depth -= 1;
+    }
     cursor += 1;
   }
   return cursor;
@@ -184,15 +200,21 @@ export function skipAttributes(tokens: RustToken[], start: number, limit: number
   let cursor = start;
   while (cursor < limit && tokens[cursor]?.text === "#") {
     cursor += 1;
-    if (tokens[cursor]?.text === "!") cursor += 1;
-    if (tokens[cursor]?.text !== "[") return start;
+    if (tokens[cursor]?.text === "!") {
+      cursor += 1;
+    }
+    if (tokens[cursor]?.text !== "[") {
+      return start;
+    }
     cursor = skipBalanced(tokens, cursor, "[", "]", limit);
   }
   return cursor;
 }
 
 export function skipVisibility(tokens: RustToken[], start: number, limit: number): number {
-  if (tokens[start]?.text !== "pub") return start;
+  if (tokens[start]?.text !== "pub") {
+    return start;
+  }
   let cursor = start + 1;
   if (tokens[cursor]?.text === "(") {
     cursor = skipBalanced(tokens, cursor, "(", ")", limit);

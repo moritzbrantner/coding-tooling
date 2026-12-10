@@ -1,7 +1,7 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { inspectConsumerVerification, resolveDependencies } from "../src/dependency-resolution.ts";
 import type { CommandResult } from "../src/shared.ts";
@@ -38,9 +38,12 @@ function fixture(
       2,
     ),
   );
-  if (options.verifier)
+  if (options.verifier) {
     writeFileSync(join(root, "scripts", "verify-consumer.mjs"), options.verifier);
-  if (options.lockfile) writeFileSync(join(root, "bun.lock"), "lockfileVersion = 1\n");
+  }
+  if (options.lockfile) {
+    writeFileSync(join(root, "bun.lock"), "lockfileVersion = 1\n");
+  }
   return root;
 }
 
@@ -108,7 +111,9 @@ describe("dependency resolution evidence", () => {
     const root = fixture({ lockfile: true });
     const runner = packOrInstall((args) => {
       const fresh = args.some((argument) => argument === "react@^19.0.0");
-      if (!fresh) return result("npm", args, 0);
+      if (!fresh) {
+        return result("npm", args, 0);
+      }
       return result(
         "npm",
         args,

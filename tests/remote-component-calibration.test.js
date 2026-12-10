@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { scoreCalibration } from "../src/calibration.ts";
+
 import { analyzeSnapshot } from "../site/preflight.js";
+import { scoreCalibration } from "../src/calibration.ts";
 
 function labeledSnapshot() {
   const files = {

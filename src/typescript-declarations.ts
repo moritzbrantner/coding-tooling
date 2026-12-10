@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+
 import type * as Ts from "@typescript/typescript6";
 
 const require = createRequire(import.meta.url);
@@ -11,28 +12,34 @@ function typeScript(): TypeScriptApi {
 }
 
 /** A named TypeScript declaration or a literal-named test case in one file. */
-export interface TypeScriptSymbol {
+export type TypeScriptSymbol = {
   /** `.`-joined declaration path, or ` > `-joined describe/test path for tests. */
   name: string;
   /** 1-based line of the name identifier (of the `test(`/`it(` call for tests). */
   line: number;
   /** Declarations of one name that TypeScript merges (overloads, accessor pairs, interfaces). */
   merge: string;
-}
+};
 
-export interface TypeScriptSymbols {
+export type TypeScriptSymbols = {
   declarations: TypeScriptSymbol[];
   tests: TypeScriptSymbol[];
-}
+};
 
 function scriptKind(ts: TypeScriptApi, path: string): Ts.ScriptKind {
   return path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 }
 
 function memberName(ts: TypeScriptApi, name: Ts.PropertyName | undefined): string | undefined {
-  if (!name) return undefined;
-  if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name)) return name.text;
-  if (ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
+  if (!name) {
+    return undefined;
+  }
+  if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name)) {
+    return name.text;
+  }
+  if (ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
+    return name.text;
+  }
   return undefined;
 }
 
@@ -40,13 +47,16 @@ const testModifiers = new Set(["only", "skip", "todo", "concurrent", "failing", 
 
 /** `test`, `it` or `describe`, optionally with one modifier (`test.only`); `.each` is not literal. */
 function testCallee(ts: TypeScriptApi, expression: Ts.Expression): string | undefined {
-  if (ts.isIdentifier(expression)) return expression.text;
+  if (ts.isIdentifier(expression)) {
+    return expression.text;
+  }
   if (
     ts.isPropertyAccessExpression(expression) &&
     ts.isIdentifier(expression.expression) &&
     testModifiers.has(expression.name.text)
-  )
+  ) {
     return expression.expression.text;
+  }
   return undefined;
 }
 
@@ -69,45 +79,52 @@ export function typeScriptSymbols(path: string, source: string): TypeScriptSymbo
   const lineOf = (node: Ts.Node) =>
     file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
   const add = (prefix: string[], name: string | undefined, node: Ts.Node, merge: string) => {
-    if (name) declarations.push({ name: [...prefix, name].join("."), line: lineOf(node), merge });
+    if (name) {
+      declarations.push({ name: [...prefix, name].join("."), line: lineOf(node), merge });
+    }
   };
 
   const members = (prefix: string[], list: readonly (Ts.ClassElement | Ts.TypeElement)[]) => {
     for (const member of list) {
       const name = memberName(ts, member.name);
-      if (!member.name || !name) continue;
-      const merge =
-        ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member)
-          ? "accessor"
-          : ts.isMethodDeclaration(member) || ts.isMethodSignature(member)
-            ? isStaticMember(ts, member)
-              ? "static-method"
-              : "method"
-            : String(member.kind);
+      if (!member.name || !name) {
+        continue;
+      }
+      let merge: string;
+      if (ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member)) {
+        merge = "accessor";
+      } else if (ts.isMethodDeclaration(member) || ts.isMethodSignature(member)) {
+        merge = isStaticMember(ts, member) ? "static-method" : "method";
+      } else {
+        merge = String(member.kind);
+      }
       add(prefix, name, member.name, merge);
     }
   };
 
   const statements = (prefix: string[], list: readonly Ts.Statement[]) => {
     for (const statement of list) {
-      if (ts.isFunctionDeclaration(statement) && statement.name)
+      if (ts.isFunctionDeclaration(statement) && statement.name) {
         add(prefix, statement.name.text, statement.name, "function");
-      else if (ts.isClassDeclaration(statement) && statement.name) {
+      } else if (ts.isClassDeclaration(statement) && statement.name) {
         add(prefix, statement.name.text, statement.name, "class");
         members([...prefix, statement.name.text], statement.members);
       } else if (ts.isInterfaceDeclaration(statement)) {
         add(prefix, statement.name.text, statement.name, "interface");
         members([...prefix, statement.name.text], statement.members);
-      } else if (ts.isTypeAliasDeclaration(statement))
+      } else if (ts.isTypeAliasDeclaration(statement)) {
         add(prefix, statement.name.text, statement.name, "type");
-      else if (ts.isEnumDeclaration(statement)) {
+      } else if (ts.isEnumDeclaration(statement)) {
         add(prefix, statement.name.text, statement.name, "enum");
-        for (const member of statement.members)
+        for (const member of statement.members) {
           add([...prefix, statement.name.text], memberName(ts, member.name), member.name, "member");
+        }
       } else if (ts.isVariableStatement(statement)) {
-        for (const declaration of statement.declarationList.declarations)
-          if (ts.isIdentifier(declaration.name))
+        for (const declaration of statement.declarationList.declarations) {
+          if (ts.isIdentifier(declaration.name)) {
             add(prefix, declaration.name.text, declaration.name, "variable");
+          }
+        }
       } else if (ts.isModuleDeclaration(statement) && ts.isIdentifier(statement.name)) {
         // `namespace A.B {}` nests ModuleDeclarations; each segment extends the path.
         let module: Ts.ModuleDeclaration = statement;
@@ -115,10 +132,15 @@ export function typeScriptSymbols(path: string, source: string): TypeScriptSymbo
         for (;;) {
           add(scope, (module.name as Ts.Identifier).text, module.name, "namespace");
           scope.push((module.name as Ts.Identifier).text);
-          if (module.body && ts.isModuleDeclaration(module.body)) module = module.body;
-          else break;
+          if (module.body && ts.isModuleDeclaration(module.body)) {
+            module = module.body;
+          } else {
+            break;
+          }
         }
-        if (module.body && ts.isModuleBlock(module.body)) statements(scope, module.body.statements);
+        if (module.body && ts.isModuleBlock(module.body)) {
+          statements(scope, module.body.statements);
+        }
       }
     }
   };
@@ -136,8 +158,9 @@ export function typeScriptSymbols(path: string, source: string): TypeScriptSymbo
         ts.forEachChild(node, (child) => visit(child, [...describe, name]));
         return;
       }
-      if (name !== undefined && (callee === "test" || callee === "it"))
+      if (name !== undefined && (callee === "test" || callee === "it")) {
         tests.push({ name: [...describe, name].join(" > "), line: lineOf(node), merge: "test" });
+      }
     }
     ts.forEachChild(node, (child) => visit(child, describe));
   };
@@ -164,8 +187,13 @@ export function matchTypeScriptSymbol(
     "namespace",
   ]);
   const first = matches[0];
-  if (first && mergeable.has(first.merge) && matches.every((match) => match.merge === first.merge))
+  if (
+    first &&
+    mergeable.has(first.merge) &&
+    matches.every((match) => match.merge === first.merge)
+  ) {
     return [first];
+  }
   return matches;
 }
 

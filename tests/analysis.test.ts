@@ -8,13 +8,17 @@ import { analyzeRepository } from "../src/analysis.ts";
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function fixture(withTypeScriptProject = true): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-analysis-"));
   roots.push(root);
-  if (!withTypeScriptProject) return root;
+  if (!withTypeScriptProject) {
+    return root;
+  }
 
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(

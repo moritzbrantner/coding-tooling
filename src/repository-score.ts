@@ -106,8 +106,12 @@ const severityWeight: Record<ExpectationRegistryEntry["defaultSeverity"], number
 };
 
 function categoryForExpectation(id: string): RepositoryScoreCategory {
-  if (id.includes("benchmark")) return "performance";
-  if (id.includes("test")) return "testing";
+  if (id.includes("benchmark")) {
+    return "performance";
+  }
+  if (id.includes("test")) {
+    return "testing";
+  }
   if (
     id.includes("assignability") ||
     id.includes("cargo-target") ||
@@ -133,14 +137,22 @@ function categoryForExpectation(id: string): RepositoryScoreCategory {
 
 function weightedAverage(values: Array<{ score: number; weight: number }>): number | null {
   const weight = values.reduce((sum, value) => sum + value.weight, 0);
-  if (weight === 0) return null;
+  if (weight === 0) {
+    return null;
+  }
   return Math.round(values.reduce((sum, value) => sum + value.score * value.weight, 0) / weight);
 }
 
 function rating(score: number | null): RepositoryScoreRating {
-  if (score === null) return "unavailable";
-  if (score >= 90) return "good";
-  if (score >= 50) return "needs-improvement";
+  if (score === null) {
+    return "unavailable";
+  }
+  if (score >= 90) {
+    return "good";
+  }
+  if (score >= 50) {
+    return "needs-improvement";
+  }
   return "poor";
 }
 
@@ -199,7 +211,9 @@ function packageForFindingPath(packages: readonly PackageInfo[], path: string): 
         (normalized === packageInfo.path || normalized.startsWith(`${packageInfo.path}/`)),
     )
     .sort((left, right) => right.path.length - left.path.length)[0];
-  if (nested) return nested.path;
+  if (nested) {
+    return nested.path;
+  }
   return packages.some((packageInfo) => packageInfo.path === ".") ? "." : undefined;
 }
 
@@ -317,13 +331,7 @@ function repositoryScoreSubjects(root: string, findings: readonly ScoreFinding[]
     .filter(packageHasCliSurface)
     .map((packageInfo) => packageInfo.path);
   const cliFailures = unresolved(findings, "package-cli-wiring")
-    .map((finding) =>
-      finding.subject.kind === "package"
-        ? finding.subject.key
-        : finding.subject.path
-          ? packageForFindingPath(context.packages, finding.subject.path)
-          : undefined,
-    )
+    .map((finding) => cliFindingPackage(context.packages, finding))
     .filter((value): value is string => value !== undefined);
   models.set("package-cli-wiring", countSubjects(cliPackages, cliFailures));
 
@@ -431,14 +439,18 @@ export function scoreExpectationEvidence(
     (detector) => detector.status === "unsupported" || detector.status === "unavailable",
   ).length;
   const unmodeledDetectors = audits.filter((audit) => audit.scoreModel === "unavailable").length;
-  const completeness: RepositoryScoreCompleteness =
-    overall === null
-      ? "unavailable"
-      : incompleteDetectors > 0 ||
-          unmodeledDetectors > 0 ||
-          coverage.unsupportedTechnologies.length > 0
-        ? "incomplete"
-        : "complete";
+  let completeness: RepositoryScoreCompleteness;
+  if (overall === null) {
+    completeness = "unavailable";
+  } else if (
+    incompleteDetectors > 0 ||
+    unmodeledDetectors > 0 ||
+    coverage.unsupportedTechnologies.length > 0
+  ) {
+    completeness = "incomplete";
+  } else {
+    completeness = "complete";
+  }
 
   return {
     schemaVersion: "coding-tooling/repository-score/v1",
@@ -507,4 +519,17 @@ export function repositoryScoreCommand(root: string): RepositoryScoreEnvelope {
       ],
     };
   }
+}
+
+function cliFindingPackage(
+  packages: readonly PackageInfo[],
+  finding: ScoreFinding,
+): string | undefined {
+  if (finding.subject.kind === "package") {
+    return finding.subject.key;
+  }
+  if (finding.subject.path) {
+    return packageForFindingPath(packages, finding.subject.path);
+  }
+  return undefined;
 }

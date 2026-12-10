@@ -146,6 +146,30 @@ describe("convention tooling configuration", () => {
     }
   });
 
+  test("keeps the repository's oxlint ignorePatterns, which extends does not inherit", () => {
+    const source = conventionSource();
+    const target = typescriptConsumer();
+    try {
+      write(
+        target,
+        ".oxlintrc.json",
+        `${JSON.stringify({ ignorePatterns: ["fixtures/**"] }, null, 2)}\n`,
+      );
+      expect(
+        conventionRegistryCommand("init", ["typescript"], { root: target, conventionsRoot: source })
+          .status,
+      ).toBe("passed");
+      const command = planChecks({ root: target, tier: "lintOnly" }).checks[0]!.command;
+      expect(command).toContain("--ignore-pattern=fixtures/**");
+      expect(command.indexOf("--ignore-pattern=fixtures/**")).toBeGreaterThan(
+        command.indexOf("--disable-nested-config"),
+      );
+    } finally {
+      rmSync(source, { recursive: true, force: true });
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+
   test("does not change normal capabilities when no executable convention config is installed", () => {
     const source = conventionSource();
     const target = typescriptConsumer();

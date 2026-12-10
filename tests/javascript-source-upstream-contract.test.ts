@@ -1,7 +1,7 @@
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
 
 import { parseJavaScriptSourceConfig } from "../src/javascript-source-deps.ts";
 import { canonicalGitRepository } from "../src/shared.ts";
@@ -184,7 +184,9 @@ describe("#308 review regressions", () => {
       [join(workspace, "up")]: "b".repeat(40),
       [join(workspace, "up-js")]: "c".repeat(40),
     };
-    for (const path of [consumer, ...Object.keys(heads)]) mkdirSync(path, { recursive: true });
+    for (const path of [consumer, ...Object.keys(heads)]) {
+      mkdirSync(path, { recursive: true });
+    }
     writeFileSync(
       join(consumer, ".coding-tooling.source-deps.json"),
       JSON.stringify({

@@ -39,7 +39,9 @@ function build(text: string, previous?: AtlasIndex): AtlasIndex {
 
 function lineOf(text: string, needle: string): number {
   const index = text.split("\n").findIndex((line) => line.includes(needle));
-  if (index < 0) throw new Error("missing line " + needle);
+  if (index < 0) {
+    throw new Error("missing line " + needle);
+  }
   return index + 1;
 }
 
@@ -54,7 +56,9 @@ function thrown(run: () => unknown): string {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("evidence text starting with a bold numeric token stays evidence, not a retired approval entry", () => {

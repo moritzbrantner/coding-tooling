@@ -68,12 +68,17 @@ describe("immutable remote snapshot acquisition", () => {
       {
         fetchImpl: async (url) => {
           requests.push(url);
-          if (url === "https://api.github.com/repos/example/repo")
+          if (url === "https://api.github.com/repos/example/repo") {
             return jsonResponse(repositoryMetadata());
-          if (url === "https://api.github.com/repos/example/repo/branches/main")
+          }
+          if (url === "https://api.github.com/repos/example/repo/branches/main") {
             return jsonResponse(branchMetadata());
-          if (url === `https://api.github.com/repos/example/repo/git/trees/${revision}?recursive=1`)
+          }
+          if (
+            url === `https://api.github.com/repos/example/repo/git/trees/${revision}?recursive=1`
+          ) {
             return jsonResponse({ tree: entries, truncated: false });
+          }
           const match = url.match(/\/git\/blobs\/blob-(\d+)$/);
           if (match) {
             const index = Number(match[1]);
@@ -116,17 +121,21 @@ describe("immutable remote snapshot acquisition", () => {
         ref: "feature",
         fetchImpl: async (url) => {
           requests.push(url);
-          if (url === "https://api.github.com/repos/example/repo")
+          if (url === "https://api.github.com/repos/example/repo") {
             return jsonResponse(repositoryMetadata());
-          if (url === "https://api.github.com/repos/example/repo/branches/main")
+          }
+          if (url === "https://api.github.com/repos/example/repo/branches/main") {
             return jsonResponse(branchMetadata());
-          if (url === "https://api.github.com/repos/example/repo/commits/feature")
+          }
+          if (url === "https://api.github.com/repos/example/repo/commits/feature") {
             return jsonResponse({ sha: pinnedRevision });
+          }
           if (
             url ===
             `https://api.github.com/repos/example/repo/git/trees/${pinnedRevision}?recursive=1`
-          )
+          ) {
             return jsonResponse({ tree: [], truncated: false });
+          }
           throw new Error(`Unexpected request: ${url}`);
         },
       },
@@ -145,12 +154,15 @@ describe("immutable remote snapshot acquisition", () => {
       { owner: "example", name: "repo" },
       {
         fetchImpl: async (url) => {
-          if (url === "https://api.github.com/repos/example/repo")
+          if (url === "https://api.github.com/repos/example/repo") {
             return jsonResponse(repositoryMetadata());
-          if (url === "https://api.github.com/repos/example/repo/branches/main")
+          }
+          if (url === "https://api.github.com/repos/example/repo/branches/main") {
             return jsonResponse({}, 503);
-          if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1")
+          }
+          if (url === "https://api.github.com/repos/example/repo/git/trees/main?recursive=1") {
             return jsonResponse({ tree: [], truncated: false });
+          }
           throw new Error(`Unexpected request: ${url}`);
         },
       },
@@ -202,29 +214,38 @@ jobs:
       {
         fetchImpl: async (url) => {
           requests.push(url);
-          if (url === "https://api.github.com/repos/example/repo")
+          if (url === "https://api.github.com/repos/example/repo") {
             return jsonResponse(repositoryMetadata());
-          if (url === "https://api.github.com/repos/example/repo/branches/main")
+          }
+          if (url === "https://api.github.com/repos/example/repo/branches/main") {
             return jsonResponse(branchMetadata());
-          if (url === `https://api.github.com/repos/example/repo/git/trees/${revision}?recursive=1`)
+          }
+          if (
+            url === `https://api.github.com/repos/example/repo/git/trees/${revision}?recursive=1`
+          ) {
             return jsonResponse({ tree: entries, truncated: false });
-          if (url === "https://api.github.com/repos/example/repo/git/blobs/cargo")
+          }
+          if (url === "https://api.github.com/repos/example/repo/git/blobs/cargo") {
             return jsonResponse({
               encoding: "base64",
               content: btoa('[workspace]\nmembers = ["crates/world"]\n'),
             });
-          if (url === "https://api.github.com/repos/example/repo/git/blobs/rust-source")
+          }
+          if (url === "https://api.github.com/repos/example/repo/git/blobs/rust-source") {
             return jsonResponse({
               encoding: "base64",
               content: btoa("pub fn tick() {}\n#[cfg(test)]\nmod tests {}\n"),
             });
-          if (url === "https://api.github.com/repos/example/repo/git/blobs/caller-workflow")
+          }
+          if (url === "https://api.github.com/repos/example/repo/git/blobs/caller-workflow") {
             return jsonResponse({ encoding: "base64", content: btoa(caller) });
+          }
           if (
             url ===
             `https://api.github.com/repos/owner/reusable/contents/.github/workflows/validate.yml?ref=${reusableRef}`
-          )
+          ) {
             return jsonResponse({ type: "file", encoding: "base64", content: btoa(reusable) });
+          }
           throw new Error(`Unexpected request: ${url}`);
         },
       },

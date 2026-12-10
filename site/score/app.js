@@ -38,7 +38,9 @@ function ratingText(value) {
 }
 
 function signed(value) {
-  if (value === null || value === 0) return value === 0 ? "±0" : "—";
+  if (value === null || value === 0) {
+    return value === 0 ? "±0" : "—";
+  }
   return `${value > 0 ? "+" : ""}${value}`;
 }
 
@@ -101,12 +103,16 @@ function renderCategories(entry) {
 }
 
 function driverDetail(driver) {
-  if (driver.kind !== "audit") return "";
+  if (driver.kind !== "audit") {
+    return "";
+  }
   const details = [];
-  if (driver.failedSubjectsDelta)
+  if (driver.failedSubjectsDelta) {
     details.push(`${signed(driver.failedSubjectsDelta)} failed subjects`);
-  if (driver.activeFindingsDelta)
+  }
+  if (driver.activeFindingsDelta) {
     details.push(`${signed(driver.activeFindingsDelta)} active findings`);
+  }
   return details.length ? `<small>${escapeHtml(details.join(" · "))}</small>` : "";
 }
 
@@ -172,7 +178,9 @@ function renderTable(entries) {
 async function load() {
   try {
     const response = await fetch(`${HISTORY_URL}?t=${Date.now()}`, { cache: "no-store" });
-    if (!response.ok) throw new Error(`history request failed with ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`history request failed with ${response.status}`);
+    }
     const history = normalizeHistory(await response.json());
     const entry = latestEntry(history);
     if (!entry) {
@@ -214,4 +222,4 @@ async function load() {
   }
 }
 
-load();
+load().catch((error) => console.error(error));

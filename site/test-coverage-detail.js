@@ -1,5 +1,7 @@
 export function parseCoverageDetail(content, format) {
-  if (format !== "lcov") throw new Error(`Unsupported detailed coverage format: ${format}`);
+  if (format !== "lcov") {
+    throw new Error(`Unsupported detailed coverage format: ${format}`);
+  }
   return parseLcovDetail(content);
 }
 
@@ -9,11 +11,15 @@ function parseLcovDetail(content) {
 
   for (const line of content.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
-      if (record) files.push(finishRecord(record));
+      if (record) {
+        files.push(finishRecord(record));
+      }
       record = createRecord(line.slice(3));
       continue;
     }
-    if (!record) continue;
+    if (!record) {
+      continue;
+    }
 
     if (line === "end_of_record") {
       files.push(finishRecord(record));
@@ -23,13 +29,19 @@ function parseLcovDetail(content) {
     if (line.startsWith("FN:")) {
       const [lineNumber, name] = splitFirst(line.slice(3));
       const parsedLine = nonNegativeInteger(lineNumber, "FN line");
-      if (!name) throw new Error("Invalid LCOV FN name");
-      if (!record.functionLines.has(name)) record.functionLines.set(name, parsedLine);
+      if (!name) {
+        throw new Error("Invalid LCOV FN name");
+      }
+      if (!record.functionLines.has(name)) {
+        record.functionLines.set(name, parsedLine);
+      }
       continue;
     }
     if (line.startsWith("FNDA:")) {
       const [hits, name] = splitFirst(line.slice(5));
-      if (!name) throw new Error("Invalid LCOV FNDA name");
+      if (!name) {
+        throw new Error("Invalid LCOV FNDA name");
+      }
       record.functionHits.set(
         name,
         (record.functionHits.get(name) ?? 0) + nonNegativeInteger(hits, "FNDA hits"),
@@ -45,7 +57,9 @@ function parseLcovDetail(content) {
     }
     if (line.startsWith("BRDA:")) {
       const fields = line.slice(5).split(",");
-      if (fields.length < 4) throw new Error("Invalid LCOV BRDA entry");
+      if (fields.length < 4) {
+        throw new Error("Invalid LCOV BRDA entry");
+      }
       const taken = fields[3] === "-" ? null : nonNegativeInteger(fields[3], "BRDA hits");
       record.branches.push({
         line: nonNegativeInteger(fields[0], "BRDA line"),
@@ -57,15 +71,21 @@ function parseLcovDetail(content) {
     }
   }
 
-  if (record) files.push(finishRecord(record));
-  if (files.length === 0) throw new Error("No LCOV source records found");
+  if (record) {
+    files.push(finishRecord(record));
+  }
+  if (files.length === 0) {
+    throw new Error("No LCOV source records found");
+  }
 
   files.sort((left, right) => left.path.localeCompare(right.path));
   return files;
 }
 
 function createRecord(path) {
-  if (!path) throw new Error("Invalid LCOV source path");
+  if (!path) {
+    throw new Error("Invalid LCOV source path");
+  }
   return {
     path,
     functionLines: new Map(),
@@ -116,12 +136,16 @@ function compareBranch(left, right) {
 
 function splitFirst(value) {
   const index = value.indexOf(",");
-  if (index < 0) return [value, ""];
+  if (index < 0) {
+    return [value, ""];
+  }
   return [value.slice(0, index), value.slice(index + 1)];
 }
 
 function nonNegativeInteger(value, label) {
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error(`Invalid LCOV ${label}`);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error(`Invalid LCOV ${label}`);
+  }
   return parsed;
 }

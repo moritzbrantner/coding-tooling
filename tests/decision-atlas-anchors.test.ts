@@ -103,7 +103,7 @@ const sourcePath = "docs/decisions/atlas.md";
 const proofSha = "d".repeat(40);
 const proofUrl = `https://github.com/${repository}/blob/${proofSha}/docs/proof.md`;
 
-interface Anchor {
+type Anchor = {
   kind: "src" | "test" | "proof";
   path?: string;
   symbol?: string;
@@ -117,14 +117,14 @@ interface Anchor {
     line?: number;
     link?: string;
   };
-}
-interface Evidence {
+};
+type Evidence = {
   text: string;
   checked: boolean;
   anchors?: Anchor[];
-}
+};
 type Status = "resolved" | "stale" | "ambiguous" | "unresolved";
-interface Resolution {
+type Resolution = {
   decisionId: string;
   evidence: string;
   anchor: Anchor;
@@ -133,7 +133,7 @@ interface Resolution {
   revision?: string;
   line?: number;
   link?: string;
-}
+};
 
 // ---------------------------------------------------------------- fixtures
 
@@ -321,22 +321,29 @@ function build(text: string): AtlasIndex {
 
 function evidenceOf(index: AtlasIndex, id: string): Evidence[] {
   const found = index.decisions.find((decision) => decision.id === id);
-  if (!found) throw new Error("missing " + id);
+  if (!found) {
+    throw new Error("missing " + id);
+  }
   return ((found as { evidence?: Evidence[] }).evidence ?? []) as Evidence[];
 }
 
 function item(index: AtlasIndex, id: string, text: string): Evidence {
   const found = evidenceOf(index, id).find((evidence) => evidence.text === text);
-  if (!found)
+  if (!found) {
     throw new Error(
       `missing evidence ${text} under ${id}: ` + JSON.stringify(evidenceOf(index, id)),
     );
+  }
   return found;
 }
 
 function lineOf(text: string, needle: string): number {
   const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) if (lines[i]!.includes(needle)) return i + 1;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i]!.includes(needle)) {
+      return i + 1;
+    }
+  }
   throw new Error("missing line " + needle);
 }
 
@@ -351,15 +358,17 @@ function thrown(run: () => unknown): string {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of directories.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-interface Checkout {
+type Checkout = {
   root: string;
   git: (...args: string[]) => string;
   write: (path: string, content: string) => void;
   commit: (message: string) => string;
-}
+};
 
 function checkout(files: Record<string, string>): Checkout {
   const root = mkdtempSync(join(tmpdir(), "atlas-anchors-"));
@@ -381,7 +390,9 @@ function checkout(files: Record<string, string>): Checkout {
   git("config", "user.name", "Atlas anchor acceptance");
   git("config", "user.email", "atlas@example.invalid");
   git("remote", "add", "origin", "https://github.com/" + repository + ".git");
-  for (const [path, content] of Object.entries(files)) write(path, content);
+  for (const [path, content] of Object.entries(files)) {
+    write(path, content);
+  }
   commit("fixture");
   return { root, git, write, commit };
 }
@@ -409,8 +420,9 @@ async function resolve(root: string, index: AtlasIndex): Promise<Resolution[]> {
 
 function result(results: Resolution[], evidence: string, kind: Anchor["kind"]): Resolution {
   const matches = results.filter((r) => r.evidence === evidence && r.anchor.kind === kind);
-  if (matches.length !== 1)
+  if (matches.length !== 1) {
     throw new Error(`expected one ${kind} result for ${evidence}, got ${matches.length}`);
+  }
   return matches[0]!;
 }
 
@@ -472,7 +484,7 @@ test("anchor tail is parsed into ordered anchors and excluded from the evidence 
     { kind: "src", path: engine, symbol: "scheduling::Slot::reserve" },
   ]);
   // No item text keeps an anchor tail; line numbers are never part of anchor identity.
-  for (const decision of index.decisions)
+  for (const decision of index.decisions) {
     for (const evidence of evidenceOf(index, decision.id)) {
       expect(evidence.text).not.toMatch(/ — (?:src|test|proof):/u);
       for (const anchor of evidence.anchors ?? []) {
@@ -483,6 +495,7 @@ test("anchor tail is parsed into ordered anchors and excluded from the evidence 
         ).toBe(true);
       }
     }
+  }
 });
 
 test("evidence without anchors keeps the previous shape, including prose with an em dash", () => {
@@ -494,12 +507,13 @@ test("evidence without anchors keeps the previous shape, including prose with an
   }
   // An Atlas with no anchors at all indexes exactly as before (#322 shape).
   const plain = build(stripAnchors(atlas));
-  for (const decision of plain.decisions)
+  for (const decision of plain.decisions) {
     for (const evidence of evidenceOf(plain, decision.id)) {
       expect(evidence.anchors ?? []).toEqual([]);
       const { anchors: _ignored, ...rest } = evidence;
       expect(new Set(Object.keys(rest))).toEqual(new Set(["checked", "text"]));
     }
+  }
 });
 
 test("a pinned @sha is split from the symbol and a proof keeps its immutable revision", () => {
@@ -765,8 +779,9 @@ test("unsupported language, cross-repository and proof anchors are unresolved wi
   expectNotResolved(proof, "unresolved");
   expect(proof.anchor).toEqual({ kind: "proof", url: proofUrl, revision: proofSha });
   // No result status claims verification; only the four pinned statuses exist.
-  for (const r of results)
+  for (const r of results) {
     expect(["resolved", "stale", "ambiguous", "unresolved"]).toContain(r.status);
+  }
 });
 
 test("one result per anchor in decision, evidence and anchor order", async () => {
@@ -908,8 +923,9 @@ test("resolution is report-only: it never mutates the index, boxes or progress",
     total: 5,
     percent: 0,
   });
-  for (const decision of index.decisions)
+  for (const decision of index.decisions) {
     expect(decision.implementation.verification).toBe("unverified");
+  }
   expect(index.provenance.implementation).toBe("not-verified");
 });
 

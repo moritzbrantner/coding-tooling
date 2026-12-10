@@ -1,18 +1,21 @@
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
+
 import { analyzeSnapshot, selectedRemoteFiles } from "../site/preflight.js";
-import { collectLocalProjectToolchainEvidence } from "../src/normalized-evidence.ts";
 import {
   collectGithubProjectToolchainEvidence,
   projectToolchainOutcome,
   projectToolchainPaths,
 } from "../site/project-toolchain.js";
+import { collectLocalProjectToolchainEvidence } from "../src/normalized-evidence.ts";
 
 const roots = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 function snapshot(files, treeTruncated = false) {
   return {

@@ -2,10 +2,13 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 
-import type { FindingScaffold } from "./expectation-model.ts";
-import type { PackageInfo, DetectorContext } from "./expectation-package-context.ts";
-import { normalizePath } from "./expectation-package-context.ts";
 import type { RawFinding } from "./expectation-detector-types.ts";
+import type { FindingScaffold } from "./expectation-model.ts";
+import {
+  type PackageInfo,
+  type DetectorContext,
+  normalizePath,
+} from "./expectation-package-context.ts";
 import { relativePosix } from "./shared.ts";
 
 const typeScriptSourceExtensions = [".ts", ".tsx", ".mts", ".cts"];
@@ -21,11 +24,12 @@ type SourceKind = "typescript" | "javascript";
 
 function testIdentity(path: string, packageInfo: PackageInfo): string | undefined {
   const local = normalizePath(relative(packageInfo.directory, path));
-  const withoutRoot = local.startsWith("tests/")
-    ? local.slice(6)
-    : local.startsWith("src/")
-      ? local.slice(4)
-      : local;
+  let withoutRoot: string;
+  if (local.startsWith("tests/")) {
+    withoutRoot = local.slice(6);
+  } else {
+    withoutRoot = local.startsWith("src/") ? local.slice(4) : local;
+  }
   const match = /^(.*)\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/.exec(withoutRoot);
   return match?.[1];
 }
@@ -46,7 +50,9 @@ function moduleSpecifiers(content: string): string[] {
   ];
   for (const pattern of patterns) {
     for (const match of content.matchAll(pattern)) {
-      if (match[1]) result.push(match[1]);
+      if (match[1]) {
+        result.push(match[1]);
+      }
     }
   }
   return result;
@@ -58,10 +64,14 @@ function sourceCandidates(
   sourceExtensions: readonly string[],
   emittedAliases?: ReadonlyMap<string, readonly string[]>,
 ): string[] {
-  if (!specifier.startsWith(".")) return [];
+  if (!specifier.startsWith(".")) {
+    return [];
+  }
   const base = resolve(dirname(importer), specifier);
   const extension = extname(base);
-  if (sourceExtensions.includes(extension)) return [base];
+  if (sourceExtensions.includes(extension)) {
+    return [base];
+  }
 
   const emittedCandidates = emittedAliases?.get(extension);
   if (emittedCandidates) {
@@ -69,7 +79,9 @@ function sourceCandidates(
     return emittedCandidates.map((candidate) => `${withoutExtension}${candidate}`);
   }
 
-  if (extension) return [];
+  if (extension) {
+    return [];
+  }
   return [
     ...sourceExtensions.map((candidate) => `${base}${candidate}`),
     ...sourceExtensions.map((candidate) => join(base, `index${candidate}`)),
@@ -85,7 +97,9 @@ const playwrightConfigNames = ["ts", "mts", "cts", "js", "mjs", "cjs"].map(
  * exercise what those scripts build, so the scripts are test roots alongside the spec files.
  */
 function playwrightServerScripts(packageInfo: PackageInfo): string[] {
-  if (!packageInfo.testFiles.some((path) => /\.spec\.[cm]?[jt]sx?$/.test(path))) return [];
+  if (!packageInfo.testFiles.some((path) => /\.spec\.[cm]?[jt]sx?$/.test(path))) {
+    return [];
+  }
   const scripts: string[] = [];
   for (const name of playwrightConfigNames) {
     let content: string;
@@ -97,8 +111,9 @@ function playwrightServerScripts(packageInfo: PackageInfo): string[] {
     for (const command of content.matchAll(/\bcommand\s*:\s*(["'`])((?:(?!\1).)*)\1/g)) {
       for (const script of command[2]!.matchAll(
         /(?:^|[\s;&|])(?:bun|node|tsx|deno\s+run)\s+(?:run\s+)?(?:-\S+\s+)*([\w./-]+\.[cm]?[jt]sx?)\b/g,
-      ))
+      )) {
         scripts.push(resolve(packageInfo.directory, script[1]!));
+      }
     }
   }
   return scripts;
@@ -110,11 +125,14 @@ function playwrightServerScripts(packageInfo: PackageInfo): string[] {
  */
 function sourcePathLiterals(content: string, packageInfo: PackageInfo): string[] {
   const paths: string[] = [];
-  for (const match of content.matchAll(/["'`](\.?\/?src\/[\w./-]+\.[cm]?[jt]sx?)["'`]/g))
+  for (const match of content.matchAll(/["'`](\.?\/?src\/[\w./-]+\.[cm]?[jt]sx?)["'`]/g)) {
     paths.push(resolve(packageInfo.directory, match[1]!));
+  }
   for (const match of content.matchAll(/\bjoin\(\s*[\w.]+((?:\s*,\s*["'][\w.-]+["'])+)\s*\)/g)) {
     const segments = [...match[1]!.matchAll(/["']([\w.-]+)["']/g)].map((value) => value[1]!);
-    if (segments[0] === "src") paths.push(resolve(packageInfo.directory, ...segments));
+    if (segments[0] === "src") {
+      paths.push(resolve(packageInfo.directory, ...segments));
+    }
   }
   return paths;
 }
@@ -145,13 +163,20 @@ function reachableSources(
     const candidates = moduleSpecifiers(content).map((specifier) =>
       sourceCandidates(importer, specifier, sourceExtensions, emittedAliases),
     );
-    if (serverScripts.has(importer))
-      for (const path of sourcePathLiterals(content, packageInfo)) candidates.push([path]);
+    if (serverScripts.has(importer)) {
+      for (const path of sourcePathLiterals(content, packageInfo)) {
+        candidates.push([path]);
+      }
+    }
     for (const options of candidates) {
       const target = options.find((candidate) => sources.has(resolve(candidate)));
-      if (!target) continue;
+      if (!target) {
+        continue;
+      }
       const resolvedTarget = resolve(target);
-      if (reachable.has(resolvedTarget)) continue;
+      if (reachable.has(resolvedTarget)) {
+        continue;
+      }
       reachable.add(resolvedTarget);
       if (!queued.has(resolvedTarget)) {
         queued.add(resolvedTarget);
@@ -173,8 +198,17 @@ function matchingTest(
     const test = testIdentity(testFile, packageInfo);
     return test === identity || test?.startsWith(`${identity}-`) === true;
   });
-  if (matching) return matching;
+  if (matching) {
+    return matching;
+  }
   return testReachability.has(resolve(source)) ? "<reachable-from-test>" : undefined;
+}
+
+function plannedTestExtension(sourceKind: SourceKind, extension: string): string {
+  if (sourceKind === "typescript") {
+    return extension === ".tsx" ? ".tsx" : ".ts";
+  }
+  return extension === ".jsx" || extension === ".mjs" || extension === ".cjs" ? extension : ".js";
 }
 
 function plannedTestPath(
@@ -187,14 +221,7 @@ function plannedTestPath(
   const withoutSourceRoot = local.startsWith("src/") ? local.slice(4) : local;
   const extension = extname(withoutSourceRoot);
   const stem = withoutSourceRoot.slice(0, -extension.length);
-  const testExtension =
-    sourceKind === "typescript"
-      ? extension === ".tsx"
-        ? ".tsx"
-        : ".ts"
-      : extension === ".jsx" || extension === ".mjs" || extension === ".cjs"
-        ? extension
-        : ".js";
+  const testExtension = plannedTestExtension(sourceKind, extension);
   return relativePosix(root, join(packageInfo.directory, "tests", `${stem}.test${testExtension}`));
 }
 
@@ -204,7 +231,9 @@ function selectedTestScript(
   const scripts = packageInfo.manifest.scripts ?? {};
   for (const name of ["test:unit", "test"]) {
     const command = scripts[name];
-    if (typeof command === "string" && command.trim()) return { name, command };
+    if (typeof command === "string" && command.trim()) {
+      return { name, command };
+    }
   }
   return undefined;
 }
@@ -216,9 +245,13 @@ function usesBunTestRunner(packageInfo: PackageInfo): boolean {
 
 function verificationForTest(packageInfo: PackageInfo, root: string, target: string): string[][] {
   const test = selectedTestScript(packageInfo);
-  if (!test) return [];
+  if (!test) {
+    return [];
+  }
   const localTarget = normalizePath(relative(packageInfo.directory, join(root, target)));
-  if (usesBunTestRunner(packageInfo)) return [["bun", "test", localTarget]];
+  if (usesBunTestRunner(packageInfo)) {
+    return [["bun", "test", localTarget]];
+  }
   return packageInfo.usesBun
     ? [["bun", "run", test.name, "--", localTarget]]
     : [["npm", "run", test.name, "--", localTarget]];
@@ -234,7 +267,9 @@ function testScaffold(
   target: string,
   packageInfo: PackageInfo,
 ): FindingScaffold | undefined {
-  if (!usesBunTestRunner(packageInfo)) return undefined;
+  if (!usesBunTestRunner(packageInfo)) {
+    return undefined;
+  }
   const sourceLabel = normalizePath(relative(packageInfo.directory, source));
   const workMarker = testWorkMarkerKey(sourceLabel);
   return {
@@ -258,7 +293,9 @@ function missingSourceTestFindings(
   sourceKind: SourceKind,
   emittedAliases?: ReadonlyMap<string, readonly string[]>,
 ): RawFinding[] {
-  if (!selectedTestScript(packageInfo)) return [];
+  if (!selectedTestScript(packageInfo)) {
+    return [];
+  }
   const testReachability = reachableSources(
     packageInfo,
     sourceFiles,
@@ -267,7 +304,9 @@ function missingSourceTestFindings(
   );
   const findings: RawFinding[] = [];
   for (const source of sourceFiles) {
-    if (matchingTest(source, packageInfo, testReachability)) continue;
+    if (matchingTest(source, packageInfo, testReachability)) {
+      continue;
+    }
     const sourcePath = relativePosix(root, source);
     const target = plannedTestPath(root, source, packageInfo, sourceKind);
     findings.push({

@@ -39,7 +39,9 @@ export type PublicContractCaseExecution = {
 };
 
 export function validatePublicContractCaseReference(reference: PublicContractCaseReference): void {
-  if (!reference.id?.trim()) throw new Error("Public contract case id must not be empty");
+  if (!reference.id?.trim()) {
+    throw new Error("Public contract case id must not be empty");
+  }
   if (!publicContractHttpBehaviors.includes(reference.behavior)) {
     throw new Error(`Unknown public contract HTTP behavior: ${String(reference.behavior)}`);
   }

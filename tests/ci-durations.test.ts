@@ -12,7 +12,9 @@ const recorded = JSON.parse(
 
 function fixtureApi(responses: Record<string, unknown>): GitHubApi {
   return (path) => {
-    if (!(path in responses)) throw new Error(`HTTP 404: ${path}`);
+    if (!(path in responses)) {
+      throw new Error(`HTTP 404: ${path}`);
+    }
     return responses[path];
   };
 }

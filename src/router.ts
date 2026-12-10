@@ -4,22 +4,26 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { agentSummaryCommand } from "./agent-summary.ts";
-import { decisionAtlasCommand } from "./decision-atlas-cli.ts";
-import { daqCommand } from "./daq-cli.ts";
 import { agentHandoffCommand, agentVerificationCommand, taskPacketCommand } from "./agent-work.ts";
+import { ciDurations, formatCiDurations } from "./ci-durations.ts";
+import { formatCiReliability } from "./ci-reliability-format.ts";
+import { ciReliability } from "./ci-reliability.ts";
 import { writeReport } from "./core.ts";
+import { daqCommand } from "./daq-cli.ts";
+import { decisionAtlasCommand } from "./decision-atlas-cli.ts";
 import { entryMain } from "./entry.ts";
 import { fleetAuthorityGraph } from "./fleet-authority-graph.ts";
 import { fleetRenovateReport } from "./fleet-renovate.ts";
 import { reconcileFleetSourceDependencies } from "./fleet-source-deps.ts";
+import { formatHotspots, hotspotEvidence } from "./hotspots.ts";
 import type { ResultEnvelope } from "./model.ts";
+import { nextSliceCommand } from "./next-slice.ts";
+import { performanceAcceptance } from "./performance-acceptance.ts";
 import {
   formatPerformanceApplicability,
   performanceApplicability,
   fleetPerformanceApplicability,
 } from "./performance-applicability.ts";
-import { nextSliceCommand } from "./next-slice.ts";
-import { performanceAcceptance } from "./performance-acceptance.ts";
 import { performanceHistory } from "./performance-history.ts";
 import { pullRequestIntegrationReceipt } from "./pr-integration-receipt.ts";
 import {
@@ -27,25 +31,32 @@ import {
   repositoryContractCommand,
 } from "./repository-contract-verification.ts";
 import { repositoryRoot } from "./shared.ts";
-import { formatHotspots, hotspotEvidence } from "./hotspots.ts";
-import { ciDurations, formatCiDurations } from "./ci-durations.ts";
-import { ciReliability } from "./ci-reliability.ts";
-import { formatCiReliability } from "./ci-reliability-format.ts";
 import { formatSizeEvidence, sizeEvidence } from "./size-evidence.ts";
-import { formatWorkComplexity, workComplexityEvidence } from "./work-complexity.ts";
-import { workContractBindings } from "./work-contract-bindings.ts";
 import { sourceDependencies } from "./source-deps.ts";
 import { verifySourceDependencyGraph } from "./source-graph.ts";
+import { formatWorkComplexity, workComplexityEvidence } from "./work-complexity.ts";
+import { workContractBindings } from "./work-contract-bindings.ts";
 
 function option(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(`--${name}`);
-  if (index < 0) return undefined;
+  if (index < 0) {
+    return undefined;
+  }
   const value = argv[index + 1];
   return value && !value.startsWith("--") ? value : undefined;
 }
 
 function exitCode(status: ResultEnvelope<Record<string, unknown>>["status"]): number {
-  return status === "passed" ? 0 : status === "failed" ? 1 : status === "unavailable" ? 2 : 3;
+  if (status === "passed") {
+    return 0;
+  }
+  if (status === "failed") {
+    return 1;
+  }
+  if (status === "unavailable") {
+    return 2;
+  }
+  return 3;
 }
 
 function print(result: ResultEnvelope<Record<string, unknown>>, compact: boolean): number {
@@ -59,7 +70,9 @@ function writeOptionalReport(
   result: ResultEnvelope<Record<string, unknown>>,
 ): void {
   const report = option(argv, "report");
-  if (report) writeReport(result, resolve(root, report));
+  if (report) {
+    writeReport(result, resolve(root, report));
+  }
 }
 
 function usage(): number {
@@ -101,13 +114,19 @@ function validFlags(
   for (let index = start; index < argv.length; index += 1) {
     const value = argv[index]!;
     if (!value.startsWith("--")) {
-      if (strictPositionals) return false;
+      if (strictPositionals) {
+        return false;
+      }
       continue;
     }
-    if (!allowed.has(value)) return false;
+    if (!allowed.has(value)) {
+      return false;
+    }
     if (valueFlags.has(value)) {
       const next = argv[index + 1];
-      if (!next || next.startsWith("--")) return false;
+      if (!next || next.startsWith("--")) {
+        return false;
+      }
       index += 1;
     }
   }
@@ -121,23 +140,35 @@ export function routerMain(argv = process.argv.slice(2)): number {
       (argv[0] === "performance" && argv[1] === "bindings" ? process.cwd() : repositoryRoot()),
   );
 
-  if (argv[0] === "decision-atlas") return decisionAtlasCommand(argv.slice(1));
-  if (argv[0] === "daq") return daqCommand(argv.slice(1));
+  if (argv[0] === "decision-atlas") {
+    return decisionAtlasCommand(argv.slice(1));
+  }
+  if (argv[0] === "daq") {
+    return daqCommand(argv.slice(1));
+  }
 
   if (argv[0] === "agent") {
     const action = argv[1];
     if (action === "summary") {
-      if (!validFlags(argv, 2, new Set(["--root"]))) return usage();
+      if (!validFlags(argv, 2, new Set(["--root"]))) {
+        return usage();
+      }
       return print(agentSummaryCommand(root), compact);
     }
     const packetPath = argv[2];
-    if (!packetPath || packetPath.startsWith("--")) return usage();
+    if (!packetPath || packetPath.startsWith("--")) {
+      return usage();
+    }
     if (action === "task-packet") {
-      if (!validFlags(argv, 3, new Set(["--root"]))) return usage();
+      if (!validFlags(argv, 3, new Set(["--root"]))) {
+        return usage();
+      }
       return print(taskPacketCommand(root, packetPath), compact);
     }
     if (action === "verify") {
-      if (!validFlags(argv, 3, new Set(["--root", "--report"]))) return usage();
+      if (!validFlags(argv, 3, new Set(["--root", "--report"]))) {
+        return usage();
+      }
       const result = agentVerificationCommand(root, packetPath);
       writeOptionalReport(root, argv, result);
       return print(result, compact);
@@ -146,8 +177,9 @@ export function routerMain(argv = process.argv.slice(2)): number {
       if (
         !validFlags(argv, 3, new Set(["--root", "--report", "--verification-report"])) ||
         !option(argv, "verification-report")
-      )
+      ) {
         return usage();
+      }
       const result = agentHandoffCommand(root, packetPath, option(argv, "verification-report")!);
       writeOptionalReport(root, argv, result);
       return print(result, compact);
@@ -156,13 +188,17 @@ export function routerMain(argv = process.argv.slice(2)): number {
   }
 
   if (argv[0] === "next") {
-    if (!validFlags(argv, 1, new Set(["--root"]))) return usage();
+    if (!validFlags(argv, 1, new Set(["--root"]))) {
+      return usage();
+    }
     return print(nextSliceCommand(root), compact);
   }
 
   if (argv[0] === "pr" && argv[1] === "receipt") {
     const prNumber = Number(argv[2]);
-    if (!Number.isInteger(prNumber) || prNumber <= 0) return usage();
+    if (!Number.isInteger(prNumber) || prNumber <= 0) {
+      return usage();
+    }
     if (!validFlags(argv, 3, new Set(["--root", "--expected-head", "--expected-base"]))) {
       return usage();
     }
@@ -184,30 +220,47 @@ export function routerMain(argv = process.argv.slice(2)): number {
       action !== "smoke" &&
       action !== "restore" &&
       action !== "deactivate"
-    )
+    ) {
       return usage();
-    if (!validFlags(argv, 2, new Set(["--root", "--config"]))) return usage();
-    const normalizedAction =
-      action === "prepare" ? "activate" : action === "restore" ? "deactivate" : action;
+    }
+    if (!validFlags(argv, 2, new Set(["--root", "--config"]))) {
+      return usage();
+    }
+    let normalizedAction: Parameters<typeof sourceDependencies>[1];
+    if (action === "prepare") {
+      normalizedAction = "activate";
+    } else if (action === "restore") {
+      normalizedAction = "deactivate";
+    } else {
+      normalizedAction = action;
+    }
     return print(sourceDependencies(root, normalizedAction, option(argv, "config")), compact);
   }
 
   if (argv[0] === "source-deps" && argv[1] === "verify-graph") {
-    if (!validFlags(argv, 2, new Set(["--root", "--config"]))) return usage();
+    if (!validFlags(argv, 2, new Set(["--root", "--config"]))) {
+      return usage();
+    }
     return print(verifySourceDependencyGraph(root, option(argv, "config")), compact);
   }
 
   if (argv[0] === "fleet" && argv[1] === "authority-graph") {
-    if (!validFlags(argv, 2, new Set(["--root"]))) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]))) {
+      return usage();
+    }
     return print(fleetAuthorityGraph(root), compact);
   }
 
   if (argv[0] === "fleet" && argv[1] === "renovate") {
-    if (!validFlags(argv, 2, new Set(["--root", "--repo"]), new Set(), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root", "--repo"]), new Set(), true)) {
+      return usage();
+    }
     const repositories = argv.flatMap((value, index) =>
       value === "--repo" && index >= 2 ? [argv[index + 1]!] : [],
     );
-    if (repositories.some((value) => !/^[\w.-]+\/[\w.-]+$/.test(value))) return usage();
+    if (repositories.some((value) => !/^[\w.-]+\/[\w.-]+$/.test(value))) {
+      return usage();
+    }
     return print(
       fleetRenovateReport(root, repositories.length > 0 ? { repositories } : {}),
       compact,
@@ -215,7 +268,9 @@ export function routerMain(argv = process.argv.slice(2)): number {
   }
 
   if (argv[0] === "repository" && argv[1] === "contract") {
-    if (!validFlags(argv, 2, new Set(["--root"]), new Set(["--execute"]), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(["--execute"]), true)) {
+      return usage();
+    }
     return print(repositoryContractCommand(root, { execute: argv.includes("--execute") }), compact);
   }
 
@@ -229,10 +284,13 @@ export function routerMain(argv = process.argv.slice(2)): number {
         new Set(),
         true,
       )
-    )
+    ) {
       return usage();
+    }
     const values = numbers.map((name) => option(argv, name));
-    if (values.some((value) => value !== undefined && !/^[1-9]\d*$/.test(value))) return usage();
+    if (values.some((value) => value !== undefined && !/^[1-9]\d*$/.test(value))) {
+      return usage();
+    }
     const [days, minCommits, minLines] = values.map((value) =>
       value === undefined ? undefined : Number(value),
     );
@@ -241,9 +299,13 @@ export function routerMain(argv = process.argv.slice(2)): number {
       ...(minCommits === undefined ? {} : { minCommits }),
       ...(minLines === undefined ? {} : { minLines }),
     });
-    if (compact) return print(result, compact);
+    if (compact) {
+      return print(result, compact);
+    }
     console.log(formatHotspots(result.data));
-    for (const diagnostic of result.diagnostics) console.error(diagnostic.message);
+    for (const diagnostic of result.diagnostics) {
+      console.error(diagnostic.message);
+    }
     return exitCode(result.status);
   }
 
@@ -256,17 +318,24 @@ export function routerMain(argv = process.argv.slice(2)): number {
         new Set(["--any-branch"]),
         true,
       )
-    )
+    ) {
       return usage();
+    }
     const repo = option(argv, "repo");
     const runs = option(argv, "runs");
     const workflow = option(argv, "workflow");
     const branch = option(argv, "branch");
     const event = option(argv, "event");
     const anyBranch = argv.includes("--any-branch");
-    if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return usage();
-    if (runs !== undefined && !(/^[1-9]\d*$/.test(runs) && Number(runs) <= 100)) return usage();
-    if (anyBranch && branch !== undefined) return usage();
+    if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+      return usage();
+    }
+    if (runs !== undefined && !(/^[1-9]\d*$/.test(runs) && Number(runs) <= 100)) {
+      return usage();
+    }
+    if (anyBranch && branch !== undefined) {
+      return usage();
+    }
     const result = ciDurations(root, {
       ...(repo === undefined ? {} : { repo }),
       ...(runs === undefined ? {} : { runs: Number(runs) }),
@@ -275,9 +344,13 @@ export function routerMain(argv = process.argv.slice(2)): number {
       ...(event === undefined ? {} : { event }),
       ...(anyBranch ? { anyBranch } : {}),
     });
-    if (compact) return print(result, compact);
+    if (compact) {
+      return print(result, compact);
+    }
     console.log(formatCiDurations(result.data));
-    for (const diagnostic of result.diagnostics) console.error(diagnostic.message);
+    for (const diagnostic of result.diagnostics) {
+      console.error(diagnostic.message);
+    }
     return exitCode(result.status);
   }
 
@@ -301,8 +374,9 @@ export function routerMain(argv = process.argv.slice(2)): number {
         new Set(),
         true,
       )
-    )
+    ) {
       return usage();
+    }
     const repo = option(argv, "repo");
     const workflow = option(argv, "workflow");
     const days = option(argv, "days");
@@ -313,14 +387,24 @@ export function routerMain(argv = process.argv.slice(2)): number {
     const event = option(argv, "event");
     const annotationsPath = option(argv, "annotations");
     const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
-    if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) return usage();
-    if (days !== undefined && !(/^[1-9]\d*$/.test(days) && Number(days) <= 365)) return usage();
-    if (maxRuns !== undefined && !(/^[1-9]\d*$/.test(maxRuns) && Number(maxRuns) <= 1000))
+    if (repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
       return usage();
-    if (days !== undefined && since !== undefined) return usage();
-    if (until !== undefined && since === undefined) return usage();
-    if ((since !== undefined && !isDate(since)) || (until !== undefined && !isDate(until)))
+    }
+    if (days !== undefined && !(/^[1-9]\d*$/.test(days) && Number(days) <= 365)) {
       return usage();
+    }
+    if (maxRuns !== undefined && !(/^[1-9]\d*$/.test(maxRuns) && Number(maxRuns) <= 1000)) {
+      return usage();
+    }
+    if (days !== undefined && since !== undefined) {
+      return usage();
+    }
+    if (until !== undefined && since === undefined) {
+      return usage();
+    }
+    if ((since !== undefined && !isDate(since)) || (until !== undefined && !isDate(until))) {
+      return usage();
+    }
     const result = ciReliability(root, {
       ...(repo === undefined ? {} : { repo }),
       ...(workflow === undefined ? {} : { workflow }),
@@ -332,9 +416,16 @@ export function routerMain(argv = process.argv.slice(2)): number {
       ...(event === undefined ? {} : { event }),
       ...(annotationsPath === undefined ? {} : { annotationsPath }),
     });
-    if (compact) return print(result, compact);
-    if (result.status === "passed") console.log(formatCiReliability(result.data));
-    else for (const diagnostic of result.diagnostics) console.error(diagnostic.message);
+    if (compact) {
+      return print(result, compact);
+    }
+    if (result.status === "passed") {
+      console.log(formatCiReliability(result.data));
+    } else {
+      for (const diagnostic of result.diagnostics) {
+        console.error(diagnostic.message);
+      }
+    }
     return exitCode(result.status);
   }
 
@@ -345,34 +436,49 @@ export function routerMain(argv = process.argv.slice(2)): number {
     const baseline = option(argv, "baseline");
     const result = sizeEvidence(root, baseline === undefined ? {} : { baseline });
     writeOptionalReport(root, argv, result);
-    if (compact) return print(result, compact);
+    if (compact) {
+      return print(result, compact);
+    }
     console.log(formatSizeEvidence(result.data));
-    for (const diagnostic of result.diagnostics) console.error(diagnostic.message);
+    for (const diagnostic of result.diagnostics) {
+      console.error(diagnostic.message);
+    }
     return exitCode(result.status);
   }
   if (argv[0] === "performance" && argv[1] === "work") {
-    if (!validFlags(argv, 2, new Set(["--root", "--evidence"]), new Set(), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root", "--evidence"]), new Set(), true)) {
+      return usage();
+    }
     const evidence = option(argv, "evidence");
     const result = workComplexityEvidence(
       root,
       evidence === undefined ? {} : { evidence: resolve(evidence) },
     );
-    if (compact) return print(result, compact);
+    if (compact) {
+      return print(result, compact);
+    }
     console.log(formatWorkComplexity(result.data));
-    for (const diagnostic of result.diagnostics) console.error(diagnostic.message);
+    for (const diagnostic of result.diagnostics) {
+      console.error(diagnostic.message);
+    }
     return exitCode(result.status);
   }
   if (argv[0] === "performance" && argv[1] === "bindings") {
-    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) {
+      return usage();
+    }
     return print(workContractBindings(root), compact);
   }
   if (argv[0] === "performance" && argv[1] === "history") {
-    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) {
+      return usage();
+    }
     return print(performanceHistory(root), compact);
   }
   if (argv[0] === "performance" && argv[1] === "acceptance") {
-    if (!validFlags(argv, 2, new Set(["--root", "--evidence", "--score"]), new Set(), true))
+    if (!validFlags(argv, 2, new Set(["--root", "--evidence", "--score"]), new Set(), true)) {
       return usage();
+    }
     const evidence = option(argv, "evidence");
     const score = option(argv, "score");
     return print(
@@ -384,24 +490,36 @@ export function routerMain(argv = process.argv.slice(2)): number {
     );
   }
   if (argv[0] === "performance" && argv[1] === "applicability") {
-    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) {
+      return usage();
+    }
     const result = performanceApplicability(root);
-    if (compact) return print(result, compact);
+    if (compact) {
+      return print(result, compact);
+    }
     console.log(formatPerformanceApplicability(result.data));
-    for (const diagnostic of result.diagnostics) console.error(diagnostic.message);
+    for (const diagnostic of result.diagnostics) {
+      console.error(diagnostic.message);
+    }
     return exitCode(result.status);
   }
   if (argv[0] === "fleet" && argv[1] === "performance") {
-    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) {
+      return usage();
+    }
     return print(fleetPerformanceApplicability(root), compact);
   }
   if (argv[0] === "fleet" && argv[1] === "contracts") {
-    if (!validFlags(argv, 2, new Set(["--root"]), new Set(["--execute"]), true)) return usage();
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(["--execute"]), true)) {
+      return usage();
+    }
     return print(fleetRepositoryContracts(root, { execute: argv.includes("--execute") }), compact);
   }
 
   if (argv[0] === "fleet" && argv[1] === "source-deps" && argv[2] === "reconcile") {
-    if (!validFlags(argv, 3, new Set(["--root"]), new Set(["--apply"]))) return usage();
+    if (!validFlags(argv, 3, new Set(["--root"]), new Set(["--apply"]))) {
+      return usage();
+    }
     return print(
       reconcileFleetSourceDependencies(root, { apply: argv.includes("--apply") }),
       compact,
@@ -412,4 +530,6 @@ export function routerMain(argv = process.argv.slice(2)): number {
 }
 
 const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
-if (import.meta.url === entry) process.exitCode = routerMain();
+if (import.meta.url === entry) {
+  process.exitCode = routerMain();
+}

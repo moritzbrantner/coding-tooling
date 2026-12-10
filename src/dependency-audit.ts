@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type { ResultEnvelope } from "./model.ts";
-import { readSourceDependencyConfig } from "./source-deps.ts";
 import { relativePosix } from "./shared.ts";
+import { readSourceDependencyConfig } from "./source-deps.ts";
 
 export type ArchitectureLayer = "foundation" | "domain" | "adapter" | "application" | "tooling";
 export type DependencyRelation = "foundation" | "capability" | "adapter" | "tooling" | "optional";
@@ -56,7 +56,9 @@ function repositoryFromGit(value: string): string | undefined {
 function sourcePatchRepositories(root: string): Map<string, string[]> {
   const sourcePath = resolve(root, ".coding-tooling.source-deps.json");
   const grouped = new Map<string, string[]>();
-  if (!existsSync(sourcePath)) return grouped;
+  if (!existsSync(sourcePath)) {
+    return grouped;
+  }
 
   let patches;
   try {
@@ -67,12 +69,16 @@ function sourcePatchRepositories(root: string): Map<string, string[]> {
 
   for (const patch of patches) {
     const repository = repositoryFromGit(patch.git);
-    if (!repository) continue;
+    if (!repository) {
+      continue;
+    }
     const packages = grouped.get(repository) ?? [];
     packages.push(patch.package);
     grouped.set(repository, packages);
   }
-  for (const packages of grouped.values()) packages.sort();
+  for (const packages of grouped.values()) {
+    packages.sort();
+  }
   return grouped;
 }
 
@@ -84,7 +90,9 @@ function findCycles(graph: Record<string, string[]>): string[][] {
   const fingerprints = new Set<string>();
 
   function visit(node: string): void {
-    if (visited.has(node)) return;
+    if (visited.has(node)) {
+      return;
+    }
     if (visiting.has(node)) {
       const start = path.indexOf(node);
       const cycle = [...path.slice(start), node];
@@ -98,13 +106,17 @@ function findCycles(graph: Record<string, string[]>): string[][] {
 
     visiting.add(node);
     path.push(node);
-    for (const dependency of graph[node] ?? []) visit(dependency);
+    for (const dependency of graph[node] ?? []) {
+      visit(dependency);
+    }
     path.pop();
     visiting.delete(node);
     visited.add(node);
   }
 
-  for (const node of Object.keys(graph).sort()) visit(node);
+  for (const node of Object.keys(graph).sort()) {
+    visit(node);
+  }
   return cycles;
 }
 
@@ -113,7 +125,9 @@ function validateDirection(
   dependency: ArchitectureDependency,
   allowedSideways: Set<string>,
 ): DependencyFinding | undefined {
-  if (dependency.relation === "adapter" || dependency.relation === "tooling") return undefined;
+  if (dependency.relation === "adapter" || dependency.relation === "tooling") {
+    return undefined;
+  }
 
   if (
     currentLayer === "foundation" &&
@@ -163,7 +177,9 @@ function validateDirection(
 }
 
 function loadConfig(path: string): DependencyAuditConfig | undefined {
-  if (!existsSync(path)) return undefined;
+  if (!existsSync(path)) {
+    return undefined;
+  }
   try {
     return JSON.parse(readFileSync(path, "utf8")) as DependencyAuditConfig;
   } catch {
@@ -245,7 +261,9 @@ export function auditDependencies(
   const allowedSideways = new Set(config.allowedSideways ?? []);
   for (const dependency of dependencies.values()) {
     const finding = validateDirection(config.repository.layer, dependency, allowedSideways);
-    if (finding) findings.push(finding);
+    if (finding) {
+      findings.push(finding);
+    }
   }
 
   const sourceRepositories = sourcePatchRepositories(root);
@@ -296,7 +314,9 @@ export function auditDependencies(
   }
 
   for (const ownership of config.ownership ?? []) {
-    if (ownership.mode === "compatibility") continue;
+    if (ownership.mode === "compatibility") {
+      continue;
+    }
     if (ownership.sourceRepository !== ownership.releaseRepository) {
       findings.push({
         severity: "error",

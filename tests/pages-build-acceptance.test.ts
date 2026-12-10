@@ -7,7 +7,9 @@ import { checkPagesArtifact } from "../scripts/check-pages.ts";
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 function artifact(): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-pages-acceptance-"));

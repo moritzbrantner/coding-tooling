@@ -61,21 +61,37 @@ function packageTechnologies(root: string): Set<string> {
     (candidate) => basename(candidate) === "package.json",
   )) {
     const manifest = readJson<PackageManifest>(path);
-    if (!manifest) continue;
+    if (!manifest) {
+      continue;
+    }
     const deps = { ...manifest.dependencies, ...manifest.devDependencies };
-    if ("@playwright/test" in deps || "playwright" in deps) technologies.add("playwright");
-    if ("@testing-library/react" in deps) technologies.add("testing-library");
-    if ("@tanstack/react-query" in deps) technologies.add("tanstack-query");
-    if ("react-hook-form" in deps) technologies.add("react-hook-form");
-    if ("zustand" in deps) technologies.add("zustand");
-    if ("@moritzbrantner/ui" in deps) technologies.add("moritzbrantner-ui");
+    if ("@playwright/test" in deps || "playwright" in deps) {
+      technologies.add("playwright");
+    }
+    if ("@testing-library/react" in deps) {
+      technologies.add("testing-library");
+    }
+    if ("@tanstack/react-query" in deps) {
+      technologies.add("tanstack-query");
+    }
+    if ("react-hook-form" in deps) {
+      technologies.add("react-hook-form");
+    }
+    if ("zustand" in deps) {
+      technologies.add("zustand");
+    }
+    if ("@moritzbrantner/ui" in deps) {
+      technologies.add("moritzbrantner-ui");
+    }
   }
   return technologies;
 }
 
 function repositoryTechnologies(root: string, components: Component[]): string[] {
   const technologies = new Set(components.flatMap((component) => component.technologies));
-  for (const technology of packageTechnologies(root)) technologies.add(technology);
+  for (const technology of packageTechnologies(root)) {
+    technologies.add(technology);
+  }
   if (walkFiles(root, 3).some((path) => basename(path).startsWith("Dockerfile"))) {
     technologies.add("dockerfile");
   }
@@ -88,12 +104,20 @@ function recommendedModules(
   technologies: string[],
 ): string[] {
   const modules = new Set<string>(["dependencies", "environment", "git"]);
-  if (basename(root).toLowerCase().includes("template")) modules.add("template-authoring");
-  if (technologies.includes("react")) modules.add("ui");
-  if (technologies.includes("dockerfile")) modules.add("dockerfile");
+  if (basename(root).toLowerCase().includes("template")) {
+    modules.add("template-authoring");
+  }
+  if (technologies.includes("react")) {
+    modules.add("ui");
+  }
+  if (technologies.includes("dockerfile")) {
+    modules.add("dockerfile");
+  }
   for (const technology of technologies) {
     const module = moduleForTechnology[technology];
-    if (module) modules.add(module);
+    if (module) {
+      modules.add(module);
+    }
   }
   return [...modules].sort();
 }
@@ -124,8 +148,12 @@ function recommendedConfig(
     required.add("build");
     required.add("test:unit");
   }
-  if (hasRust || hasPackage) required.add("lint");
-  if (hasTypescript) required.add("typecheck");
+  if (hasRust || hasPackage) {
+    required.add("lint");
+  }
+  if (hasTypescript) {
+    required.add("typecheck");
+  }
 
   optional.add("test:integration");
   optional.add("test:integration:workflow");
@@ -133,14 +161,22 @@ function recommendedConfig(
     optional.add("test:e2e:smoke");
     optional.add("test:accessibility");
   }
-  if (technologies.includes("playwright")) optional.add("test:e2e");
+  if (technologies.includes("playwright")) {
+    optional.add("test:e2e");
+  }
   if (technologies.includes("storybook")) {
     optional.add("storybook:check");
     optional.add("test:visual");
   }
-  if (technologies.includes("lighthouse")) optional.add("web:audit");
-  if (hasRust) optional.add("benchmark:smoke");
-  if (isTemplate) optional.add("template:smoke");
+  if (technologies.includes("lighthouse")) {
+    optional.add("web:audit");
+  }
+  if (hasRust) {
+    optional.add("benchmark:smoke");
+  }
+  if (isTemplate) {
+    optional.add("template:smoke");
+  }
 
   for (const capability of [
     "test:integration",
@@ -163,22 +199,32 @@ function recommendedConfig(
     "web:audit",
     "template:smoke",
   ] as const) {
-    if (available.has(capability)) optional.add(capability);
+    if (available.has(capability)) {
+      optional.add(capability);
+    }
   }
 
-  for (const capability of required) optional.delete(capability);
+  for (const capability of required) {
+    optional.delete(capability);
+  }
   const fast = orderedCapabilities(required);
   const full = orderedCapabilities([...required, ...optional]);
   const tiers: Record<string, Capability[]> = { fast, full };
-  if (optional.has("test:integration")) tiers.integration = ["test:integration"];
-  if (optional.has("test:integration:workflow")) tiers.workflow = ["test:integration:workflow"];
+  if (optional.has("test:integration")) {
+    tiers.integration = ["test:integration"];
+  }
+  if (optional.has("test:integration:workflow")) {
+    tiers.workflow = ["test:integration:workflow"];
+  }
 
   const e2e = orderedCapabilities(
     ["test:e2e:smoke", "test:e2e", "test:accessibility"].filter((capability) =>
       optional.has(capability as Capability),
     ) as Capability[],
   );
-  if (e2e.length > 0) tiers.e2e = e2e;
+  if (e2e.length > 0) {
+    tiers.e2e = e2e;
+  }
 
   const performance = orderedCapabilities(
     [
@@ -192,7 +238,9 @@ function recommendedConfig(
       "performance:work",
     ].filter((capability) => optional.has(capability as Capability)) as Capability[],
   );
-  if (performance.length > 0) tiers.performance = performance;
+  if (performance.length > 0) {
+    tiers.performance = performance;
+  }
 
   return {
     schemaVersion: 1,
@@ -225,7 +273,9 @@ export function repositoryFoundationRecommendation(root = repositoryRoot()): {
 }
 
 function dependencyUpdaterDiagnostics(renovate: RenovateFoundationRecommendation) {
-  if (!renovate.dependabotConfigPath || renovate.existingConfigPath) return [];
+  if (!renovate.dependabotConfigPath || renovate.existingConfigPath) {
+    return [];
+  }
   return [
     {
       code: "dependency-updater-overlap",
