@@ -153,6 +153,18 @@ ln -sfn "$PWD/src/router.ts" ~/.bun/bin/coding-tooling
 link that still points at `src/cli.ts` keeps working because running `cli.ts`
 directly forwards to the router.
 
+### Coding-agent utilities
+
+The repository's `mise.toml` also defines a compact set of common CLI utilities
+for agents. To make them available in **all** local repositories, install the
+managed global mise fragment with `./toolbox/install-global.sh --install`.
+For noninteractive agents, prefix the launch command with
+`/path/to/coding-tooling/toolbox/with-agent-tools.sh`.
+Alternatively, build the optional Docker toolbox to use the same utilities in
+a disposable container. Neither option changes the repository's CI toolchains.
+See [common coding-agent CLI tools](docs/agent-tools.md) for the list, setup,
+verification, and Docker commands.
+
 ## Repository adoption
 
 `coding-tooling adoption` makes adopting the current shared conventions and correctly scoped instruction files ([REPO-022](https://github.com/moritzbrantner/coding-agent-conventions/blob/main/conventions/repository/README.md)) a reviewable, per-repository migration. Policy authority stays in `coding-agent-conventions`; architecture, local rules and exceptions stay with the repository owner. The tool reports deterministic evidence and applies only groups the owner approved by hash.
