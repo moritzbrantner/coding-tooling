@@ -426,11 +426,12 @@ function ignoredOutputs(
   for (const entry of listed.split("\0").filter((value) => value.endsWith("/"))) {
     const absolute = resolve(root, entry);
     const name = basename(absolute);
-    const bucket = BUILD_OUTPUT_NAMES.has(name)
-      ? buildOutputs
-      : DEPENDENCY_CACHE_NAMES.has(name)
-        ? dependencyCaches
-        : undefined;
+    let bucket: OutputPath[] | undefined;
+    if (BUILD_OUTPUT_NAMES.has(name)) {
+      bucket = buildOutputs;
+    } else if (DEPENDENCY_CACHE_NAMES.has(name)) {
+      bucket = dependencyCaches;
+    }
     if (
       !bucket ||
       linkedWorktrees.some((path) => within(absolute, path) || within(path, absolute))
