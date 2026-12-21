@@ -11,6 +11,8 @@ coding-tooling affected [--base <git-ref>] [--json]
 coding-tooling doctor [--json]
 coding-tooling repository contract [--root <path>] [--execute] [--json]
 coding-tooling fleet contracts [--root <path>] [--execute] [--json]
+coding-tooling repository hygiene [--root <path>] [--apply] [--json]
+coding-tooling fleet hygiene [--root <path>] [--json]
 coding-tooling performance size [--root <path>] [--baseline <path>] [--report <path>] [--json]
 coding-tooling performance applicability [--root <path>] [--json]
 coding-tooling fleet performance [--root <path>] [--json]
@@ -27,6 +29,8 @@ coding-tooling conventions resolve [--root <path>] [--config <path>] [--conventi
 `conventions resolve` provides direct resolution from the current shared convention source. Module-managed consumers use `conventions.json` for explicit module selection and `.conventions/` only as a local cache.
 
 Repository and fleet contracts validate declared purpose, ownership, exclusions, bootstrap and Pages applicability. Execution requires an explicit `--execute` and verifies an exact clean checkout. See [repository contracts](./repository-contracts.md) for declarations, statuses and provenance.
+
+[Repository hygiene](./repository-hygiene.md) reports reclaimable space and, only with `--apply`, removes verified-disposable task worktrees and branches.
 
 The read-only [performance applicability audit](./performance-applicability.md) reports supported, applicable-missing, unsupported-environment and not-applicable scenario wiring separately from execution and measured performance.
 

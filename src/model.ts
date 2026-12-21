@@ -56,6 +56,8 @@ export type ResultOperation =
   | "fleet-performance-applicability"
   | "fleet-authority-graph"
   | "fleet-renovate"
+  | "repository-hygiene"
+  | "fleet-repository-hygiene"
   | "foundation"
   | "workflow-profile"
   | "bootstrap"

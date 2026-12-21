@@ -30,6 +30,7 @@ import {
   fleetRepositoryContracts,
   repositoryContractCommand,
 } from "./repository-contract-verification.ts";
+import { fleetRepositoryHygiene, repositoryHygiene } from "./repository-hygiene.ts";
 import { repositoryRoot } from "./shared.ts";
 import { formatSizeEvidence, sizeEvidence } from "./size-evidence.ts";
 import { sourceDependencies } from "./source-deps.ts";
@@ -88,6 +89,8 @@ function usage(): number {
   coding-tooling fleet authority-graph [--root <path>] [--json]
   coding-tooling fleet renovate [--root <path>] [--repo owner/name ...] [--json]
   coding-tooling repository contract [--root <path>] [--execute] [--json]
+  coding-tooling repository hygiene [--root <path>] [--apply] [--json]
+  coding-tooling fleet hygiene [--root <path>] [--json]
   coding-tooling hotspots [--root <path>] [--days <n>] [--min-commits <n>] [--min-lines <n>] [--json]
   coding-tooling ci durations [--repo owner/name] [--workflow <name>] [--runs <n>] [--branch <name> | --any-branch] [--event <name>] [--json]
   coding-tooling ci reliability [--repo owner/name] [--workflow <name>] [--days <n> | --since <date> [--until <date>]] [--max-runs <n>] [--branch <name>] [--event <name>] [--annotations <path>] [--json]
@@ -265,6 +268,20 @@ export function routerMain(argv = process.argv.slice(2)): number {
       fleetRenovateReport(root, repositories.length > 0 ? { repositories } : {}),
       compact,
     );
+  }
+
+  if (argv[0] === "repository" && argv[1] === "hygiene") {
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(["--apply"]), true)) {
+      return usage();
+    }
+    return print(repositoryHygiene(root, { apply: argv.includes("--apply") }), compact);
+  }
+
+  if (argv[0] === "fleet" && argv[1] === "hygiene") {
+    if (!validFlags(argv, 2, new Set(["--root"]), new Set(), true)) {
+      return usage();
+    }
+    return print(fleetRepositoryHygiene(root), compact);
   }
 
   if (argv[0] === "repository" && argv[1] === "contract") {
