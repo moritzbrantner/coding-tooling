@@ -77,15 +77,18 @@ test("the deployed Worker bundle analyzes React source and rejects private repos
     }),
   );
   try {
-    const response = await runtime.dispatchFetch(
-      "http://analysis.local/analysis.json?repo=example/repo&view=agent&focus=performance&envelope=1",
+    // Fetch the runtime listener directly: under Bun, Miniflare's dispatchFetch
+    // loses its dispatcher and resolves the simulated host through DNS.
+    const origin = await runtime.ready;
+    const response = await fetch(
+      new URL("/analysis.json?repo=example/repo&view=agent&focus=performance&envelope=1", origin),
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/json");
     const body = await response.json();
     expect(body.data.findings).toHaveLength(3);
-    const privateResponse = await runtime.dispatchFetch(
-      "http://analysis.local/analysis.json?repo=example/private&envelope=1",
+    const privateResponse = await fetch(
+      new URL("/analysis.json?repo=example/private&envelope=1", origin),
     );
     expect(privateResponse.status).toBe(404);
   } finally {

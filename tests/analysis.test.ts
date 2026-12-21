@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -52,7 +52,8 @@ describe("language analysis providers", () => {
       capabilities: ["syntax", "semantic", "diagnostics"],
       projects: ["tsconfig.json"],
     });
-    expect(provider?.version).toBe("7.0.2");
+    const own = JSON.parse(readFileSync(join(import.meta.dir, "..", "package.json"), "utf8"));
+    expect(provider?.version).toBe(own.devDependencies.typescript);
     expect(diagnostic).toMatchObject({
       provider: "typescript-compiler",
       code: "TS2322",
