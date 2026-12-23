@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 
+import { conventionInstallRoot } from "./convention-registry.ts";
 import { csharpExplicitControlFlowFailures } from "./csharp-source-shape.ts";
 import {
   capabilities,
@@ -263,7 +264,7 @@ function enforcementsFrom(values: unknown[]): ConventionEnforcement[] {
 }
 
 function loadEnforcements(root: string): ConventionEnforcement[] {
-  const installRoot = join(root, ".conventions", "modules");
+  const installRoot = join(conventionInstallRoot(root), ".conventions", "modules");
   if (!existsSync(installRoot)) {
     return [];
   }

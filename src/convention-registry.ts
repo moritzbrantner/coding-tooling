@@ -2,12 +2,16 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
+  mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { resolveConventionSource } from "./conventions.ts";
@@ -766,6 +770,58 @@ function sourceFor(options: RegistryOptions): { root: string; registry: Registry
   return { root: source.root, registry: loadRegistry(source.root) };
 }
 
+/** True when a repository commits only its module selection: no lock and no `.conventions/` copy. */
+export function usesLiveConventions(root: string): boolean {
+  return (
+    loadConsumer(root) !== undefined &&
+    !existsSync(join(root, lockName)) &&
+    !existsSync(join(root, installDirectory))
+  );
+}
+
+function liveCacheDirectory(): string {
+  return join(
+    process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+    "coding-tooling",
+    "conventions",
+  );
+}
+
+/** Store a snapshot under its content digest, so concurrent runs share one complete directory. */
+function materializeLive(snapshot: Snapshot): string {
+  const digest = hash(JSON.stringify([snapshot.requestedModules, snapshotHashes(snapshot)]));
+  const cache = liveCacheDirectory();
+  const destination = join(cache, digest);
+  if (existsSync(destination)) {
+    return destination;
+  }
+  mkdirSync(cache, { recursive: true });
+  const staging = mkdtempSync(join(cache, ".staging-"));
+  try {
+    materialize(staging, snapshot);
+    renameSync(staging, destination);
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true });
+    if (!existsSync(destination)) {
+      throw error;
+    }
+  }
+  return destination;
+}
+
+/**
+ * Directory that holds the `.conventions/` tree and lock for a repository: the repository itself
+ * when it commits a copy, otherwise a user cache built from the current shared source. Throws when
+ * a live repository has no reachable source, so its rules are never silently skipped.
+ */
+export function conventionInstallRoot(root: string): string {
+  if (!usesLiveConventions(root)) {
+    return root;
+  }
+  const source = sourceFor({ root });
+  return materializeLive(buildSnapshot(source.root, source.registry, loadConsumer(root)!.modules));
+}
+
 type AdoptionFileChange = {
   path: string;
   beforeSha256: string | null;
@@ -827,7 +883,8 @@ export function prepareConventionAdoption(
   const current = adoptionCacheHashes(installRoot);
   const existing = loadConsumer(root);
   const lock = loadLock(root);
-  if (manifestHash !== null) {
+  const live = usesLiveConventions(root);
+  if (manifestHash !== null && !live) {
     const raw = readJson<unknown>(manifestPath);
     if (
       !existing ||
@@ -844,7 +901,7 @@ export function prepareConventionAdoption(
     if (drift.length > 0) {
       throw new Error(cacheDriftMessage(root, drift, lock.files, current));
     }
-  } else if (lockHash !== null || lstatSync(installRoot, { throwIfNoEntry: false })) {
+  } else if (!live && (lockHash !== null || lstatSync(installRoot, { throwIfNoEntry: false }))) {
     throw new Error("Existing convention cache has no owning manifest");
   }
 
@@ -880,17 +937,21 @@ export function prepareConventionAdoption(
         resolvedModules: snapshot.resolvedModules,
         files: snapshotHashes(snapshot),
       };
-      const after: Record<string, string> = Object.fromEntries(
-        Object.entries(desiredLock.files).map(([path, digest]) => [
-          `${installDirectory}/${path}`,
-          digest,
-        ]),
-      );
+      const after: Record<string, string> = live
+        ? {}
+        : Object.fromEntries(
+            Object.entries(desiredLock.files).map(([path, digest]) => [
+              `${installDirectory}/${path}`,
+              digest,
+            ]),
+          );
       after[manifestName] =
         additions.length === 0 && manifestHash !== null
           ? manifestHash
           : hash(`${JSON.stringify(consumer, null, 2)}\n`);
-      after[lockName] = hash(`${JSON.stringify(desiredLock, null, 2)}\n`);
+      if (!live) {
+        after[lockName] = hash(`${JSON.stringify(desiredLock, null, 2)}\n`);
+      }
       const changes: AdoptionFileChange[] = hashDiff(before, after).map((path) => ({
         path,
         beforeSha256: before[path] ?? null,
@@ -929,6 +990,10 @@ export function prepareConventionAdoption(
             ) {
               throw new Error("Convention destinations changed after planning");
             }
+            if (live) {
+              const manifestReconciliation = writeJson(manifestPath, consumer);
+              return { changed: reconciliationChanged(manifestReconciliation), live: true };
+            }
             for (const path of snapshot.files.keys()) {
               const destination = managedDestination(installRoot, path);
               adoptionFileHash(destination);
@@ -953,7 +1018,7 @@ export function prepareConventionAdoption(
   );
   return {
     selected,
-    installed: lock?.resolvedModules ?? [],
+    installed: live ? resolved : (lock?.resolvedModules ?? []),
     resolved,
     authority: { root: source.root, ...authorityFreshness(source.root) },
     groups,
@@ -995,6 +1060,19 @@ export function conventionRegistryCommand(
             message: `${manifestName} is missing or invalid`,
           },
         ]);
+      }
+      if (usesLiveConventions(root)) {
+        const source = sourceFor({ ...options, root });
+        const snapshot = buildSnapshot(source.root, source.registry, consumer.modules);
+        return envelope("conventions-check", "passed", started, {
+          root,
+          live: true,
+          requestedModules: consumer.modules,
+          resolvedModules: snapshot.resolvedModules,
+          sourceRevision: snapshot.sourceRevision,
+          index: join(materializeLive(snapshot), installDirectory, "index.md"),
+          drift: [],
+        });
       }
       if (!lock) {
         return envelope("conventions-check", "failed", started, { root }, [
@@ -1070,6 +1148,7 @@ export function conventionRegistryCommand(
       ]);
     }
 
+    const live = usesLiveConventions(root);
     if (action === "add") {
       const requested = resolveRequestedModules(
         source.registry,
@@ -1078,6 +1157,19 @@ export function conventionRegistryCommand(
       );
       const snapshot = buildSnapshot(source.root, source.registry, requested);
       const consumer: ConsumerManifest = { ...existing, modules: requested };
+      if (live) {
+        const reconciliation = writeJson(join(root, manifestName), consumer);
+        return envelope("conventions-add", "passed", started, {
+          root,
+          live,
+          requestedModules: requested,
+          resolvedModules: snapshot.resolvedModules,
+          sourceRevision: snapshot.sourceRevision,
+          changed: reconciliationChanged(reconciliation),
+          reconciliation,
+          manifestReconciliation: reconciliation,
+        });
+      }
       const materialized = materialize(root, snapshot);
       const manifestReconciliation = writeJson(join(root, manifestName), consumer);
       const materialization = materializationData(materialized);
@@ -1096,6 +1188,17 @@ export function conventionRegistryCommand(
     }
 
     const snapshot = buildSnapshot(source.root, source.registry, existing.modules);
+    if (live) {
+      return envelope(`conventions-${action}`, "passed", started, {
+        root,
+        live,
+        requestedModules: existing.modules,
+        resolvedModules: snapshot.resolvedModules,
+        sourceRevision: snapshot.sourceRevision,
+        changed: action === "diff" ? [] : false,
+        ...(action === "diff" ? { updateAvailable: false } : { reconciliation: "unchanged" }),
+      });
+    }
     if (action === "diff") {
       const desiredHashes = snapshotHashes(snapshot);
       const changed = hashDiff(desiredHashes, currentFileHashes(root));

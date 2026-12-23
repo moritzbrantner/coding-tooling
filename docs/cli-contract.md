@@ -26,7 +26,7 @@ coding-tooling conventions update [--root <path>] [--conventions-root <path>] [-
 coding-tooling conventions resolve [--root <path>] [--config <path>] [--conventions-root <path>] [--registry <path>] [--json]
 ```
 
-`conventions resolve` provides direct resolution from the current shared convention source. Module-managed consumers use `conventions.json` for explicit module selection and `.conventions/` only as a local cache.
+`conventions resolve` provides direct resolution from the current shared convention source. Module-managed consumers use `conventions.json` for explicit module selection; a committed `.conventions/` is only a cache, and [live consumers](#live-consumers) do without it.
 
 Repository and fleet contracts validate declared purpose, ownership, exclusions, bootstrap and Pages applicability. Execution requires an explicit `--execute` and verifies an exact clean checkout. See [repository contracts](./repository-contracts.md) for declarations, statuses and provenance.
 
@@ -135,6 +135,14 @@ decision.
 The optional `.coding-tooling.json` defines repository validation tiers and explicit capability commands. It should not be used as the primary convention-distribution mechanism for new repositories.
 
 ## Installed convention lifecycle
+
+### Live consumers
+
+A repository that commits `conventions.json` but neither `conventions.lock.json` nor `.conventions/` is a live consumer. Every command that needs installed rules (`run`, `conformance`, `foundation audit`, generators and the tool-config adapters) builds the selected modules from the current shared source into `$XDG_CACHE_HOME/coding-tooling/conventions/` (default `~/.cache`) and uses that. If no source can be found the command reports an error; the rules are never skipped silently.
+
+For a live consumer, `conventions check` needs the source and reports `live: true` plus the path of the generated rule `index`; `add` changes only `conventions.json`; `diff` and `update` have nothing to compare or write. The GitHub Action fetches the public source when the consumer is live and `CODING_AGENT_CONVENTIONS_ROOT` is not set.
+
+To convert a repository, delete `conventions.lock.json` and `.conventions/`. The rest of this section describes repositories that still commit a copy.
 
 ### `conventions init`
 
