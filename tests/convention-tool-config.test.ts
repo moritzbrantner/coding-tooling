@@ -7,8 +7,8 @@ import {
   applyConventionConfigurations,
   composeToolConfiguration,
 } from "../src/convention-config.ts";
-import { initWithCopy } from "./convention-copy.ts";
 import { discoverComponents, planChecks } from "../src/core.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

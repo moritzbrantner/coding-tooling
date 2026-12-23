@@ -3,8 +3,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { initWithCopy } from "./convention-copy.ts";
 import { planChecks } from "../src/core.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));

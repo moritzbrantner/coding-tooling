@@ -16,9 +16,9 @@ import { digest } from "../src/adoption-instructions.ts";
 import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
 import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
-import { initWithCopy } from "./convention-copy.ts";
 import type { ResultStatus } from "../src/model.ts";
 import { runCommand } from "../src/shared.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 type Plan = { id: string; approval: string; additions?: string[]; edits?: Edit[] };
 type Edit = { path: string; beforeSha256: string | null; after: string };

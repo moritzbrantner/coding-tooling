@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
-import { initWithCopy } from "./convention-copy.ts";
 import { writeExpectationConfig } from "../src/expectation-model.ts";
 import { reconcileTextFile } from "../src/reconciliation.ts";
 import { sourceDependencies } from "../src/source-deps.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
