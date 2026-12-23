@@ -1,18 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { conformanceReport } from "../src/conformance.ts";
 import { walkFiles } from "../src/shared.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
-}
-
-function hash(content: string): string {
-  return createHash("sha256").update(content).digest("hex");
 }
 
 function repository(): string {
@@ -37,36 +33,10 @@ function configureTooling(root: string, command = "node"): void {
   });
 }
 
-function installConventions(root: string, sidecars: Record<string, unknown> = {}): void {
-  writeJson(join(root, "conventions.json"), {
-    schemaVersion: 1,
-    registry: "coding-agent-conventions",
-    modules: ["base"],
-  });
+const conventions = isolateConventions();
 
-  const installRoot = join(root, ".conventions");
-  mkdirSync(join(installRoot, "modules", "base"), { recursive: true });
-  const contents: Record<string, string> = {
-    "index.md": "# Installed conventions\n",
-  };
-  writeFileSync(join(installRoot, "index.md"), contents["index.md"]);
-
-  for (const [name, value] of Object.entries(sidecars)) {
-    const path = `modules/base/${name}`;
-    const content = `${JSON.stringify(value, null, 2)}\n`;
-    contents[path] = content;
-    writeFileSync(join(installRoot, path), content);
-  }
-
-  writeJson(join(root, "conventions.lock.json"), {
-    schemaVersion: 1,
-    sourceRevision: "fixture-revision",
-    requestedModules: ["base"],
-    resolvedModules: ["base"],
-    files: Object.fromEntries(
-      Object.entries(contents).map(([path, content]) => [path, hash(content)]),
-    ),
-  });
+function installConventions(root: string): void {
+  conventions.install(root, "base");
 }
 
 function snapshot(root: string): Array<[string, string]> {
@@ -165,7 +135,6 @@ describe("repository conformance report", () => {
     expect(result.data.conventions).toEqual(
       expect.objectContaining({
         manifestPresent: true,
-        lockPresent: true,
         selectedModules: ["base"],
       }),
     );
@@ -189,13 +158,7 @@ describe("repository conformance report", () => {
     configureTooling(root);
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "src", "index.ts"), "// TODO fix this later\n");
-    installConventions(root, {
-      "REPO-010.json": {
-        schemaVersion: 1,
-        ruleId: "REPO-010",
-        enforcement: { kind: "builtin", check: "todo-format" },
-      },
-    });
+    conventions.enforce(root, "REPO-010", { kind: "builtin", check: "todo-format" });
 
     const result = conformanceReport({ root });
 

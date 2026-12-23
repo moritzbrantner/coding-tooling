@@ -7,8 +7,11 @@ import {
   applyConventionConfigurations,
   composeToolConfiguration,
 } from "../src/convention-config.ts";
+import { conventionInstallRoot } from "../src/convention-registry.ts";
 import { discoverComponents, planChecks } from "../src/core.ts";
-import { initWithCopy } from "./convention-copy.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -106,26 +109,22 @@ describe("convention tooling configuration", () => {
     const source = conventionSource();
     const target = typescriptConsumer();
     try {
-      const init = initWithCopy(["typescript"], {
+      const init = conventions.init(["typescript"], {
         root: target,
         conventionsRoot: source,
       });
       expect(init.status).toBe("passed");
+      const installRoot = conventionInstallRoot(target)!;
       expect(
         existsSync(
-          join(
-            target,
-            ".conventions/modules/typescript/technologies/typescript/TS-003.oxlint.json",
-          ),
+          join(installRoot, "modules/typescript/technologies/typescript/TS-003.oxlint.json"),
         ),
       ).toBe(true);
-      expect(readFileSync(join(target, ".conventions/index.md"), "utf8")).toContain(
+      expect(readFileSync(join(installRoot, "index.md"), "utf8")).toContain(
         "## Companion configuration assets",
       );
 
-      const metadata = JSON.parse(
-        readFileSync(join(target, ".conventions/configurations.json"), "utf8"),
-      );
+      const metadata = JSON.parse(readFileSync(join(installRoot, "configurations.json"), "utf8"));
       expect(metadata.configurations).toHaveLength(1);
       expect(metadata.configurations[0].rule).toBe("TS-003");
 
@@ -155,9 +154,9 @@ describe("convention tooling configuration", () => {
         ".oxlintrc.json",
         `${JSON.stringify({ ignorePatterns: ["fixtures/**"] }, null, 2)}\n`,
       );
-      expect(initWithCopy(["typescript"], { root: target, conventionsRoot: source }).status).toBe(
-        "passed",
-      );
+      expect(
+        conventions.init(["typescript"], { root: target, conventionsRoot: source }).status,
+      ).toBe("passed");
       const command = planChecks({ root: target, tier: "lintOnly" }).checks[0]!.command;
       expect(command).toContain("--ignore-pattern=fixtures/**");
       expect(command.indexOf("--ignore-pattern=fixtures/**")).toBeGreaterThan(
@@ -173,7 +172,7 @@ describe("convention tooling configuration", () => {
     const source = conventionSource();
     const target = typescriptConsumer();
     try {
-      expect(initWithCopy([], { root: target, conventionsRoot: source }).status).toBe("passed");
+      expect(conventions.init([], { root: target, conventionsRoot: source }).status).toBe("passed");
       const plan = planChecks({ root: target, tier: "lintOnly" });
       expect(plan.checks[0]!.command).toEqual(["bun", "run", "lint"]);
     } finally {
@@ -196,7 +195,7 @@ describe("convention tooling configuration", () => {
         )}\n`,
       );
       expect(
-        initWithCopy(["typescript"], {
+        conventions.init(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -216,7 +215,7 @@ describe("convention tooling configuration", () => {
     try {
       write(target, "src/.oxlintrc.json", `${JSON.stringify({ rules: {} }, null, 2)}\n`);
       expect(
-        initWithCopy(["typescript"], {
+        conventions.init(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -264,7 +263,7 @@ describe("convention tooling configuration", () => {
         )}\n`,
       );
       expect(
-        initWithCopy(["typescript"], {
+        conventions.init(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -296,7 +295,7 @@ describe("convention tooling configuration", () => {
         )}\n`,
       );
       expect(
-        initWithCopy(["typescript"], {
+        conventions.init(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -311,33 +310,21 @@ describe("convention tooling configuration", () => {
   });
 
   test("uses the same composition seam for Oxfmt format checks", () => {
+    const source = conventionSource();
     const target = typescriptConsumer();
     try {
-      write(
-        target,
-        ".conventions/modules/typescript/technologies/typescript/TS-004.oxfmt.json",
-        `${JSON.stringify({ singleQuote: true }, null, 2)}\n`,
-      );
-      write(
-        target,
-        ".conventions/configurations.json",
-        `${JSON.stringify(
-          {
-            schemaVersion: 1,
-            configurations: [
-              {
-                module: "typescript",
-                rule: "TS-004",
-                path: "modules/typescript/technologies/typescript/TS-004.oxfmt.json",
-                tool: "oxfmt",
-                capability: "format:check",
-              },
-            ],
-          },
-          null,
-          2,
-        )}\n`,
-      );
+      const path = "technologies/typescript/TS-004.oxfmt.json";
+      write(source, "technologies/typescript/README.md", "## TS-004 — Use single quotes\n");
+      write(source, path, `${JSON.stringify({ singleQuote: true }, null, 2)}\n`);
+      const registry = JSON.parse(readFileSync(join(source, "registry/registry.json"), "utf8"));
+      registry.modules.typescript.assets = [path];
+      registry.modules.typescript.configurations = [
+        { rule: "TS-004", path, tool: "oxfmt", capability: "format:check" },
+      ];
+      write(source, "registry/registry.json", JSON.stringify(registry));
+      expect(
+        conventions.init(["typescript"], { root: target, conventionsRoot: source }).status,
+      ).toBe("passed");
       const [component] = applyConventionConfigurations(target, discoverComponents(target));
       const command = component!.capabilities["format:check"]!;
       expect(command.slice(0, 4)).toEqual(["bun", "run", "format:check", "--config"]);
@@ -345,6 +332,7 @@ describe("convention tooling configuration", () => {
       const effective = JSON.parse(readFileSync(configPath, "utf8"));
       expect(effective).toEqual({ semi: true, singleQuote: true });
     } finally {
+      rmSync(source, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
     }
   });

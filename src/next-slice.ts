@@ -243,7 +243,7 @@ function todoCandidates(root: string): NextSliceCandidate[] {
   const files = walkFiles(root, 8)
     .filter((path) => {
       const relative = relativePosix(root, path);
-      if (relative.startsWith(".conventions/") || relative.startsWith(".artifacts/")) {
+      if (relative.startsWith(".artifacts/")) {
         return false;
       }
       return todoCommentPattern(path) !== undefined;

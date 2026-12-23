@@ -18,6 +18,7 @@ import {
 } from "../src/generator-verification.ts";
 import { planGenerator } from "../src/generators.ts";
 import type { Capability, ResultEnvelope } from "../src/model.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 const roots: string[] = [];
 const failedCapabilityChecker: CapabilityChecker = (_root, capability) =>
@@ -81,20 +82,11 @@ function toolingFixture(root: string, dependencies: Record<string, string> = {})
   symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"), "dir");
 }
 
+const conventions = isolateConventions();
+
 function installedReactGenerator(root: string): void {
-  const directory = join(
-    root,
-    ".conventions",
-    "modules",
-    "react",
-    "technologies",
-    "typescript",
-    "react",
-    "generators",
-    "react-component",
-  );
-  mkdirSync(join(directory, "templates"), { recursive: true });
-  writeJson(join(directory, "generator.json"), {
+  const directory = "technologies/typescript/react/generators/react-component";
+  const generator = {
     schemaVersion: 1,
     id: "react-component",
     description: "Create a colocated React component scaffold with an explicit local entry point.",
@@ -117,10 +109,10 @@ function installedReactGenerator(root: string): void {
     compose: [],
     prerequisites: [{ kind: "package", name: "react" }],
     postconditions: ["format:check", "lint", "typecheck"],
-  });
-  writeFileSync(
-    join(directory, "templates", "Component.tsx.tmpl"),
-    [
+  };
+  conventions.install(root, "react", {
+    [`${directory}/generator.json`]: `${JSON.stringify(generator, null, 2)}\n`,
+    [`${directory}/templates/Component.tsx.tmpl`]: [
       'import type { ReactNode } from "react";',
       "",
       "export type {{name | pascal}}Props = {",
@@ -132,15 +124,12 @@ function installedReactGenerator(root: string): void {
       "}",
       "",
     ].join("\n"),
-  );
-  writeFileSync(
-    join(directory, "templates", "index.ts.tmpl"),
-    [
+    [`${directory}/templates/index.ts.tmpl`]: [
       'export { {{name | pascal}} } from "./{{name | pascal}}";',
       'export type { {{name | pascal}}Props } from "./{{name | pascal}}";',
       "",
     ].join("\n"),
-  );
+  });
   writeJson(join(root, ".coding-tooling.json"), {
     schemaVersion: 1,
     generatorTargets: { "component-root": "src/components" },
@@ -321,10 +310,7 @@ describe("generator prerequisites", () => {
       { kind: "convention-module", name: "typescript" },
       { kind: "network", reason: "future adapter" },
     ];
-    writeJson(join(root, "conventions.lock.json"), {
-      schemaVersion: 1,
-      resolvedModules: ["base", "typescript"],
-    });
+    conventions.install(root, "typescript");
 
     const evaluation = evaluateGeneratorPrerequisites(root, plan);
     expect(evaluation.status).toBe("failed");
@@ -332,6 +318,11 @@ describe("generator prerequisites", () => {
       { status: "passed", code: undefined },
       { status: "failed", code: "network-required" },
     ]);
+
+    plan.prerequisites = [{ kind: "convention-module", name: "rust" }];
+    expect(evaluateGeneratorPrerequisites(root, plan).diagnostics[0]?.code).toBe(
+      "missing-convention-module",
+    );
   });
 
   test("checks a rendered repository file prerequisite before mutation", () => {

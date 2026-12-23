@@ -3,7 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { initWithCopy } from "./convention-copy.ts";
+import { conventionInstallRoot } from "../src/convention-registry.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -50,15 +53,15 @@ describe("convention enforcement sidecars", () => {
       })}\n`,
     );
 
-    const result = initWithCopy(["typescript"], {
+    const result = conventions.init(["typescript"], {
       root: target,
       conventionsRoot: source,
     });
 
     expect(result.status).toBe("passed");
     const installed = join(
-      target,
-      ".conventions/modules/typescript/technologies/typescript/TS-003.json",
+      conventionInstallRoot(target)!,
+      "modules/typescript/technologies/typescript/TS-003.json",
     );
     expect(existsSync(installed)).toBe(true);
     expect(JSON.parse(readFileSync(installed, "utf8")).ruleId).toBe("TS-003");

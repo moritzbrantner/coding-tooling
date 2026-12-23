@@ -78,7 +78,6 @@ describe("fleet audit", () => {
     writeFileSync(join(complete, ".repository-environment.toml"), "schema_version = 1\n");
     writeFileSync(join(complete, ".coding-tooling.json"), '{"schemaVersion":1}\n');
     writeFileSync(join(complete, "conventions.json"), '{"schemaVersion":1}\n');
-    writeFileSync(join(complete, "conventions.lock.json"), '{"schemaVersion":1}\n');
     writeFileSync(join(complete, "renovate.json"), "{}\n");
     writeFileSync(join(complete, "AGENTS.md"), "# Agents\n");
 

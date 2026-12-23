@@ -1,28 +1,21 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runConventionChecks } from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function repository(): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-csharp-shape-"));
   writeFileSync(join(root, "Fixture.csproj"), '<Project Sdk="Microsoft.NET.Sdk"></Project>\n');
-  const directory = join(root, ".conventions", "modules", "fixture");
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    join(directory, "CSHARP-002.json"),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        ruleId: "CSHARP-002",
-        enforcement: { kind: "builtin", check: "csharp-explicit-control-flow" },
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  conventions.enforce(root, "CSHARP-002", {
+    kind: "builtin",
+    check: "csharp-explicit-control-flow",
+  });
   return root;
 }
 

@@ -7,11 +7,11 @@ const repositoryRoot = resolve(import.meta.dir, "..");
 
 describe("CLI boundary", () => {
   test("generate list exits successfully with machine-readable output", async () => {
-    const child = Bun.spawn([process.execPath, "src/cli.ts", "generate", "list", "--json"], {
-      cwd: repositoryRoot,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
+    const root = mkdtempSync(join(tmpdir(), "coding-tooling-cli-generate-"));
+    const child = Bun.spawn(
+      [process.execPath, join(repositoryRoot, "src", "cli.ts"), "generate", "list", "--json"],
+      { cwd: root, stdout: "pipe", stderr: "pipe" },
+    );
 
     const [stdout, stderr, exitCode] = await Promise.all([
       new Response(child.stdout).text(),

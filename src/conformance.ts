@@ -205,7 +205,6 @@ export function conformanceReport(
   }
 
   const conventionManifestPresent = existsSync(join(root, "conventions.json"));
-  const conventionLockPresent = existsSync(join(root, "conventions.lock.json"));
   const conventionCheck = conventionRegistryCommand("check", [], { root });
   if (conventionCheck.status !== "passed") {
     const status: FindingStatus =
@@ -274,14 +273,12 @@ export function conformanceReport(
       },
       conventions: {
         manifestPresent: conventionManifestPresent,
-        lockPresent: conventionLockPresent,
         selectedModules: selectedModules(root),
         snapshot: {
           status: conventionCheck.status,
           requestedModules: conventionCheck.data.requestedModules ?? [],
           resolvedModules: conventionCheck.data.resolvedModules ?? [],
           sourceRevision: conventionCheck.data.sourceRevision,
-          drift: conventionCheck.data.drift ?? [],
         },
         enforcement: {
           status: enforcementStatus,

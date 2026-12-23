@@ -1,18 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 import { foundationAudit } from "../src/foundation-audit.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
-}
-
-function hash(content: string): string {
-  return createHash("sha256").update(content).digest("hex");
 }
 
 function repository(): string {
@@ -48,22 +44,10 @@ function installTooling(root: string, requiredCapabilities = ["lint"]): void {
   });
 }
 
+const conventions = isolateConventions();
+
 function installConventions(root: string): void {
-  writeJson(join(root, "conventions.json"), {
-    schemaVersion: 1,
-    registry: "coding-agent-conventions",
-    modules: ["base"],
-  });
-  mkdirSync(join(root, ".conventions"), { recursive: true });
-  const index = "# Installed conventions\n";
-  writeFileSync(join(root, ".conventions", "index.md"), index);
-  writeJson(join(root, "conventions.lock.json"), {
-    schemaVersion: 1,
-    sourceRevision: "fixture-revision",
-    requestedModules: ["base"],
-    resolvedModules: ["base"],
-    files: { "index.md": hash(index) },
-  });
+  conventions.install(root, "base");
 }
 
 function installRenovate(root: string): void {

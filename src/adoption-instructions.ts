@@ -334,9 +334,6 @@ export function inventoryInstructions(
   // oxlint-disable-next-line unicorn/no-array-sort -- walkFiles returns a fresh array.
   for (const file of files.sort()) {
     const path = relativePosix(root, file);
-    if (path.startsWith(".conventions/")) {
-      continue;
-    }
     const name = basename(file);
     const depth = path.split("/").length - 1;
     const manifest = (name === "package.json" || name === "Cargo.toml") && depth <= MANIFEST_DEPTH;

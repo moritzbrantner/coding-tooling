@@ -3,7 +3,10 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { initWithCopy } from "./convention-copy.ts";
+import { conventionInstallRoot } from "../src/convention-registry.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -67,13 +70,13 @@ describe("installed convention index", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      const result = initWithCopy(["react"], {
+      const result = conventions.init(["react"], {
         root: target,
         conventionsRoot: source,
       });
       expect(result.status).toBe("passed");
 
-      const index = readFileSync(join(target, ".conventions/index.md"), "utf8");
+      const index = readFileSync(join(conventionInstallRoot(target)!, "index.md"), "utf8");
       expect(index).toContain("## Rule briefing");
       expect(index).toContain(
         "**PRINCIPLE-001 — Prefer explicit decisions** — Prefer explicit inputs over hidden inference.",

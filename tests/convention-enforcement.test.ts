@@ -9,6 +9,7 @@ import {
   runConventionChecks,
 } from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 function repository(manifest: Record<string, unknown> = {}): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-conventions-"));
@@ -20,20 +21,13 @@ function repository(manifest: Record<string, unknown> = {}): string {
   return root;
 }
 
-function enforce(root: string, name: string, enforcement: Record<string, unknown>): void {
-  const directory = join(root, ".conventions", "modules", "fixture");
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    join(directory, `${name}.json`),
-    `${JSON.stringify({ schemaVersion: 1, ruleId: name, enforcement }, null, 2)}\n`,
-  );
-}
+const conventions = isolateConventions();
 
 describe("installed convention enforcement", () => {
   test("accepts Bun repositories and rejects conflicting package-manager locks", () => {
-    const root = repository({ packageManager: "bun@1.4.0" });
+    const root = repository();
     writeFileSync(join(root, "bun.lock"), "");
-    enforce(root, "BUN-001", { kind: "builtin", check: "bun-default" });
+    conventions.enforce(root, "BUN-001", { kind: "builtin", check: "bun-latest" });
 
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
 
@@ -43,34 +37,15 @@ describe("installed convention enforcement", () => {
     expect(failed.diagnostics[0]?.message).toContain("conflicting lockfile");
   });
 
-  test("pre-2026-11-23 snapshots accept a Bun repository with or without packageManager", () => {
-    const missing = repository();
-    writeFileSync(join(missing, "bun.lock"), "");
-    enforce(missing, "BUN-001", { kind: "builtin", check: "bun-default" });
-    expect(runConventionChecks(missing, discoverComponents(missing)).status).toBe("passed");
-
-    const loose = repository({ packageManager: "bun@1" });
-    writeFileSync(join(loose, "bun.lock"), "");
-    enforce(loose, "BUN-001", { kind: "builtin", check: "bun-default" });
-    expect(runConventionChecks(loose, discoverComponents(loose)).status).toBe("passed");
-
-    const other = repository({ packageManager: "npm@10.0.0" });
-    writeFileSync(join(other, "bun.lock"), "");
-    enforce(other, "BUN-001", { kind: "builtin", check: "bun-default" });
-    expect(runConventionChecks(other, discoverComponents(other)).diagnostics[0]?.message).toContain(
-      "packageManager must name Bun",
-    );
-  });
-
   test("bun-latest accepts a Bun repository without packageManager and rejects any pin", () => {
     const latest = repository();
     writeFileSync(join(latest, "bun.lock"), "");
-    enforce(latest, "BUN-001", { kind: "builtin", check: "bun-latest" });
+    conventions.enforce(latest, "BUN-001", { kind: "builtin", check: "bun-latest" });
     expect(runConventionChecks(latest, discoverComponents(latest)).status).toBe("passed");
 
     const pinned = repository({ packageManager: "bun@1.4.0" });
     writeFileSync(join(pinned, "bun.lock"), "");
-    enforce(pinned, "BUN-001", { kind: "builtin", check: "bun-latest" });
+    conventions.enforce(pinned, "BUN-001", { kind: "builtin", check: "bun-latest" });
     const failed = runConventionChecks(pinned, discoverComponents(pinned));
     expect(failed.status).toBe("failed");
     expect(failed.diagnostics[0]?.message).toContain("remove packageManager (bun@1.4.0)");
@@ -79,7 +54,7 @@ describe("installed convention enforcement", () => {
   test("requires used environment variables in the nearest .env.example", () => {
     const root = repository();
     writeFileSync(join(root, "src", "config.ts"), "export const value = process.env.API_URL;\n");
-    enforce(root, "ENV-003", { kind: "builtin", check: "env-example" });
+    conventions.enforce(root, "ENV-003", { kind: "builtin", check: "env-example" });
 
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
 
@@ -97,7 +72,7 @@ describe("installed convention enforcement", () => {
       join(root, "src", "ambient.rs"),
       'fn cache() { let _ = std::env::var_os("XDG_CACHE_HOME"); }\n',
     );
-    enforce(root, "ENV-003", { kind: "builtin", check: "env-example" });
+    conventions.enforce(root, "ENV-003", { kind: "builtin", check: "env-example" });
 
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
 
@@ -114,7 +89,7 @@ describe("installed convention enforcement", () => {
   test("requires actionable TODO syntax and rejects FIXME", () => {
     const root = repository();
     const source = join(root, "src", "thing.ts");
-    enforce(root, "REPO-010", { kind: "builtin", check: "todo-format" });
+    conventions.enforce(root, "REPO-010", { kind: "builtin", check: "todo-format" });
 
     writeFileSync(source, `export const url = "https://example.test/TODO";\n`);
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
@@ -153,7 +128,7 @@ describe("installed convention enforcement", () => {
   test("requires portable UTF-8 LF text, including fixtures", () => {
     const root = repository();
     const source = join(root, "src", "thing.ts");
-    enforce(root, "REP-011", { kind: "builtin", check: "text-hygiene" });
+    conventions.enforce(root, "REP-011", { kind: "builtin", check: "text-hygiene" });
 
     writeFileSync(source, "export const value = 1;\n");
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
@@ -218,21 +193,10 @@ describe("installed convention enforcement", () => {
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
   });
 
-  test("ignores retired action pin enforcement in installed convention snapshots", () => {
-    const root = repository();
-    const workflows = join(root, ".github", "workflows");
-    mkdirSync(workflows, { recursive: true });
-    const workflow = join(workflows, "validate.yml");
-    enforce(root, "GIT-004", { kind: "builtin", check: "ci-action-pins" });
-
-    writeFileSync(workflow, "steps:\n  - uses: actions/checkout@v6\n");
-    expect(runConventionChecks(root, discoverComponents(root)).status).toBe("passed");
-  });
-
   test("rejects symlinks that escape the repository", () => {
     const root = repository();
     const link = join(root, "src", "outside");
-    enforce(root, "REPO-012", { kind: "builtin", check: "symlink-boundaries" });
+    conventions.enforce(root, "REPO-012", { kind: "builtin", check: "symlink-boundaries" });
 
     symlinkSync(join(tmpdir(), "outside-target"), link);
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
@@ -245,7 +209,7 @@ describe("installed convention enforcement", () => {
 
   test("rejects case-colliding repository paths", () => {
     const root = repository();
-    enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
+    conventions.enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
     writeFileSync(join(root, "src", "User.ts"), "export {};\n");
     writeFileSync(join(root, "src", "user.ts"), "export {};\n");
 
@@ -263,7 +227,7 @@ describe("installed convention enforcement", () => {
 
   test("rejects case-colliding directory segments with stable diagnostic ordering", () => {
     const root = repository();
-    enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
+    conventions.enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
     mkdirSync(join(root, "foo"), { recursive: true });
     try {
       mkdirSync(join(root, "Foo"));
@@ -283,7 +247,7 @@ describe("installed convention enforcement", () => {
 
   test("still checks untracked working-tree paths after Git initialization", () => {
     const root = repository();
-    enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
+    conventions.enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
     execFileSync("git", ["init", "-q"], { cwd: root });
     mkdirSync(join(root, "foo"), { recursive: true });
     try {
@@ -304,7 +268,7 @@ describe("installed convention enforcement", () => {
 
   test("checks tracked case collisions inside ignored output directories", () => {
     const root = repository();
-    enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
+    conventions.enforce(root, "REPO-013", { kind: "builtin", check: "case-portability" });
     const dist = join(root, "dist");
     mkdirSync(join(dist, "foo"), { recursive: true });
     try {
@@ -332,7 +296,7 @@ describe("installed convention enforcement", () => {
     });
     const generic = join(root, "src", "thing.test.ts");
     writeFileSync(generic, "export {};\n");
-    enforce(root, "VITEST-001", { kind: "builtin", check: "vitest-kinds" });
+    conventions.enforce(root, "VITEST-001", { kind: "builtin", check: "vitest-kinds" });
 
     expect(runConventionChecks(root, discoverComponents(root)).status).toBe("failed");
 

@@ -428,10 +428,11 @@ function parseDescriptor(path: string): GeneratorDescriptor {
 }
 
 function conventionGenerators(root: string): LoadedGenerator[] {
-  const modulesRoot = join(conventionInstallRoot(root), ".conventions", "modules");
-  if (!existsSync(modulesRoot)) {
+  const installRoot = conventionInstallRoot(root);
+  if (!installRoot) {
     return [];
   }
+  const modulesRoot = join(installRoot, "modules");
   const result: LoadedGenerator[] = [];
   for (const path of walkFiles(modulesRoot, 16).sort()) {
     if (!path.endsWith(`${sep}generator.json`) || !path.includes(`${sep}generators${sep}`)) {
