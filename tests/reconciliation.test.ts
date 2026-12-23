@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 import { writeExpectationConfig } from "../src/expectation-model.ts";
 import { reconcileTextFile } from "../src/reconciliation.ts";
 import { sourceDependencies } from "../src/source-deps.ts";
@@ -111,7 +112,7 @@ describe("deterministic reconciliation", () => {
     const source = conventionSource();
     const root = workspace("coding-tooling-convention-reconcile-");
     try {
-      const initialized = conventionRegistryCommand("init", ["testing"], {
+      const initialized = initWithCopy(["testing"], {
         root,
         conventionsRoot: source,
       });

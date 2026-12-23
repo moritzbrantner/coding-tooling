@@ -1,6 +1,6 @@
 # Repository agent guidance
 
-This file contains repository-specific guidance for coding agents working in `coding-tooling`. Shared conventions live under `.conventions/`; do not duplicate them here.
+This file contains repository-specific guidance for coding agents working in `coding-tooling`. `conventions.json` selects the shared modules from `coding-agent-conventions`; read the current rules there (`coding-tooling conventions resolve` lists them) and do not copy them here.
 
 ## Tooling
 

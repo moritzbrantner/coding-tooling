@@ -18,7 +18,7 @@ The report has `operation: "conformance"` and `data.reportVersion: 1`. It includ
 - whether `.coding-tooling.json` exists and is valid;
 - configured/default tier plans, including required and optional missing capabilities;
 - availability of executables referenced by planned checks;
-- whether `conventions.json`, `conventions.lock.json`, and the local `.conventions/` cache are intact;
+- whether the selection in `conventions.json` resolves (and, where a copy is still committed, whether it matches its lock);
 - the explicitly selected convention modules;
 - results from installed deterministic convention enforcement when the snapshot is valid;
 - normalized findings with stable codes, status, severity, and convention ID where known.

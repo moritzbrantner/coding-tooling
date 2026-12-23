@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -61,7 +62,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      const init = conventionRegistryCommand("init", ["react"], {
+      const init = initWithCopy(["react"], {
         root: target,
         conventionsRoot: source,
       });
@@ -89,7 +90,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       const lockPath = join(target, "conventions.lock.json");
       const current = JSON.parse(readFileSync(lockPath, "utf8"));
       writeFileSync(
@@ -136,7 +137,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       const lockPath = join(target, "conventions.lock.json");
       const lock = JSON.parse(readFileSync(lockPath, "utf8"));
       writeFileSync(
@@ -157,9 +158,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      expect(
-        conventionRegistryCommand("init", [], { root: target, conventionsRoot: source }).status,
-      ).toBe("passed");
+      expect(initWithCopy([], { root: target, conventionsRoot: source }).status).toBe("passed");
       expect(conventionRegistryCommand("check", [], { root: target }).status).toBe("passed");
     } finally {
       rmSync(source, { recursive: true, force: true });
@@ -171,7 +170,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       const installed = join(
         target,
         ".conventions/modules/react/technologies/typescript/react/README.md",
@@ -202,7 +201,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       const lockPath = join(target, "conventions.lock.json");
       const lock = JSON.parse(readFileSync(lockPath, "utf8"));
       lock.files["index.md"] = "0".repeat(64);
@@ -227,7 +226,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       const lockPath = join(target, "conventions.lock.json");
       const lock = JSON.parse(readFileSync(lockPath, "utf8"));
       lock.requestedModules = [];
@@ -253,7 +252,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       write(
         source,
         "technologies/typescript/react/README.md",
@@ -277,7 +276,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      const result = conventionRegistryCommand("init", [], {
+      const result = initWithCopy([], {
         root: target,
         conventionsRoot: source,
         profile: "react-app",
@@ -295,7 +294,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      conventionRegistryCommand("init", ["react"], { root: target, conventionsRoot: source });
+      initWithCopy(["react"], { root: target, conventionsRoot: source });
       rmSync(source, { recursive: true, force: true });
 
       const second = conventionRegistryCommand("init", [], { root: target });
@@ -317,7 +316,7 @@ describe("installed convention registry", () => {
       registryManifest.modules.react.sources = ["missing.md"];
       writeFileSync(manifestPath, `${JSON.stringify(registryManifest, null, 2)}\n`);
 
-      const result = conventionRegistryCommand("init", ["react"], {
+      const result = initWithCopy(["react"], {
         root: target,
         conventionsRoot: source,
       });
@@ -341,7 +340,7 @@ describe("installed convention registry", () => {
       };
       writeFileSync(manifestPath, `${JSON.stringify(registryManifest, null, 2)}\n`);
 
-      const result = conventionRegistryCommand("init", ["../.."], {
+      const result = initWithCopy(["../.."], {
         root: target,
         conventionsRoot: source,
       });
@@ -368,7 +367,7 @@ describe("installed convention registry", () => {
       registryManifest.modules.leak = { sources: ["leak.md"], dependencies: [] };
       writeFileSync(manifestPath, `${JSON.stringify(registryManifest, null, 2)}\n`);
 
-      const result = conventionRegistryCommand("init", ["leak"], {
+      const result = initWithCopy(["leak"], {
         root: target,
         conventionsRoot: source,
       });

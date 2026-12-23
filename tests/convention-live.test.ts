@@ -111,6 +111,17 @@ describe("live convention consumers", () => {
     expect(conventionRegistryCommand("check", [], { root: target }).status).toBe("error");
   });
 
+  test("init records the selection and writes no copy", () => {
+    rmSync(join(target, "conventions.json"));
+    const init = conventionRegistryCommand("init", ["extra"], { root: target });
+    expect(init).toMatchObject({
+      status: "passed",
+      data: { modules: ["extra"], resolvedModules: ["base", "extra"], changed: true },
+    });
+    expect(readdirSync(target)).toEqual(["conventions.json"]);
+    expect(usesLiveConventions(target)).toBe(true);
+  });
+
   test("check, add, diff and update keep the repository free of copies", () => {
     const check = conventionRegistryCommand("check", [], { root: target });
     expect(check).toMatchObject({ status: "passed", data: { live: true } });

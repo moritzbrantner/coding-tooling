@@ -16,6 +16,7 @@ import { digest } from "../src/adoption-instructions.ts";
 import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
 import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 import type { ResultStatus } from "../src/model.ts";
 import { runCommand } from "../src/shared.ts";
 
@@ -205,9 +206,7 @@ describe("explicit repository adoption: conventions", () => {
   test("blocks managed cache drift and unsafe destination links", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(
-        conventionRegistryCommand("init", ["rust"], { root, conventionsRoot: source }).status,
-      ).toBe("passed");
+      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
       write(root, ".conventions/index.md", "Manual change\n");
       write(source, "outside.md", "Outside\n");
       symlinkSync(join(source, "outside.md"), join(root, "AGENTS.md"));
@@ -222,9 +221,7 @@ describe("explicit repository adoption: conventions", () => {
   test("names cache drift and a .gitignore that hides a locked file", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(
-        conventionRegistryCommand("init", ["rust"], { root, conventionsRoot: source }).status,
-      ).toBe("passed");
+      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
       write(root, ".gitignore", "index.md\n");
       rmSync(join(root, ".conventions/index.md"));
       commitAll(root);
@@ -254,9 +251,7 @@ describe("explicit repository adoption: conventions", () => {
   test("an outdated managed snapshot is an explicit refresh and a changed authority invalidates an old approval", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(
-        conventionRegistryCommand("init", ["rust"], { root, conventionsRoot: source }).status,
-      ).toBe("passed");
+      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
       write(source, "technologies/rust/README.md", "## RUST-001 — New rule\n");
       expect(planResult(root, source).data.conventions).toMatchObject({ stale: true });
       const refresh = group(root, source, "refresh-conventions")!;
@@ -271,9 +266,7 @@ describe("explicit repository adoption: conventions", () => {
   test("blocks convention groups while the selection has uncommitted changes", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(
-        conventionRegistryCommand("init", ["rust"], { root, conventionsRoot: source }).status,
-      ).toBe("passed");
+      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
       commitAll(root);
       write(root, "conventions.json", `${read(root, "conventions.json")}\n`);
       const result = planResult(root, source);
@@ -836,10 +829,9 @@ describe("adoption portfolio", () => {
       write(installed, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
       write(installed, "AGENTS.md", "# Root\n");
       write(installed, "CLAUDE.md", "@AGENTS.md\n");
-      expect(
-        conventionRegistryCommand("init", ["rust"], { root: installed, conventionsRoot: source })
-          .status,
-      ).toBe("passed");
+      expect(initWithCopy(["rust"], { root: installed, conventionsRoot: source }).status).toBe(
+        "passed",
+      );
       write(source, "technologies/rust/README.md", "## RUST-001 — Revised rule\n");
       write(bare, "README.md", "# Bare\n");
       commitAll(installed);

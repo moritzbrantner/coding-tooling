@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -50,7 +50,7 @@ describe("convention enforcement sidecars", () => {
       })}\n`,
     );
 
-    const result = conventionRegistryCommand("init", ["typescript"], {
+    const result = initWithCopy(["typescript"], {
       root: target,
       conventionsRoot: source,
     });

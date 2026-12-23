@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 import { planChecks } from "../src/core.ts";
 
 function workspace(prefix: string): string {
@@ -87,7 +87,7 @@ function consumer(lintScript: string): string {
 
 function installAndPlan(source: string, target: string): string[] {
   expect(
-    conventionRegistryCommand("init", ["typescript"], {
+    initWithCopy(["typescript"], {
       root: target,
       conventionsRoot: source,
     }).status,
@@ -121,7 +121,7 @@ describe("version-qualified convention tool runners", () => {
     const target = consumer("bunx oxlint@npm:eslint src");
     try {
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -140,7 +140,7 @@ describe("version-qualified convention tool runners", () => {
     const target = consumer("bunx oxlint@1.81.0 src && echo done");
     try {
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,

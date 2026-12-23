@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -57,7 +58,7 @@ describe("convention companion assets", () => {
     const source = registry();
     const target = workspace("convention-assets-target-");
     try {
-      const result = conventionRegistryCommand("init", ["typescript"], {
+      const result = initWithCopy(["typescript"], {
         root: target,
         conventionsRoot: source,
       });
@@ -83,7 +84,7 @@ describe("convention companion assets", () => {
     const target = workspace("convention-assets-target-");
     try {
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -125,7 +126,7 @@ describe("convention companion assets", () => {
     const target = workspace("convention-assets-target-");
     try {
       rmSync(join(source, "technologies/typescript/.toolrc.json"));
-      const result = conventionRegistryCommand("init", ["typescript"], {
+      const result = initWithCopy(["typescript"], {
         root: target,
         conventionsRoot: source,
       });
@@ -148,7 +149,7 @@ describe("convention companion assets", () => {
       const secret = join(external, "secret.json");
       writeFileSync(secret, '{"secret":true}\n');
       symlinkSync(secret, asset);
-      const result = conventionRegistryCommand("init", ["typescript"], {
+      const result = initWithCopy(["typescript"], {
         root: target,
         conventionsRoot: source,
       });
