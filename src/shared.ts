@@ -26,6 +26,9 @@ export type CommandResult = {
   signal?: string;
 };
 
+/** The default of 1 MiB kills verbose but successful checks and long Git listings. */
+const commandMaxBuffer = 256 * 1024 * 1024;
+
 export function runCommand(
   command: string,
   args: string[] = [],
@@ -37,6 +40,7 @@ export function runCommand(
     encoding: "utf8",
     stdio: inherit ? "inherit" : "pipe",
     shell: false,
+    maxBuffer: commandMaxBuffer,
   });
   const signal = result.signal ?? undefined;
   const error =
