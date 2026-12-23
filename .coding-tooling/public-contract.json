@@ -3,9 +3,9 @@
   "kind": "coding-tooling-public-contract-snapshot",
   "repository": {
     "fullName": "moritzbrantner/coding-tooling",
-    "revision": "12c3a891619aba7e932b34898e6f3e6b895d8938"
+    "revision": "631adcba2831dd2197b346582f074a41b4db3f11"
   },
-  "generatedAt": "2026-12-23T01:00:50.000Z",
+  "generatedAt": "2026-12-23T05:35:08.000Z",
   "producer": {
     "id": "coding-tooling",
     "protocolVersion": 1,
@@ -14,7 +14,7 @@
   },
   "report": {
     "schemaVersion": 1,
-    "revision": "12c3a891619aba7e932b34898e6f3e6b895d8938",
+    "revision": "631adcba2831dd2197b346582f074a41b4db3f11",
     "enforcement": "observe",
     "manifestPath": ".coding-tooling.contracts.json",
     "summary": {
