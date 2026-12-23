@@ -12,8 +12,8 @@ This repository contains mechanical operations that should not require an LLM to
 - Which validation capabilities are available?
 - Which files/components changed relative to a baseline?
 - How do I run a declared validation capability?
-- Which convention modules are installed and are their managed snapshots intact?
-- Which installed convention rules have deterministic tool configuration, and how is that configuration projected into the normal capability that enforces them?
+- Which convention modules does a repository select, and do they resolve from the current shared source?
+- Which selected convention rules have deterministic tool configuration, and how is that configuration projected into the normal capability that enforces them?
 - Is the local environment able to run declared capabilities?
 - Which exact source revisions should temporarily replace registry packages during cross-repository development?
 
@@ -50,8 +50,6 @@ coding-tooling agent-evals <validate|brief|criteria|report> [--case <id>] [--res
 coding-tooling conventions init [module...] [--profile <name>] [--json]
 coding-tooling conventions add <module...> [--profile <name>] [--json]
 coding-tooling conventions check [--json]
-coding-tooling conventions diff [--json]
-coding-tooling conventions update [--json]
 coding-tooling adoption plan [--root <path>] [--target <path> ...] [--proposal <file>] [--conventions-root <path>] [--json]
 coding-tooling adoption apply <group> --approval <hash> [--root <path>] [--proposal <file>] [--tier <name> | --skip-validation] [--json]
 coding-tooling adoption portfolio (--fleet-root <dir> | --repo <path> ...) [--conventions-root <path>] [--json]
@@ -166,7 +164,7 @@ coding-tooling adoption plan --target crates/api --target web --json   # also re
 
 The plan reports:
 
-- **Conventions:** each module's recommendation (technology-backed or discretionary, with component evidence), approved selection (`conventions.json`), installed snapshot and freshness (`stale`), plus foundation prerequisites and enforcement state. It never removes a selected module.
+- **Conventions:** each module's recommendation (technology-backed or discretionary, with component evidence), approved selection (`conventions.json`) and its resolved modules, plus foundation prerequisites and enforcement state. It never removes a selected module.
 - **Exceptions:** `taskKnowledge.exceptions` with source availability and whether the rule exists. Exceptions are always preserved.
 - **Instructions:** every `AGENTS.md`/`CLAUDE.md`, package/crate boundaries from `package.json` and Cargo `[package]` manifests (including workspace members), canonical context roots (REPO-009), and instruction chains for the repository, each boundary, a cross-boundary task and any `--target`. Chains reuse task-inspection discovery.
 - **Review diagnostics:** literal duplicates of inherited or sibling guidance, verbatim copies of shared convention rules, broken or escaping links and `@` imports, `CLAUDE.md` imports other than `@AGENTS.md`, nested scopes without manifest evidence, unlinked canonical context, unresolved exceptions, and unsafe, untracked or dirty files. These are review candidates, not proof of a semantic conflict.
@@ -179,7 +177,6 @@ Each group has its own approval hash. The hash binds the group's exact changes (
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `technology-conventions` | Adds modules for detected technologies                                                                                                                                                                             |
 | `review-conventions`     | Adds discretionary modules                                                                                                                                                                                         |
-| `refresh-conventions`    | Refreshes a stale `.conventions/` snapshot                                                                                                                                                                         |
 | `instructions`           | Creates missing `CLAUDE.md` adapters and a root `AGENTS.md` scaffold built only from discovered commands, boundaries and context; replaces a `CLAUDE.md` whose every line already appears in its `AGENTS.md` chain |
 | `boundary-scaffolds`     | Creates nested `AGENTS.md` stubs (name, manifest, validation commands) for manifest-evidenced boundaries; approve only where the boundary is meaningful                                                            |
 | `claude-migration`       | Moves a substantive `CLAUDE.md` verbatim into an absent colocated `AGENTS.md` and leaves `@AGENTS.md`                                                                                                              |
@@ -234,7 +231,7 @@ coding-tooling adoption portfolio --fleet-root .. --json
 coding-tooling adoption portfolio --repo ../mmorpg --repo ../charts --json
 ```
 
-The portfolio classifies each selected repository as `not-installed`, `stale`, `missing-prerequisites`, `instruction-gaps` or `manual-review`. It never applies a group, commits or opens pull requests; each repository's adoption is approved, validated and merged in its own PR.
+The portfolio classifies each selected repository as `not-installed`, `missing-prerequisites`, `instruction-gaps` or `manual-review`. It never applies a group, commits or opens pull requests; each repository's adoption is approved, validated and merged in its own PR.
 
 ### Limitations
 
@@ -254,15 +251,15 @@ or with a registry profile:
 coding-tooling conventions init --profile react-app
 ```
 
-This creates `conventions.json`, the human-owned module selection. The rules themselves are not copied: `coding-tooling` reads them from the current `coding-agent-conventions` source. See [live consumers](docs/cli-contract.md#live-consumers).
+This creates `conventions.json`, the human-owned module selection. The rules themselves are not copied: `coding-tooling` reads them from the current `coding-agent-conventions` source. See [where the rules come from](docs/cli-contract.md#where-the-rules-come-from).
 
-Some repositories still commit a `.conventions/` copy with a `conventions.lock.json`. Delete both to convert them, and do not add new copies. Repository-specific policy and exceptions belong in `AGENTS.md`.
+Do not commit a copy of the rules: `conventions check` fails when `.conventions/` or `conventions.lock.json` exists. Repository-specific policy and exceptions belong in `AGENTS.md`.
 
 ### Companion tooling configuration
 
 A convention module may include explicit tool-native companion assets, such as an Oxlint or Oxfmt JSON fragment. The registry associates each executable fragment with a stable rule ID, a supported tool, and an existing semantic capability.
 
-For example, the TypeScript convention `TS-003 — Prefer type over interface` can ship an Oxlint fragment that requires `typescript/consistent-type-definitions` with the `type` option. Installing the TypeScript module vendors and hashes that fragment. There is no separate convention-only verification command: normal `lint` resolution composes the repository's Oxlint config with the installed convention requirement and invokes the existing lint command with the resulting explicit config.
+For example, the TypeScript convention `TS-003 — Prefer type over interface` can ship an Oxlint fragment that requires `typescript/consistent-type-definitions` with the `type` option. Selecting the TypeScript module applies that fragment. There is no separate convention-only verification command: normal `lint` resolution composes the repository's Oxlint config with the installed convention requirement and invokes the existing lint command with the resulting explicit config.
 
 The same seam applies to `format:check` for Oxfmt fragments. Hooks, CI, agents, or local workflows that delegate to `coding-tooling` semantic capabilities therefore inherit deterministic convention enforcement automatically.
 
@@ -274,7 +271,7 @@ Composition is structural and conservative:
 - fragments from modules that are not installed do not apply;
 - repositories without executable convention fragments retain their previous capability commands unchanged.
 
-Effective merged configs are generated as deterministic temporary artifacts and passed through the supported tool's explicit config-path option. They are not another human-authored policy source and do not change the locked `.conventions/` snapshot.
+Effective merged configs are generated as deterministic temporary artifacts and passed through the supported tool's explicit config-path option. They are not another human-authored policy source and are never written to the repository.
 
 Some installed rules include small JSON enforcement sidecars authored next to the convention. `coding-tooling run` consumes those descriptors before repository validation commands. It can run focused Oxlint or Clippy checks, perform a small set of structural checks, or require a semantic capability for a validation tier. The rule semantics remain owned by `coding-agent-conventions`; `coding-tooling` only executes the declared deterministic mechanism.
 
@@ -282,26 +279,15 @@ Some installed rules include small JSON enforcement sidecars authored next to th
 
 Validation is fail-fast: convention checks and tier capabilities run in deterministic order and stop after the first failure or unavailable required enforcement. This makes the cheap-before-expensive validation policy executable rather than advisory.
 
-### Refreshing the local convention cache
-
-The selected modules always refer to the current shared convention authority. The local managed files are only a cache:
-
-```bash
-coding-tooling conventions diff
-coding-tooling conventions update
-```
-
-`diff` compares the cache with the current registry source without mutating the repository. `update` rematerializes the selected modules from that source and refreshes cache-integrity metadata. A newly exposed incompatibility is repaired in the consumer or documented as a narrow repository-local exception; it is not handled by freezing an older convention revision.
-
-### Checking policy installation
+### Checking the selection
 
 ```bash
 coding-tooling conventions check
 ```
 
-The check is intentionally narrow. It verifies the manifest/cache-integrity relationship and detects local drift in managed convention files, including companion assets and their installed configuration metadata. It does not claim that the cache is the current policy source. It does **not** run formatters, linters, analyzers, tests, architecture checks, convention enforcement, or the repository's normal CI commands. Those checks remain the normal semantic capabilities; when they are executed, applicable convention configuration is composed automatically, and `coding-tooling run` performs executable enforcement as part of validation.
+The check is intentionally narrow. It verifies that `conventions.json` is valid, that no copy of the rules is committed, and that the selected modules with their companion assets and configuration metadata resolve from the current source. It reports the resolved modules, the source revision and the path of the generated rule `index`. It does **not** run formatters, linters, analyzers, tests, architecture checks, convention enforcement, or the repository's normal CI commands. Those checks remain the normal semantic capabilities; when they are executed, applicable convention configuration is composed automatically, and `coding-tooling run` performs executable enforcement as part of validation.
 
-Commands that need registry content (`init`, `add`, `diff`, `update`) discover `coding-agent-conventions` from an explicit `--conventions-root`, `CODING_AGENT_CONVENTIONS_ROOT`, the shared Moenarch environment registry, or a sibling checkout. `check` needs only the committed consumer files and therefore works offline.
+`init`, `add`, `check` and every command that applies rules discover `coding-agent-conventions` from an explicit `--conventions-root` (where the command has that option), `CODING_AGENT_CONVENTIONS_ROOT`, the shared Moenarch environment registry, or a sibling checkout. They report an error when no source is found.
 
 ## Workflow profile drift
 

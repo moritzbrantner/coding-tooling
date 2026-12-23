@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { generatorCatalog, generatorCommand, planGenerator } from "../src/generators.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 const roots: string[] = [];
 
@@ -56,21 +57,14 @@ function localGenerator(root: string, id: string, value = descriptor(id)): void 
   writeFileSync(join(directory, "templates", "file.tmpl"), "export const value = '{{name}}';\n");
 }
 
+const conventions = isolateConventions();
+
 function conventionGenerator(root: string, id: string): void {
-  const directory = join(
-    root,
-    ".conventions",
-    "modules",
-    "react",
-    "technologies",
-    "typescript",
-    "react",
-    "generators",
-    id,
-  );
-  mkdirSync(join(directory, "templates"), { recursive: true });
-  writeJson(join(directory, "generator.json"), descriptor(id));
-  writeFileSync(join(directory, "templates", "file.tmpl"), "export const value = '{{name}}';\n");
+  const directory = `technologies/typescript/react/generators/${id}`;
+  conventions.install(root, "react", {
+    [`${directory}/generator.json`]: `${JSON.stringify(descriptor(id), null, 2)}\n`,
+    [`${directory}/templates/file.tmpl`]: "export const value = '{{name}}';\n",
+  });
 }
 
 describe("generator catalog", () => {

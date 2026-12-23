@@ -20,7 +20,6 @@ const INSTRUCTION_GAPS = new Set([
 /** Categories a repository can fall into; a repository may appear in several. */
 export type PortfolioCategory =
   | "not-installed"
-  | "stale"
   | "missing-prerequisites"
   | "instruction-gaps"
   | "manual-review";
@@ -38,7 +37,6 @@ function classify(state: ReturnType<typeof adoptionState>) {
   const conventions = state.data.conventions as {
     status: string;
     selectedModules?: string[];
-    stale?: boolean;
     reason?: string;
   };
   const prerequisites = state.data.prerequisites as Record<string, { status: string }>;
@@ -51,9 +49,6 @@ function classify(state: ReturnType<typeof adoptionState>) {
   const categories: PortfolioCategory[] = [];
   if (conventions.status === "available" && !conventions.selectedModules?.length) {
     categories.push("not-installed");
-  }
-  if (conventions.stale) {
-    categories.push("stale");
   }
   if (missingPrerequisites.length) {
     categories.push("missing-prerequisites");
@@ -72,7 +67,6 @@ function classify(state: ReturnType<typeof adoptionState>) {
     conventions: {
       status: conventions.status,
       selectedModules: conventions.selectedModules ?? [],
-      stale: conventions.stale ?? false,
       ...(conventions.reason ? { reason: conventions.reason } : {}),
     },
     missingPrerequisites,
@@ -120,7 +114,6 @@ export function adoptionPortfolio(options: {
   });
   const categories: PortfolioCategory[] = [
     "not-installed",
-    "stale",
     "missing-prerequisites",
     "instruction-gaps",
     "manual-review",

@@ -81,8 +81,6 @@ export type ResultOperation =
   | "conventions-init"
   | "conventions-add"
   | "conventions-check"
-  | "conventions-diff"
-  | "conventions-update"
   | "converge"
   | "convergence-rules"
   | "normalize"

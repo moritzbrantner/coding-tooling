@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import { usesLiveConventions } from "./convention-registry.ts";
 import { foundationAudit } from "./foundation-audit.ts";
 import type { Diagnostic, ResultEnvelope, ResultStatus } from "./model.ts";
 import {
@@ -347,10 +346,7 @@ export function fleetAudit(fleetRoot: string): ResultEnvelope<Record<string, unk
       metadata: Boolean(metadata.metadata),
       environmentV1: existsSync(join(repositoryRoot, ".repository-environment.toml")),
       tooling: existsSync(join(repositoryRoot, ".coding-tooling.json")),
-      conventions:
-        existsSync(join(repositoryRoot, "conventions.json")) &&
-        (existsSync(join(repositoryRoot, "conventions.lock.json")) ||
-          usesLiveConventions(repositoryRoot)),
+      conventions: existsSync(join(repositoryRoot, "conventions.json")),
       renovate: existsSync(join(repositoryRoot, "renovate.json")),
       agents: existsSync(join(repositoryRoot, "AGENTS.md")),
       workflows: workflows.length > 0,

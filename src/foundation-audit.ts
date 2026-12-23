@@ -6,7 +6,7 @@ import {
   loadInstalledConventionConfigurations,
 } from "./convention-config.ts";
 import { conventionEnforcementExecutableRequirements } from "./convention-enforcement.ts";
-import { conventionRegistryCommand, usesLiveConventions } from "./convention-registry.ts";
+import { conventionRegistryCommand } from "./convention-registry.ts";
 import { discoverComponents, loadConfig } from "./core.ts";
 import { environmentScriptState } from "./environment-script.ts";
 import type {
@@ -481,26 +481,9 @@ function conventionExecutableAudit(
 }
 
 function conventionsAudit(root: string, config: ToolingConfig | undefined): FoundationComponent {
-  const manifestPresent = existsSync(join(root, "conventions.json"));
-  const lockPresent = existsSync(join(root, "conventions.lock.json"));
-  const snapshotPresent = existsSync(join(root, ".conventions"));
-  if (!manifestPresent && !lockPresent && !snapshotPresent) {
-    return component("missing", [], { manifestPresent, lockPresent, snapshotPresent });
+  if (!existsSync(join(root, "conventions.json"))) {
+    return component("missing");
   }
-  const live = usesLiveConventions(root);
-  if (!live && !(manifestPresent && lockPresent && snapshotPresent)) {
-    return component(
-      "invalid",
-      [
-        {
-          code: "foundation-conventions-partial",
-          message: "Convention manifest, lock, and managed snapshot must be adopted together",
-        },
-      ],
-      { manifestPresent, lockPresent, snapshotPresent },
-    );
-  }
-
   const check = conventionRegistryCommand("check", [], { root });
   const executableTooling =
     check.status === "passed" ? conventionExecutableAudit(root, config) : undefined;
@@ -509,14 +492,9 @@ function conventionsAudit(root: string, config: ToolingConfig | undefined): Foun
     check.status === "passed" && executableTooling?.status === "adopted" ? "adopted" : "invalid",
     diagnostics,
     {
-      manifestPresent,
-      lockPresent,
-      snapshotPresent,
-      live,
       requestedModules: check.data.requestedModules ?? [],
       resolvedModules: check.data.resolvedModules ?? [],
       sourceRevision: check.data.sourceRevision,
-      drift: check.data.drift ?? [],
       executableTooling,
     },
   );

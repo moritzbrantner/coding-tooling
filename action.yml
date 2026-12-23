@@ -78,13 +78,13 @@ runs:
       with:
         bun-version: latest
 
-    # A consumer that commits conventions.json without a .conventions/ copy is checked against
-    # the current shared source, so the runner needs one.
+    # A consumer commits only its module selection and is checked against the current shared
+    # source, so the runner needs one.
     - name: Fetch shared conventions
       shell: bash
       run: |
         set -euo pipefail
-        if [[ -f conventions.json && ! -f conventions.lock.json && ! -d .conventions && -z "${CODING_AGENT_CONVENTIONS_ROOT:-}" ]]; then
+        if [[ -f conventions.json && -z "${CODING_AGENT_CONVENTIONS_ROOT:-}" ]]; then
           destination="$RUNNER_TEMP/coding-agent-conventions"
           rm -rf "$destination"
           git clone --quiet --depth 1 https://github.com/moritzbrantner/coding-agent-conventions.git "$destination"

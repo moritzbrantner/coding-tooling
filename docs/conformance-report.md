@@ -18,9 +18,9 @@ The report has `operation: "conformance"` and `data.reportVersion: 1`. It includ
 - whether `.coding-tooling.json` exists and is valid;
 - configured/default tier plans, including required and optional missing capabilities;
 - availability of executables referenced by planned checks;
-- whether the selection in `conventions.json` resolves (and, where a copy is still committed, whether it matches its lock);
+- whether the selection in `conventions.json` resolves from the current shared source and the repository contains no copy of the rules;
 - the explicitly selected convention modules;
-- results from installed deterministic convention enforcement when the snapshot is valid;
+- results from deterministic convention enforcement when the selection resolves;
 - normalized findings with stable codes, status, severity, and convention ID where known.
 
 Repositories that have not yet adopted environment-v1 receive an advisory `environment-v1-not-adopted` finding; this does not make an otherwise clean repository fail. A partial or malformed adoption, missing declared toolchain, conflicting Bun declarations, native requirement mismatch, or selected source-profile mismatch is reported separately with a blocking finding. A declared-versus-installed version difference and a loose declaration (`bun@1`, `bun@latest`, `24`, `lts/*`, `stable`) never block: every toolchain tracks the latest stable release.
@@ -43,7 +43,7 @@ The report does not install or update conventions, dependencies, toolchains, rep
 
 Environment conformance reads only repository-local declarations and locally installed executables. Environment fingerprint verification derives expected identity from repository-owned semantic inputs, then observes the current machine; a machine receives `verifiedFingerprint` only when it satisfies that expected identity. Neither path queries upstream release services or decides whether a newer stable toolchain exists. Latest-version discovery and exact-pin mutation belong to the explicit `platform-upgrader refresh latest-stable` path.
 
-Convention cache-integrity checking works from the committed manifest, lock, and managed cache without a live `coding-agent-conventions` checkout. That proves only that the cache has not drifted from its recorded hashes; it does not make the cache a policy-version authority or prove freshness. Current shared policy is resolved from `coding-agent-conventions`, while deterministic enforcement can execute from the validated local cache using the existing convention-enforcement path.
+Convention rules are read from the current `coding-agent-conventions` source, so the report needs a reachable source; see [where the rules come from](cli-contract.md#where-the-rules-come-from). If none can be found, the report contains a failed finding instead of skipping the rules.
 
 Missing configuration is represented as a normal machine-readable finding rather than an exception. This makes the command suitable for landscape aggregation across repositories at different adoption stages.
 

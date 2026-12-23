@@ -5,6 +5,9 @@ import { join } from "node:path";
 
 import { runConventionChecks } from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function rustRepository(): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-rust-order-"));
@@ -13,20 +16,7 @@ function rustRepository(): string {
     join(root, "Cargo.toml"),
     '[package]\nname = "ordering_fixture"\nversion = "0.1.0"\nedition = "2024"\n',
   );
-  const directory = join(root, ".conventions", "modules", "fixture");
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    join(directory, "RUST-004.json"),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        ruleId: "RUST-004",
-        enforcement: { kind: "builtin", check: "rust-source-order" },
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  conventions.enforce(root, "RUST-004", { kind: "builtin", check: "rust-source-order" });
   return root;
 }
 

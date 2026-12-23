@@ -12,7 +12,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
-import { initWithCopy } from "./convention-copy.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -58,11 +60,11 @@ function registry(): string {
 }
 
 describe("installed convention registry", () => {
-  test("installs selected modules with dependencies and verifies managed snapshots", () => {
+  test("resolves selected modules with their dependencies", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      const init = initWithCopy(["react"], {
+      const init = conventions.init(["react"], {
         root: target,
         conventionsRoot: source,
       });
@@ -71,201 +73,23 @@ describe("installed convention registry", () => {
       const manifest = JSON.parse(readFileSync(join(target, "conventions.json"), "utf8"));
       expect(manifest.modules).toEqual(["react"]);
 
-      const lock = JSON.parse(readFileSync(join(target, "conventions.lock.json"), "utf8"));
-      expect(lock.schemaVersion).toBe(2);
-      expect(lock.resolvedModules).toEqual(["base", "typescript", "react"]);
-      expect(lock).not.toHaveProperty("sourceRevision");
-      expect(readFileSync(join(target, ".conventions/index.md"), "utf8")).toContain("## react");
-
       const check = conventionRegistryCommand("check", [], { root: target });
       expect(check.status).toBe("passed");
-      expect(check.data.sourceRevision).toBeNull();
+      expect(check.data.requestedModules).toEqual(["react"]);
+      expect(check.data.resolvedModules).toEqual(["base", "typescript", "react"]);
+      expect(readFileSync(String(check.data.index), "utf8")).toContain("### react");
     } finally {
       rmSync(source, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
     }
   });
 
-  test("accepts legacy revision-pinned v1 locks and rewrites them as unpinned v2 locks", () => {
+  test("initializes an empty selection that passes the check", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
-      const lockPath = join(target, "conventions.lock.json");
-      const current = JSON.parse(readFileSync(lockPath, "utf8"));
-      writeFileSync(
-        lockPath,
-        `${JSON.stringify(
-          { ...current, schemaVersion: 1, sourceRevision: "legacy-revision" },
-          null,
-          2,
-        )}\n`,
-      );
-
-      const legacyCheck = conventionRegistryCommand("check", [], { root: target });
-      expect(legacyCheck.status).toBe("passed");
-      expect(legacyCheck.data.sourceRevision).toBe("legacy-revision");
-
-      const diff = conventionRegistryCommand("diff", [], {
-        root: target,
-        conventionsRoot: source,
-      });
-      expect(diff.status).toBe("passed");
-      expect(diff.data.changed).toEqual([]);
-      expect(diff.data.cacheSchemaVersion).toBe(1);
-      expect(diff.data.installedRevision).toBe("legacy-revision");
-      expect(diff.data.updateAvailable).toBe(true);
-
-      const update = conventionRegistryCommand("update", [], {
-        root: target,
-        conventionsRoot: source,
-      });
-      expect(update.status).toBe("passed");
-      const rewritten = JSON.parse(readFileSync(lockPath, "utf8"));
-      expect(rewritten.schemaVersion).toBe(2);
-      expect(rewritten).not.toHaveProperty("sourceRevision");
-      const rewrittenCheck = conventionRegistryCommand("check", [], { root: target });
-      expect(rewrittenCheck.status).toBe("passed");
-      expect(rewrittenCheck.data.sourceRevision).toBeNull();
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
-    }
-  });
-
-  test("rejects source revision pins in v2 locks", () => {
-    const source = registry();
-    const target = workspace("convention-consumer-");
-    try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
-      const lockPath = join(target, "conventions.lock.json");
-      const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-      writeFileSync(
-        lockPath,
-        `${JSON.stringify({ ...lock, sourceRevision: "should-not-be-authoritative" }, null, 2)}\n`,
-      );
-
-      const check = conventionRegistryCommand("check", [], { root: target });
-      expect(check.status).toBe("failed");
-      expect(check.diagnostics[0]?.code).toBe("conventions-lock-missing");
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
-    }
-  });
-
-  test("initializes an empty selection into a checkable managed snapshot", () => {
-    const source = registry();
-    const target = workspace("convention-consumer-");
-    try {
-      expect(initWithCopy([], { root: target, conventionsRoot: source }).status).toBe("passed");
+      expect(conventions.init([], { root: target, conventionsRoot: source }).status).toBe("passed");
       expect(conventionRegistryCommand("check", [], { root: target }).status).toBe("passed");
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
-    }
-  });
-
-  test("detects local drift and update restores the managed snapshot", () => {
-    const source = registry();
-    const target = workspace("convention-consumer-");
-    try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
-      const installed = join(
-        target,
-        ".conventions/modules/react/technologies/typescript/react/README.md",
-      );
-      writeFileSync(installed, "locally edited\n");
-
-      const drifted = conventionRegistryCommand("check", [], { root: target });
-      expect(drifted.status).toBe("failed");
-      expect(
-        drifted.diagnostics.some(
-          (diagnostic) => diagnostic.code === "conventions-managed-file-drift",
-        ),
-      ).toBe(true);
-
-      const update = conventionRegistryCommand("update", [], {
-        root: target,
-        conventionsRoot: source,
-      });
-      expect(update.status).toBe("passed");
-      expect(conventionRegistryCommand("check", [], { root: target }).status).toBe("passed");
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
-    }
-  });
-
-  test("reports stale v2 lock metadata as updateable even when managed files match", () => {
-    const source = registry();
-    const target = workspace("convention-consumer-");
-    try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
-      const lockPath = join(target, "conventions.lock.json");
-      const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-      lock.files["index.md"] = "0".repeat(64);
-      writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
-
-      const diff = conventionRegistryCommand("diff", [], {
-        root: target,
-        conventionsRoot: source,
-      });
-      expect(diff.status).toBe("passed");
-      expect(diff.data.changed).toEqual([]);
-      expect(diff.data.cacheMetadataDrift).toEqual(["index.md"]);
-      expect(diff.data.lockMetadataDrift).toEqual(["files"]);
-      expect(diff.data.updateAvailable).toBe(true);
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
-    }
-  });
-
-  test("reports stale v2 module metadata as updateable", () => {
-    const source = registry();
-    const target = workspace("convention-consumer-");
-    try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
-      const lockPath = join(target, "conventions.lock.json");
-      const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-      lock.requestedModules = [];
-      lock.resolvedModules = ["base", "typescript"];
-      writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
-
-      const diff = conventionRegistryCommand("diff", [], {
-        root: target,
-        conventionsRoot: source,
-      });
-      expect(diff.status).toBe("passed");
-      expect(diff.data.changed).toEqual([]);
-      expect(diff.data.cacheMetadataDrift).toEqual([]);
-      expect(diff.data.lockMetadataDrift).toEqual(["requestedModules", "resolvedModules"]);
-      expect(diff.data.updateAvailable).toBe(true);
-    } finally {
-      rmSync(source, { recursive: true, force: true });
-      rmSync(target, { recursive: true, force: true });
-    }
-  });
-
-  test("reports current convention changes without treating the previous source revision as authority", () => {
-    const source = registry();
-    const target = workspace("convention-consumer-");
-    try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
-      write(
-        source,
-        "technologies/typescript/react/README.md",
-        "## REACT-001 — React rule\n\n- Updated policy.\n",
-      );
-
-      const diff = conventionRegistryCommand("diff", [], {
-        root: target,
-        conventionsRoot: source,
-      });
-      expect(diff.status).toBe("passed");
-      expect(diff.data.updateAvailable).toBe(true);
-      expect(diff.data.changed).toContain("modules/react/technologies/typescript/react/README.md");
     } finally {
       rmSync(source, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
@@ -276,7 +100,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      const result = initWithCopy([], {
+      const result = conventions.init([], {
         root: target,
         conventionsRoot: source,
         profile: "react-app",
@@ -294,7 +118,7 @@ describe("installed convention registry", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      initWithCopy(["react"], { root: target, conventionsRoot: source });
+      conventions.init(["react"], { root: target, conventionsRoot: source });
       rmSync(source, { recursive: true, force: true });
 
       const second = conventionRegistryCommand("init", [], { root: target });
@@ -316,7 +140,7 @@ describe("installed convention registry", () => {
       registryManifest.modules.react.sources = ["missing.md"];
       writeFileSync(manifestPath, `${JSON.stringify(registryManifest, null, 2)}\n`);
 
-      const result = initWithCopy(["react"], {
+      const result = conventions.init(["react"], {
         root: target,
         conventionsRoot: source,
       });
@@ -340,7 +164,7 @@ describe("installed convention registry", () => {
       };
       writeFileSync(manifestPath, `${JSON.stringify(registryManifest, null, 2)}\n`);
 
-      const result = initWithCopy(["../.."], {
+      const result = conventions.init(["../.."], {
         root: target,
         conventionsRoot: source,
       });
@@ -367,13 +191,12 @@ describe("installed convention registry", () => {
       registryManifest.modules.leak = { sources: ["leak.md"], dependencies: [] };
       writeFileSync(manifestPath, `${JSON.stringify(registryManifest, null, 2)}\n`);
 
-      const result = initWithCopy(["leak"], {
+      const result = conventions.init(["leak"], {
         root: target,
         conventionsRoot: source,
       });
       expect(result.status).toBe("error");
       expect(existsSync(join(target, "conventions.json"))).toBe(false);
-      expect(existsSync(join(target, ".conventions"))).toBe(false);
     } finally {
       rmSync(source, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
@@ -381,22 +204,12 @@ describe("installed convention registry", () => {
     }
   });
 
-  test("rejects malformed consumer manifests and locks", () => {
+  test("rejects malformed consumer manifests", () => {
     const target = workspace("convention-consumer-");
     try {
       writeFileSync(
         join(target, "conventions.json"),
         `${JSON.stringify({ schemaVersion: 1, registry: "coding-agent-conventions", modules: null })}\n`,
-      );
-      writeFileSync(
-        join(target, "conventions.lock.json"),
-        `${JSON.stringify({
-          schemaVersion: 1,
-          sourceRevision: "abc",
-          requestedModules: null,
-          resolvedModules: [],
-          files: {},
-        })}\n`,
       );
 
       const result = conventionRegistryCommand("check", [], { root: target });

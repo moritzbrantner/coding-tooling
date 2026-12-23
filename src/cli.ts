@@ -10,7 +10,7 @@ import { agentEvalsCommand } from "./agent-evals.ts";
 import { bootstrapRepository } from "./bootstrap.ts";
 import { conformanceReport } from "./conformance.ts";
 import { conventionRegistryCommand } from "./convention-registry.ts";
-import { resolveConventions } from "./conventions.ts";
+import { resolveConventions, resolveConventionSource } from "./conventions.ts";
 import { convergenceRuleModes, type ConvergenceRuleMode } from "./convergence-rule-policy.ts";
 import { convergenceRulesCommand } from "./convergence-rules.ts";
 import { convergeRepository } from "./convergence.ts";
@@ -214,9 +214,7 @@ function usage(): never {
   coding-tooling agent-evals <validate|brief|criteria|report> [--case <id>] [--results <path>] [--root <path>] [--json]
   coding-tooling conventions init [module...] [--profile <name>] [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling conventions add <module...> [--profile <name>] [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
-  coding-tooling conventions check [--root <path>] [--json]
-  coding-tooling conventions diff [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
-  coding-tooling conventions update [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
+  coding-tooling conventions check [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling conventions resolve [--root <path>] [--config <path>] [--conventions-root <path>] [--registry <path>] [--json]
   coding-tooling convergence rules list [--json]
   coding-tooling convergence rules describe <id> [--json]
@@ -311,6 +309,15 @@ export function main(argv = process.argv.slice(2)): number {
       (action === "apply" && !stringOption(options, "approval"))
     ) {
       return usage();
+    }
+    // Validation after apply enforces the rules in child steps, which must use the same source.
+    const source = resolveConventionSource({
+      root: stringOption(options, "root") ?? root,
+      conventionsRoot: stringOption(options, "conventions-root"),
+      registryPath: stringOption(options, "registry"),
+    });
+    if (source) {
+      process.env.CODING_AGENT_CONVENTIONS_ROOT = source.root;
     }
     if (action === "portfolio") {
       result = adoptionPortfolio({
@@ -479,13 +486,7 @@ export function main(argv = process.argv.slice(2)): number {
         conventionsRoot: stringOption(options, "conventions-root"),
         registryPath: stringOption(options, "registry"),
       });
-    } else if (
-      action === "init" ||
-      action === "add" ||
-      action === "check" ||
-      action === "diff" ||
-      action === "update"
-    ) {
+    } else if (action === "init" || action === "add" || action === "check") {
       if (action === "add" && positional.length < 2 && !stringOption(options, "profile")) {
         return usage();
       }

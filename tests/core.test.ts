@@ -22,6 +22,7 @@ import {
   writeReport,
 } from "../src/core.ts";
 import type { Capability, ResultEnvelope } from "../src/model.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 function repository(): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-"));
@@ -54,11 +55,7 @@ function addRustComponent(root: string): void {
   writeFileSync(join(rust, "src", "lib.rs"), "");
 }
 
-function addConventionEnforcement(root: string, name: string, value: unknown): void {
-  const directory = join(root, ".conventions", "modules", "test");
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, name), `${JSON.stringify(value, null, 2)}\n`);
-}
+const conventions = isolateConventions();
 
 describe("coding-tooling plans", () => {
   test("discovers semantic package capabilities", () => {
@@ -365,14 +362,10 @@ describe("coding-tooling plans", () => {
     const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
     manifest.scripts["storybook:check"] = "storybook build && storybook test";
     writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
-    addConventionEnforcement(root, "STORYBOOK-002.json", {
-      schemaVersion: 1,
-      ruleId: "STORYBOOK-002",
-      enforcement: {
-        kind: "capability",
-        capability: "storybook:check",
-        tiers: ["full"],
-      },
+    conventions.enforce(root, "STORYBOOK-002", {
+      kind: "capability",
+      capability: "storybook:check",
+      tiers: ["full"],
     });
 
     const plan = planChecks({ root, tier: "full" });
@@ -383,14 +376,10 @@ describe("coding-tooling plans", () => {
 
   test("installed convention gates are reported missing when their canonical script is absent", () => {
     const root = repository();
-    addConventionEnforcement(root, "LIGHTHOUSE-001.json", {
-      schemaVersion: 1,
-      ruleId: "LIGHTHOUSE-001",
-      enforcement: {
-        kind: "capability",
-        capability: "web:audit",
-        tiers: ["full"],
-      },
+    conventions.enforce(root, "LIGHTHOUSE-001", {
+      kind: "capability",
+      capability: "web:audit",
+      tiers: ["full"],
     });
 
     const plan = planChecks({ root, tier: "full" });

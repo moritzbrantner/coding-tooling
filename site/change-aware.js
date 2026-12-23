@@ -48,11 +48,7 @@ const defaultTiers = {
   ],
 };
 
-const allComponentGlobalPaths = new Set([
-  ".coding-tooling.json",
-  "conventions.json",
-  "conventions.lock.json",
-]);
+const allComponentGlobalPaths = new Set([".coding-tooling.json", "conventions.json"]);
 
 const packageGlobalPaths = new Set([
   "package.json",
@@ -925,11 +921,7 @@ function validateCapabilities(values) {
 }
 
 function globalImpactKinds(path) {
-  if (
-    allComponentGlobalPaths.has(path) ||
-    path.startsWith(".github/workflows/") ||
-    path.startsWith(".conventions/")
-  ) {
+  if (allComponentGlobalPaths.has(path) || path.startsWith(".github/workflows/")) {
     return "all";
   }
   if (packageGlobalPaths.has(path)) {

@@ -1,7 +1,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
-import { conventionInstallRoot } from "./convention-registry.ts";
+import { resolvedConventionModules } from "./convention-registry.ts";
 import { check, inspect } from "./core.ts";
 import type { GeneratorPlan } from "./generators.ts";
 import type { Capability, Diagnostic, ResultEnvelope } from "./model.ts";
@@ -12,10 +12,6 @@ type PackageManifest = {
   devDependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
-};
-
-type InstalledConventions = {
-  resolvedModules?: string[];
 };
 
 type PackagePrerequisite = {
@@ -218,10 +214,7 @@ function packageCheck(
 }
 
 function moduleCheck(root: string, prerequisite: ConventionModulePrerequisite): PrerequisiteCheck {
-  const lock = readJson<InstalledConventions>(
-    join(conventionInstallRoot(root), "conventions.lock.json"),
-  );
-  const installed = lock?.resolvedModules ?? [];
+  const installed = resolvedConventionModules(root);
   const passed = installed.includes(prerequisite.name);
   return {
     kind: prerequisite.kind,

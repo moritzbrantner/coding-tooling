@@ -133,8 +133,8 @@ export function walkFiles(
           walk(fullPath, depth + 1);
         }
       } else if (entry.isFile() || entry.isSymbolicLink()) {
-        // Never recurse through symlinks. Returning the entry lets callers either
-        // validate its resolved target or treat it as unexpected managed drift.
+        // Never recurse through symlinks. Returning the entry lets callers validate its
+        // resolved target.
         files.push(fullPath);
       }
     }

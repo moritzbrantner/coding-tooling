@@ -39,7 +39,6 @@ type ClippyEnforcement = {
 type BuiltinEnforcement = {
   kind: "builtin";
   check:
-    | "bun-default"
     | "bun-latest"
     | "case-portability"
     | "csharp-explicit-control-flow"
@@ -152,7 +151,6 @@ const knownTextNames = new Set([
   "Makefile",
 ]);
 const builtinChecks = new Set([
-  "bun-default",
   "bun-latest",
   "case-portability",
   "csharp-explicit-control-flow",
@@ -165,10 +163,6 @@ const builtinChecks = new Set([
   "todo-format",
   "vitest-kinds",
 ]);
-// BUN-001 (owner decision 2026-11-23): repositories use the latest stable Bun and declare no
-// `packageManager`. `bun-latest` enforces that; `bun-default` serves convention snapshots
-// installed before the decision and only rejects a declaration naming another manager.
-const bunPackageManager = /^bun@\S+$/;
 const ambientEnvironmentKeys = new Set([
   "CI",
   "HOME",
@@ -216,10 +210,6 @@ function parseEnforcement(value: unknown): ConventionEnforcement | undefined {
   if (!isRecord(enforcement) || typeof enforcement.kind !== "string") {
     return;
   }
-  // Older managed convention snapshots still contain this retired check.
-  if (value.ruleId === "GIT-004" && enforcement.check === "ci-action-pins") {
-    return;
-  }
 
   if (enforcement.kind === "capability") {
     if (
@@ -264,18 +254,18 @@ function enforcementsFrom(values: unknown[]): ConventionEnforcement[] {
 }
 
 function loadEnforcements(root: string): ConventionEnforcement[] {
-  const installRoot = join(conventionInstallRoot(root), ".conventions", "modules");
-  if (!existsSync(installRoot)) {
+  const installRoot = conventionInstallRoot(root);
+  if (!installRoot) {
     return [];
   }
   return enforcementsFrom(
-    walkFiles(installRoot, 20)
+    walkFiles(join(installRoot, "modules"), 20)
       .filter((file) => file.endsWith(".json"))
       .map((path) => readJson<unknown>(path)),
   );
 }
 
-/** Rule IDs whose enforcement is currently installed in the managed convention cache. */
+/** Rule IDs with enforcement among the modules the repository selects. */
 export function installedEnforcementRuleIds(root: string): string[] {
   return loadEnforcements(root).map((item) => item.ruleId);
 }
@@ -541,12 +531,10 @@ function trackedRepositoryFiles(root: string): RepositoryFile[] | undefined {
 }
 
 function repositoryFiles(root: string): RepositoryFile[] {
-  const walked = walkFiles(root, 20)
-    .map((absolutePath) => ({
-      absolutePath,
-      relativePath: relative(root, absolutePath).replaceAll("\\", "/"),
-    }))
-    .filter((file) => !file.relativePath.startsWith(".conventions/"));
+  const walked = walkFiles(root, 20).map((absolutePath) => ({
+    absolutePath,
+    relativePath: relative(root, absolutePath).replaceAll("\\", "/"),
+  }));
   const tracked = trackedRepositoryFiles(root);
   if (!tracked) {
     return sortRepositoryFiles(walked);
@@ -554,9 +542,7 @@ function repositoryFiles(root: string): RepositoryFile[] {
 
   const files = new Map(walked.map((file) => [file.relativePath, file]));
   for (const file of tracked) {
-    if (!file.relativePath.startsWith(".conventions/")) {
-      files.set(file.relativePath, file);
-    }
+    files.set(file.relativePath, file);
   }
   return sortRepositoryFiles([...files.values()]);
 }
@@ -564,7 +550,7 @@ function repositoryFiles(root: string): RepositoryFile[] {
 function textHygieneFiles(root: string): RepositoryFile[] {
   const tracked = trackedRepositoryFiles(root);
   if (tracked) {
-    return tracked.filter((file) => !file.relativePath.startsWith(".conventions/"));
+    return tracked;
   }
 
   return sortRepositoryFiles(
@@ -587,12 +573,7 @@ function builtinResult(ruleId: string, check: string, failures: string[]): Conve
   };
 }
 
-function bunDefault(
-  root: string,
-  components: Component[],
-  ruleId: string,
-  check: "bun-default" | "bun-latest",
-): ConventionCheckResult {
+function bunLatest(root: string, components: Component[], ruleId: string): ConventionCheckResult {
   const failures: string[] = [];
   const packages = components.filter((item) => item.kind === "package");
   const declarations = new Map<string, string>();
@@ -614,13 +595,9 @@ function bunDefault(
     }
   }
   for (const [owner, manager] of declarations) {
-    if (check === "bun-latest") {
-      failures.push(
-        `${owner}: remove packageManager (${manager}) from package.json; BUN-001 uses the latest stable Bun`,
-      );
-    } else if (!bunPackageManager.test(manager)) {
-      failures.push(`${owner}: packageManager must name Bun, got ${manager}`);
-    }
+    failures.push(
+      `${owner}: remove packageManager (${manager}) from package.json; BUN-001 uses the latest stable Bun`,
+    );
   }
 
   for (const component of packages) {
@@ -641,7 +618,7 @@ function bunDefault(
       failures.push(`${component.name}: conflicting lockfile(s): ${conflictingLocks.join(", ")}`);
     }
   }
-  return builtinResult(ruleId, check, failures);
+  return builtinResult(ruleId, "bun-latest", failures);
 }
 
 const viteBuiltinEnvKeys = new Set(["BASE_URL", "DEV", "MODE", "PROD", "SSR"]);
@@ -701,7 +678,7 @@ function envExample(root: string, ruleId: string): ConventionCheckResult {
 
   for (const file of walkFiles(root, 8)) {
     const relativePath = relative(root, file).replaceAll("\\", "/");
-    if (relativePath.startsWith(".conventions/") || !sourceExtensions.has(extname(file))) {
+    if (!sourceExtensions.has(extname(file))) {
       continue;
     }
     try {
@@ -752,7 +729,7 @@ function todoFormat(root: string, ruleId: string): ConventionCheckResult {
   const failures: string[] = [];
   for (const file of walkFiles(root, 10)) {
     const relativePath = relative(root, file).replaceAll("\\", "/");
-    if (relativePath.startsWith(".conventions/") || !todoExtensions.has(extname(file))) {
+    if (!todoExtensions.has(extname(file))) {
       continue;
     }
     try {
@@ -940,9 +917,8 @@ function runBuiltin(
   check: BuiltinEnforcement["check"],
 ): ConventionCheckResult {
   switch (check) {
-    case "bun-default":
     case "bun-latest":
-      return bunDefault(root, components, ruleId, check);
+      return bunLatest(root, components, ruleId);
     case "case-portability":
       return casePortability(root, ruleId);
     case "csharp-explicit-control-flow":

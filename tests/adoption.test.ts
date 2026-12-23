@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { digest } from "../src/adoption-instructions.ts";
 import { adoptionPortfolio } from "../src/adoption-portfolio.ts";
@@ -18,7 +18,9 @@ import { adoptionCommand, unifiedDiff } from "../src/adoption.ts";
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
 import type { ResultStatus } from "../src/model.ts";
 import { runCommand } from "../src/shared.ts";
-import { initWithCopy } from "./convention-copy.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 type Plan = { id: string; approval: string; additions?: string[]; edits?: Edit[] };
 type Edit = { path: string; beforeSha256: string | null; after: string };
@@ -71,6 +73,7 @@ function fixture(run: (root: string, source: string, workspace: string) => void)
         },
       }),
     );
+    conventions.use(source);
     run(root, source, workspace);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
@@ -154,7 +157,31 @@ describe("explicit repository adoption: conventions", () => {
     });
   });
 
-  test("distinguishes recommended, selected and installed modules with manifest evidence", () => {
+  test("the CLI validates an applied group against the source given as an option", () => {
+    fixture((root, source) => {
+      write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
+      const env = { ...process.env };
+      delete env.CODING_AGENT_CONVENTIONS_ROOT;
+      // The fixture's source is a sibling directory with another name, so only the option finds it.
+      const cli = (...args: string[]) => {
+        const command = [process.execPath, resolve(import.meta.dir, "../src/cli.ts"), "adoption"];
+        const options = ["--root", root, "--conventions-root", source, "--json"];
+        const child = Bun.spawnSync([...command, ...args, ...options], { cwd: root, env });
+        return JSON.parse(child.stdout.toString()) as ReturnType<typeof adoptionCommand>;
+      };
+      const approved = (cli("plan").data.groups as Plan[]).find(
+        (item) => item.id === "technology-conventions",
+      )!;
+      const applied = cli("apply", approved.id, "--approval", approved.approval);
+      expect(applied.diagnostics.map((item) => item.message).join("\n")).not.toContain(
+        "coding-agent-conventions is unavailable",
+      );
+      expect(applied.status).not.toBe("error");
+      expect(JSON.parse(read(root, "conventions.json")).modules).toEqual(["rust"]);
+    });
+  });
+
+  test("distinguishes recommended and selected modules with manifest evidence", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
       const conventions = planResult(root, source).data.conventions as {
@@ -163,14 +190,12 @@ describe("explicit repository adoption: conventions", () => {
           recommendation: string | null;
           evidence: unknown[];
           selected: boolean;
-          installed: boolean;
         }[];
       };
       const rust = conventions.modules.find((entry) => entry.module === "rust")!;
       expect(rust).toMatchObject({
         recommendation: "technology",
         selected: false,
-        installed: false,
       });
       expect(rust.evidence).toContainEqual(expect.objectContaining({ path: ".", kind: "rust" }));
     });
@@ -203,62 +228,57 @@ describe("explicit repository adoption: conventions", () => {
     });
   });
 
-  test("blocks managed cache drift and unsafe destination links", () => {
+  test("blocks unsafe destination links", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
-      write(root, ".conventions/index.md", "Manual change\n");
+      expect(conventions.init(["rust"], { root: source, conventionsRoot: source }).status).toBe(
+        "passed",
+      );
+      const outside = read(source, "conventions.json");
+      symlinkSync(join(source, "conventions.json"), join(root, "conventions.json"));
       write(source, "outside.md", "Outside\n");
       symlinkSync(join(source, "outside.md"), join(root, "AGENTS.md"));
       const result = adoptionCommand("plan", { root, conventionsRoot: source });
-      expect(result.data.conventions).toMatchObject({ status: "blocked" });
+      expect(result.data.conventions).toMatchObject({
+        status: "blocked",
+        reason: expect.stringContaining("Unsafe convention adoption file"),
+      });
       expect(result.data.groups).toEqual([]);
       expect(codes(result)).toContain("adoption-unsafe-instructions AGENTS.md");
+      expect(read(source, "conventions.json")).toBe(outside);
       expect(readFileSync(join(source, "outside.md"), "utf8")).toBe("Outside\n");
     });
   });
 
-  test("names cache drift and a .gitignore that hides a locked file", () => {
+  test("reports an invalid conventions.json and leaves it alone", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
-      write(root, ".gitignore", "index.md\n");
-      rmSync(join(root, ".conventions/index.md"));
-      commitAll(root);
-      const reason = String(
-        (
-          adoptionCommand("plan", { root, conventionsRoot: source }).data.conventions as {
-            reason: string;
-          }
-        ).reason,
-      );
-      expect(reason).toContain("index.md (missing)");
-      expect(reason).toContain(".gitignore hides .conventions/index.md");
-    });
-  });
-
-  test("does not adopt into a symlinked convention cache", () => {
-    fixture((root, source) => {
-      write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      symlinkSync(source, join(root, ".conventions"), "dir");
+      write(root, "conventions.json", '{"schemaVersion":1}\n');
       const result = adoptionCommand("plan", { root, conventionsRoot: source });
-      expect(result.data.conventions).toMatchObject({ status: "blocked" });
-      expect(existsSync(join(root, "conventions.json"))).toBe(false);
-      expect(existsSync(join(source, "index.md"))).toBe(false);
+      expect(result.status).toBe("error");
+      expect(result.diagnostics[0]?.message).toContain("conventions.json is invalid");
+      expect(read(root, "conventions.json")).toBe('{"schemaVersion":1}\n');
     });
   });
 
-  test("an outdated managed snapshot is an explicit refresh and a changed authority invalidates an old approval", () => {
+  test("a changed authority or selection invalidates an old approval", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
-      write(source, "technologies/rust/README.md", "## RUST-001 — New rule\n");
-      expect(planResult(root, source).data.conventions).toMatchObject({ stale: true });
-      const refresh = group(root, source, "refresh-conventions")!;
+      commitAll(source);
+      const outdated = group(root, source, "technology-conventions")!;
       write(source, "technologies/rust/README.md", "## RUST-001 — Revised rule\n");
-      expect(apply(root, source, refresh).status).toBe("failed");
-      const current = group(root, source, "refresh-conventions")!;
+      git(source, "commit", "-q", "-am", "revise");
+      expect(apply(root, source, outdated).status).toBe("failed");
+      expect(existsSync(join(root, "conventions.json"))).toBe(false);
+
+      const planned = group(root, source, "technology-conventions")!;
+      expect(conventions.init(["git"], { root, conventionsRoot: source }).status).toBe("passed");
+      expect(apply(root, source, planned).status).toBe("failed");
+      expect(JSON.parse(read(root, "conventions.json")).modules).toEqual(["git"]);
+
+      const current = group(root, source, "technology-conventions")!;
       expect(apply(root, source, current).status).toBe("passed");
+      expect(JSON.parse(read(root, "conventions.json")).modules).toEqual(["git", "rust"]);
       expect(group(root, source, current.id)).toBeUndefined();
     });
   });
@@ -266,7 +286,7 @@ describe("explicit repository adoption: conventions", () => {
   test("blocks convention groups while the selection has uncommitted changes", () => {
     fixture((root, source) => {
       write(root, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
-      expect(initWithCopy(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
+      expect(conventions.init(["rust"], { root, conventionsRoot: source }).status).toBe("passed");
       commitAll(root);
       write(root, "conventions.json", `${read(root, "conventions.json")}\n`);
       const result = planResult(root, source);
@@ -829,23 +849,21 @@ describe("adoption portfolio", () => {
       write(installed, "Cargo.toml", '[package]\nname = "pilot"\nversion = "0.1.0"\n');
       write(installed, "AGENTS.md", "# Root\n");
       write(installed, "CLAUDE.md", "@AGENTS.md\n");
-      expect(initWithCopy(["rust"], { root: installed, conventionsRoot: source }).status).toBe(
+      expect(conventions.init(["rust"], { root: installed, conventionsRoot: source }).status).toBe(
         "passed",
       );
-      write(source, "technologies/rust/README.md", "## RUST-001 — Revised rule\n");
       write(bare, "README.md", "# Bare\n");
       commitAll(installed);
       commitAll(bare);
       const result = adoptionPortfolio({ fleetRoot: fleet, conventionsRoot: source });
       expect(result.status).toBe("passed");
       const summary = result.data.summary as Record<string, string[]>;
-      expect(summary.stale).toEqual(["installed"]);
       expect(summary["not-installed"]).toEqual(["bare"]);
       expect(summary["instruction-gaps"]).toContain("bare");
       expect(existsSync(join(bare, "AGENTS.md"))).toBe(false);
-      expect(read(installed, ".conventions/modules/rust/technologies/rust/README.md")).toContain(
-        "Rust rule",
-      );
+      for (const repository of [installed, bare]) {
+        expect(runCommand("git", ["status", "--porcelain"], repository).stdout).toBe("");
+      }
       expect(root).toBeDefined();
     });
   });

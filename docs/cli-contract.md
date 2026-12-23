@@ -20,13 +20,11 @@ coding-tooling plan --tier <name> [--component <name>] [--config <path>] [--json
 coding-tooling run --tier <name> [--component <name>] [--config <path>] [--report <path>] [--strict] [--json]
 coding-tooling conventions init [module...] [--profile <name>] [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
 coding-tooling conventions add <module...> [--profile <name>] [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
-coding-tooling conventions check [--root <path>] [--json]
-coding-tooling conventions diff [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
-coding-tooling conventions update [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
+coding-tooling conventions check [--root <path>] [--conventions-root <path>] [--registry <path>] [--json]
 coding-tooling conventions resolve [--root <path>] [--config <path>] [--conventions-root <path>] [--registry <path>] [--json]
 ```
 
-`conventions resolve` provides direct resolution from the current shared convention source. Module-managed consumers use `conventions.json` for explicit module selection; a committed `.conventions/` is only a cache, and [live consumers](#live-consumers) do without it.
+`conventions resolve` lists the convention files that apply to a repository from the current shared source. A repository selects its modules explicitly in `conventions.json`; see [where the rules come from](#where-the-rules-come-from).
 
 Repository and fleet contracts validate declared purpose, ownership, exclusions, bootstrap and Pages applicability. Execution requires an explicit `--execute` and verifies an exact clean checkout. See [repository contracts](./repository-contracts.md) for declarations, statuses and provenance.
 
@@ -134,64 +132,50 @@ decision.
 
 The optional `.coding-tooling.json` defines repository validation tiers and explicit capability commands. It should not be used as the primary convention-distribution mechanism for new repositories.
 
-## Installed convention lifecycle
+## Convention selection lifecycle
 
-### Live consumers
+### Where the rules come from
 
-A repository that commits `conventions.json` but neither `conventions.lock.json` nor `.conventions/` is a live consumer. Every command that needs installed rules (`run`, `conformance`, `foundation audit`, generators and the tool-config adapters) builds the selected modules from the current shared source into `$XDG_CACHE_HOME/coding-tooling/conventions/` (default `~/.cache`) and uses that. If no source can be found the command reports an error; the rules are never skipped silently.
+A repository commits only `conventions.json`, its explicit module selection. Every command that needs the rules (`run`, `conformance`, `foundation audit`, generators and the tool-config adapters) builds the selected modules and their dependencies from the current shared source into a directory under `$XDG_CACHE_HOME/coding-tooling/conventions/` (default `~/.cache`) and uses that. The directory is named by the digest of its content, so a changed source gets a new directory.
 
-For a live consumer, `conventions check` needs the source and reports `live: true` plus the path of the generated rule `index`; `add` changes only `conventions.json`; `diff` and `update` have nothing to compare or write. The GitHub Action fetches the public source when the consumer is live and `CODING_AGENT_CONVENTIONS_ROOT` is not set.
+- A repository without `conventions.json` has no rules. An invalid file is an error.
+- If no source can be found, the command reports an error; selected rules are never skipped silently.
+- The selection does not pin a convention revision. If a current rule exposes an incompatibility, fix the repository or record a narrow repository-local exception.
 
-To convert a repository that still commits a copy, delete `conventions.lock.json` and `.conventions/`. Where `add`, `check`, `diff` and `update` below mention the managed cache or the lock, they describe such a repository. Its unpinned lock format is schema v2: it contains cache-integrity metadata and deliberately does not pin a convention source revision. Legacy revision-pinned v1 locks remain readable and are rewritten as v2 on refresh.
+The GitHub Action fetches the public source when the repository has a `conventions.json` and `CODING_AGENT_CONVENTIONS_ROOT` is not set.
 
 ### `conventions init`
 
-Creates `conventions.json` with the selected modules or profile, which makes the repository a live consumer. It writes no copy of the rules.
+Creates `conventions.json` with the selected modules or profile.
 
 The command is idempotent: if the repository is already initialized, it returns the existing selection without overwriting it.
 
 ### `conventions add`
 
-Adds modules, resolves their dependencies from the current `coding-agent-conventions/registry/registry.json`, rematerializes the managed cache, and refreshes the lock.
+Adds modules to `conventions.json` after resolving them and their dependencies from the current `coding-agent-conventions/registry/registry.json`.
 
-A module selection is explicit. Technology inference is not used to silently change the installed policy set.
+A module selection is explicit. Technology inference is not used to silently change the selected policy set.
 
-Modules may declare explicit companion `assets` and executable `configurations`. Assets are ordinary source-controlled tool-native text files such as JSON, JSONC, TOML, or dotfiles. Executable configuration metadata associates a declared asset with an installed stable rule ID, a supported deterministic tool, and an existing semantic capability.
-
-The installed snapshot contains `.conventions/configurations.json`, which records only the resolved executable metadata for installed modules. It is managed and hashed like every other `.conventions/` file.
+Modules may declare explicit companion `assets` and executable `configurations`. Assets are ordinary source-controlled tool-native text files such as JSON, JSONC, TOML, or dotfiles. Executable configuration metadata associates a declared asset with a stable rule ID of the same selection, a supported deterministic tool, and an existing semantic capability.
 
 ### `conventions check`
 
-Works without access to the source registry. It verifies local cache integrity:
+Passes when:
 
-- `conventions.json` exists and is valid;
-- `conventions.lock.json` exists and is valid;
-- the manifest selection matches the lock selection;
-- every managed `.conventions/` source, companion asset, and metadata file matches its recorded SHA-256 hash;
-- no unexpected managed files have appeared.
+- `conventions.json` exists and is valid (`conventions-manifest-missing` otherwise);
+- the repository contains neither `.conventions/` nor `conventions.lock.json` (`conventions-copy-committed` otherwise);
+- the selected modules, their dependencies, assets and configuration metadata resolve from the current shared source (`conventions-registry-error` otherwise).
 
-For response compatibility, `data.sourceRevision` remains present: it reports the historical revision for a legacy v1 lock and `null` for an unpinned v2 lock. The command does not prove convention freshness and does not run formatters, linters, analyzers, tests, or architecture checks. Current policy is resolved from `coding-agent-conventions`; the local cache is not a version authority. Those checks remain normal repository capabilities. Installed executable convention fragments are consumed when those normal capabilities are planned or executed; there is no separate convention-verification capability that callers must remember to add.
-
-### `conventions diff`
-
-Requires access to the current conventions source. It resolves the selected modules against the current registry and reports changed managed files and lock-metadata drift across the schema, requested modules, resolved modules, and cached file hashes, including companion assets and executable metadata, plus the current source revision for observability. The deprecated `data.installedRevision` field remains present for response compatibility: it contains the legacy v1 lock revision or `null` for v2. It does not mutate the consumer repository.
-
-### `conventions update`
-
-Requires access to the current conventions source. It rematerializes the currently selected modules, companion assets, and executable metadata from the current registry and refreshes `conventions.lock.json`.
-
-This refresh updates the local cache; it does not opt the repository into a new convention version because convention revisions are not pinned. If current policy exposes an incompatibility, fix the consumer or record a narrow repository-local exception.
+`data` contains `requestedModules`, `resolvedModules`, the `sourceRevision` and the path of the generated rule `index`. The command does not run formatters, linters, analyzers, tests, or architecture checks. Those remain normal repository capabilities. Executable convention fragments are consumed when those normal capabilities are planned or executed; there is no separate convention-verification capability that callers must remember to add.
 
 ### Registry source discovery
 
-Commands that need registry content resolve the source checkout in this order:
+Commands that need the rules resolve the source checkout in this order:
 
 1. `--conventions-root`;
 2. `CODING_AGENT_CONVENTIONS_ROOT`;
 3. the `coding-agent-conventions` entry in the shared Moenarch environment registry;
 4. a sibling `coding-agent-conventions` checkout.
-
-`conventions check` needs a source only for a live consumer.
 
 ## Convention configuration projection
 
@@ -211,15 +195,15 @@ The initial adapters are Oxlint for `lint` and Oxfmt for `format:check`. The ada
 
 A repository with no applicable executable convention fragments receives exactly its previous capability command. A fragment from an uninstalled module cannot apply. If applicable fragments exist but the normal capability does not resolve to exactly one supported tool adapter, capability resolution fails clearly instead of silently ignoring the policy.
 
-Effective configs are transient execution artifacts. They do not modify repository source or the locked `.conventions/` snapshot.
+Effective configs are transient execution artifacts. They do not modify repository source.
 
 ## Managed and local policy
 
-`.conventions/` contains a managed local cache and must not be hand-edited. Its hashes protect cache integrity; they do not pin the shared policy revision.
+The generated rule directory in the user cache must not be hand-edited. It is a build product of the shared source, not a policy source.
 
-`.conventions/index.md` is the cheap entry point for humans and agents. It contains a deterministic rule briefing built from each installed `## ID — Title` heading and that rule's first authored bullet, followed by links to the full managed module files and a separate companion-asset section. Stable IDs are de-duplicated in the briefing, so detailed documents may expand a rule without repeating it in the hot-path summary.
+Its `index.md` (the `index` path that `conventions check` reports) is the cheap entry point for humans and agents. It contains a deterministic rule briefing built from each installed `## ID — Title` heading and that rule's first authored bullet, followed by links to the full managed module files and a separate companion-asset section. Stable IDs are de-duplicated in the briefing, so detailed documents may expand a rule without repeating it in the hot-path summary.
 
-The briefing is navigation, not a second policy source: its wording is extracted directly from cached convention files. The current shared `coding-agent-conventions` source remains authoritative when policy freshness or ambiguity matters.
+The briefing is navigation, not a second policy source: its wording is extracted directly from the convention files.
 
 Repository-specific semantics, commands, architecture boundaries, and deliberate exceptions belong in repository-local guidance such as `AGENTS.md`. Repository tool configuration may add non-conflicting settings, but it may not accidentally override an installed convention requirement through config precedence.
 

@@ -71,10 +71,10 @@ describe("GitHub Pages change-aware analysis", () => {
     ).toBe(true);
   });
 
-  test("treats Markdown convention snapshots as global contracts", () => {
+  test("treats the convention selection as a global contract", () => {
     const result = remoteChangeCommandFromSnapshot(
       repository(),
-      change([".conventions/index.md"]),
+      change(["conventions.json"]),
       request("affected"),
       now,
     );

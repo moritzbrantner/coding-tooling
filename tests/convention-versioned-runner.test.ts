@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { planChecks } from "../src/core.ts";
-import { initWithCopy } from "./convention-copy.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -87,7 +89,7 @@ function consumer(lintScript: string): string {
 
 function installAndPlan(source: string, target: string): string[] {
   expect(
-    initWithCopy(["typescript"], {
+    conventions.init(["typescript"], {
       root: target,
       conventionsRoot: source,
     }).status,
@@ -121,7 +123,7 @@ describe("version-qualified convention tool runners", () => {
     const target = consumer("bunx oxlint@npm:eslint src");
     try {
       expect(
-        initWithCopy(["typescript"], {
+        conventions.init(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -140,7 +142,7 @@ describe("version-qualified convention tool runners", () => {
     const target = consumer("bunx oxlint@1.81.0 src && echo done");
     try {
       expect(
-        initWithCopy(["typescript"], {
+        conventions.init(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,

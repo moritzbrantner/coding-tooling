@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,13 +6,12 @@ import { join } from "node:path";
 import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 import { fleetMergeReadiness } from "../src/merge-readiness.ts";
 import type { CommandResult } from "../src/shared.ts";
+import { isolateConventions } from "./convention-fixture.ts";
+
+const conventions = isolateConventions();
 
 function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
-}
-
-function hash(content: string): string {
-  return createHash("sha256").update(content).digest("hex");
 }
 
 function fixture(merge?: Record<string, unknown>): { fleet: string; root: string } {
@@ -55,21 +53,7 @@ replaced_by = []
     },
     ...(merge ? { merge } : {}),
   });
-  writeJson(join(root, "conventions.json"), {
-    schemaVersion: 1,
-    registry: "coding-agent-conventions",
-    modules: ["base"],
-  });
-  mkdirSync(join(root, ".conventions"), { recursive: true });
-  const index = "# Installed conventions\n";
-  writeFileSync(join(root, ".conventions", "index.md"), index);
-  writeJson(join(root, "conventions.lock.json"), {
-    schemaVersion: 1,
-    sourceRevision: "fixture-revision",
-    requestedModules: ["base"],
-    resolvedModules: ["base"],
-    files: { "index.md": hash(index) },
-  });
+  conventions.install(root, "base");
   writeJson(join(root, "renovate.json"), {
     $schema: "https://docs.renovatebot.com/renovate-schema.json",
     extends: ["github>moritzbrantner/coding-agent-conventions"],

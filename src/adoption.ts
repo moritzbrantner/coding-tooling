@@ -73,7 +73,7 @@ export type AdoptionOptions = {
 type Group = {
   preview: { id: string } & Record<string, unknown>;
   apply: () => Record<string, unknown>;
-  /** Enforcement entries of a planned convention snapshot (not bound into the approval). */
+  /** Enforcement entries of a planned convention selection (not bound into the approval). */
   enforcement?: unknown[];
 };
 
@@ -84,27 +84,20 @@ export type AdoptionState = {
   plans: ({ id: string; approval: string } & Record<string, unknown>)[];
 };
 
-const CONVENTION_FILES = ["conventions.json", "conventions.lock.json"];
-
-function markdownFiles(base: string, directory: string, include: (path: string) => boolean) {
-  return sortedUnique(
-    walkFiles(join(base, directory), 20)
-      .filter((path) => path.endsWith(".md"))
-      .map((path) => relativePosix(base, path))
-      .filter(include),
-  ).flatMap((path) => {
-    const content = regularFile(join(base, path));
-    return typeof content === "string" ? [{ path, content }] : [];
-  });
-}
-
-function conventionTexts(root: string, sourceRoot: string | undefined) {
-  const cached = markdownFiles(root, ".conventions", (path) => path !== ".conventions/index.md");
-  if (cached.length || !sourceRoot) {
-    return cached;
+/** Current shared rule texts, used to recognize guidance that was copied from them. */
+function conventionTexts(sourceRoot: string | undefined) {
+  if (!sourceRoot) {
+    return [];
   }
   return ["principles", "conventions", "technologies"].flatMap((directory) =>
-    markdownFiles(sourceRoot, directory, () => true),
+    sortedUnique(
+      walkFiles(join(sourceRoot, directory), 20)
+        .filter((path) => path.endsWith(".md"))
+        .map((path) => relativePosix(sourceRoot, path)),
+    ).flatMap((path) => {
+      const content = regularFile(join(sourceRoot, path));
+      return typeof content === "string" ? [{ path, content }] : [];
+    }),
   );
 }
 
@@ -358,7 +351,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
   const inventory = inventoryInstructions(
     root,
     components,
-    conventionLineIndex(conventionTexts(root, sourceRoot)),
+    conventionLineIndex(conventionTexts(sourceRoot)),
   );
   review.push(...inventory.review);
   const edits = instructionEdits(inventory);
@@ -395,19 +388,14 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
     }
   }
 
-  // Convention modules: recommendation vs approved selection vs installed vs enforced.
+  // Convention modules: recommendation vs approved selection vs enforced.
   let conventions: Record<string, unknown>;
-  const dirtyConventionFiles = inventory.git.dirty.filter(
-    (path) => CONVENTION_FILES.includes(path) || path.startsWith(".conventions/"),
-  );
   try {
     if (inventory.unsafeManifest) {
       throw new Error("Unsafe package boundary prevents convention recommendations");
     }
-    if (dirtyConventionFiles.length) {
-      throw new Error(
-        `Convention selection or cache has uncommitted changes: ${dirtyConventionFiles.join(", ")}`,
-      );
+    if (inventory.git.dirty.includes("conventions.json")) {
+      throw new Error("Convention selection has uncommitted changes: conventions.json");
     }
     const recommendation = repositoryFoundationRecommendation(root);
     const detected = new Set(recommendation.technologies);
@@ -428,27 +416,20 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
           path: component.path,
           kind: component.kind,
         }));
-    const modules = sortedUnique([
-      ...recommendation.modules,
-      ...registry.selected,
-      ...registry.installed,
-    ]);
+    const modules = sortedUnique([...recommendation.modules, ...registry.resolved]);
     conventions = {
       status: "available",
       technologies: recommendation.technologies,
       selectedModules: registry.selected,
-      installedModules: registry.installed,
       resolvedModules: registry.resolved,
       technologyCandidates: technology,
       reviewCandidates: discretionary,
-      stale: registry.groups.some((group) => group.preview.id === "refresh-conventions"),
       authority: registry.authority,
       modules: modules.map((module) => ({
         module,
         recommendation: moduleRecommendation(module, detected, recommendation.modules),
         evidence: moduleEvidence(module),
         selected: registry.selected.includes(module),
-        installed: registry.installed.includes(module),
       })),
     };
     groups.push(...registry.groups);
@@ -464,7 +445,7 @@ export function adoptionState(root: string, options: AdoptionOptions = {}): Adop
         code: "adoption-authority-dirty",
         path: authority.root,
         message:
-          "Convention authority checkout has uncommitted changes; convention groups would install an unpublished snapshot",
+          "Convention authority checkout has uncommitted changes; convention groups would adopt unpublished rules",
       });
     }
   } catch (error) {

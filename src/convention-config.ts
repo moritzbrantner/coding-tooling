@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
@@ -32,7 +32,6 @@ type ConventionFragment = {
   value: Record<string, unknown>;
 };
 
-const configurationManifestPath = ".conventions/configurations.json";
 const supportedToolConfigNames: Record<SupportedTool, string[]> = {
   oxlint: [".oxlintrc.json", ".oxlintrc.jsonc"],
   oxfmt: [".oxfmtrc.json", ".oxfmtrc.jsonc"],
@@ -51,13 +50,6 @@ const unsupportedToolConfigNames: Record<SupportedTool, string[]> = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isManagedPath(path: string): boolean {
-  if (!path || path.startsWith("/") || path.includes("\\")) {
-    return false;
-  }
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
 function withinRoot(root: string, path: string): boolean {
@@ -167,50 +159,19 @@ function parseJsonc(source: string, label: string): unknown {
 export function loadInstalledConventionConfigurations(
   root: string,
 ): InstalledConventionConfiguration[] {
-  const conventionRoot = conventionInstallRoot(root);
-  const installRoot = resolve(conventionRoot, ".conventions");
-  const manifestPath = resolve(conventionRoot, configurationManifestPath);
-  if (!existsSync(manifestPath)) {
+  const installRoot = conventionInstallRoot(root);
+  if (!installRoot) {
     return [];
   }
-  const value = readJson<unknown>(manifestPath);
-  if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.configurations)) {
-    throw new Error(`${configurationManifestPath} is invalid`);
+  const manifestPath = join(installRoot, "configurations.json");
+  const manifest = readJson<{ configurations: InstalledConventionConfiguration[] }>(manifestPath);
+  if (!manifest) {
+    throw new Error(`${manifestPath} is unreadable; delete ${installRoot} to rebuild it`);
   }
-  return value.configurations.map((item) => {
-    if (!isRecord(item)) {
-      throw new Error(`${configurationManifestPath} contains invalid metadata`);
-    }
-    const module = item.module;
-    const rule = item.rule;
-    const path = item.path;
-    const tool = item.tool;
-    const capability = item.capability;
-    if (
-      typeof module !== "string" ||
-      typeof rule !== "string" ||
-      typeof path !== "string" ||
-      !isManagedPath(path) ||
-      (tool !== "oxlint" && tool !== "oxfmt") ||
-      (capability !== "lint" && capability !== "format:check") ||
-      (tool === "oxlint" && capability !== "lint") ||
-      (tool === "oxfmt" && capability !== "format:check")
-    ) {
-      throw new Error(`${configurationManifestPath} contains invalid configuration metadata`);
-    }
-    const absolute = resolve(installRoot, path);
-    if (!withinRoot(installRoot, absolute) || !existsSync(absolute)) {
-      throw new Error(
-        `Convention configuration asset is missing or escapes the managed snapshot: ${path}`,
-      );
-    }
-    const realInstallRoot = realpathSync(installRoot);
-    const realAsset = realpathSync(absolute);
-    if (!withinRoot(realInstallRoot, realAsset)) {
-      throw new Error(`Convention configuration asset escapes the managed snapshot: ${path}`);
-    }
-    return { module, rule, path, tool, capability } as InstalledConventionConfiguration;
-  });
+  return manifest.configurations.map((configuration) => ({
+    ...configuration,
+    path: join(installRoot, configuration.path),
+  }));
 }
 
 function equal(left: unknown, right: unknown): boolean {
@@ -415,13 +376,12 @@ function repositoryToolConfig(
   return { path, value: parsed };
 }
 
-function fragment(root: string, config: InstalledConventionConfiguration): ConventionFragment {
-  const path = resolve(conventionInstallRoot(root), ".conventions", config.path);
-  const parsed = parseJsonc(readFileSync(path, "utf8"), path);
+function fragment(config: InstalledConventionConfiguration): ConventionFragment {
+  const parsed = parseJsonc(readFileSync(config.path, "utf8"), config.path);
   if (!isRecord(parsed)) {
     throw new Error(`Convention configuration ${config.rule} must contain a JSON object`);
   }
-  return { rule: config.rule, path, value: parsed };
+  return { rule: config.rule, path: config.path, value: parsed };
 }
 
 function assertPortableFragment(tool: SupportedTool, item: ConventionFragment): void {
@@ -704,7 +664,7 @@ export function applyConventionConfigurations(root: string, components: Componen
       const tool = matchingTools[0]!;
       const fragments = applicable
         .filter((configuration) => configuration.tool === tool)
-        .map((configuration) => fragment(root, configuration));
+        .map(fragment);
       const repositoryConfig = repositoryToolConfig(root, component, tool);
       const effective = invocationConfig(tool, repositoryConfig, fragments);
       capabilities[capability] = commandWithConfig(

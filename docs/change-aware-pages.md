@@ -58,7 +58,7 @@ Component ownership is derived mechanically from the most specific discovered co
 
 Some paths are intentionally cross-component:
 
-- `.coding-tooling.json`, installed convention snapshots, and GitHub Actions workflows widen to every discovered component;
+- `.coding-tooling.json`, `conventions.json`, and GitHub Actions workflows widen to every discovered component;
 - root package-manager, TypeScript, lint, and formatting contracts affect package components;
 - root Cargo/toolchain contracts affect Rust components; and
 - root .NET solution/build contracts affect .NET components.

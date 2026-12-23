@@ -5,23 +5,9 @@ import { join } from "node:path";
 
 import { runConventionChecks } from "../src/convention-enforcement.ts";
 import { discoverComponents } from "../src/core.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
-function enforce(root: string, ruleId: string, check: string): void {
-  const directory = join(root, ".conventions", "modules", "fixture");
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    join(directory, `${ruleId}.json`),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        ruleId,
-        enforcement: { kind: "builtin", check },
-      },
-      null,
-      2,
-    )}\n`,
-  );
-}
+const conventions = isolateConventions();
 
 function reactRepository(): string {
   const root = mkdtempSync(join(tmpdir(), "coding-tooling-react-order-"));
@@ -51,7 +37,7 @@ describe("deterministic source ordering", () => {
   test("keeps named React props immediately above the component that consumes them", () => {
     const root = reactRepository();
     const source = join(root, "src", "Card.tsx");
-    enforce(root, "REACT-005", "react-props-adjacency");
+    conventions.enforce(root, "REACT-005", { kind: "builtin", check: "react-props-adjacency" });
 
     writeFileSync(
       source,
@@ -72,7 +58,7 @@ describe("deterministic source ordering", () => {
 
   test("does not infer a React ordering rule when a matching props type is not consumed", () => {
     const root = reactRepository();
-    enforce(root, "REACT-005", "react-props-adjacency");
+    conventions.enforce(root, "REACT-005", { kind: "builtin", check: "react-props-adjacency" });
     writeFileSync(
       join(root, "src", "Card.tsx"),
       `type CardProps = { title: string };\nconst helper = 1;\nexport function Card() { return <div>{helper}</div>; }\n`,
@@ -84,7 +70,7 @@ describe("deterministic source ordering", () => {
   test("orders C# members by kind and then accessibility", () => {
     const root = dotnetRepository();
     const source = join(root, "Service.cs");
-    enforce(root, "CSHARP-001", "csharp-member-order");
+    conventions.enforce(root, "CSHARP-001", { kind: "builtin", check: "csharp-member-order" });
 
     writeFileSync(
       source,
@@ -115,7 +101,7 @@ describe("deterministic source ordering", () => {
 
   test("checks nested C# types but skips generated and conditionally compiled source", () => {
     const root = dotnetRepository();
-    enforce(root, "CSHARP-001", "csharp-member-order");
+    conventions.enforce(root, "CSHARP-001", { kind: "builtin", check: "csharp-member-order" });
     writeFileSync(
       join(root, "Nested.cs"),
       `public class Outer\n{\n    private class Inner\n    {\n        private void Hidden() { }\n        public void Visible() { }\n    }\n}\n`,

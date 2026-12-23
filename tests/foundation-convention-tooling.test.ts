@@ -1,19 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { canonicalEnvironmentScript } from "../src/environment-script.ts";
 import { foundationAudit } from "../src/foundation-audit.ts";
+import { isolateConventions } from "./convention-fixture.ts";
 
 function writeJson(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
-}
-
-function hash(content: string): string {
-  return createHash("sha256").update(content).digest("hex");
 }
 
 function repository(
@@ -64,118 +60,61 @@ function installTooling(root: string, configureLint: boolean): void {
   });
 }
 
+const conventions = isolateConventions();
+
 function installTypeScriptConventions(root: string, includeTs005Configuration: boolean): void {
+  const source = mkdtempSync(join(tmpdir(), "foundation-convention-source-"));
+  const rules = {
+    "TS-003": {
+      rules: { "typescript/consistent-type-definitions": ["error", "type"] },
+    },
+    "TS-005": {
+      options: { typeAware: true },
+      rules: { "typescript/switch-exhaustiveness-check": "error" },
+    },
+  };
+  for (const directory of ["principles", "conventions", "technologies/typescript"]) {
+    mkdirSync(join(source, directory), { recursive: true });
+  }
+  writeFileSync(join(source, "README.md"), "# Conventions\n");
+  writeFileSync(
+    join(source, "technologies/typescript/README.md"),
+    "## TS-003 — Prefer type\n\n## TS-005 — Exhaustive switches\n",
+  );
+  for (const [ruleId, config] of Object.entries(rules)) {
+    const path = join(source, "technologies/typescript", ruleId);
+    writeJson(`${path}.json`, {
+      schemaVersion: 1,
+      ruleId,
+      enforcement: { kind: "oxlint", technologies: ["typescript"], config },
+    });
+    writeJson(`${path}.oxlint.json`, { rules: config.rules });
+  }
+  const configured = includeTs005Configuration ? ["TS-003", "TS-005"] : ["TS-003"];
+  writeJson(join(source, "registry/registry.json"), {
+    schemaVersion: 1,
+    modules: {
+      typescript: {
+        sources: ["technologies/typescript/README.md"],
+        assets: [
+          "technologies/typescript/TS-003.json",
+          "technologies/typescript/TS-005.json",
+          ...configured.map((rule) => `technologies/typescript/${rule}.oxlint.json`),
+        ],
+        configurations: configured.map((rule) => ({
+          rule,
+          path: `technologies/typescript/${rule}.oxlint.json`,
+          tool: "oxlint",
+          capability: "lint",
+        })),
+      },
+    },
+  });
+  conventions.use(source);
   writeJson(join(root, "conventions.json"), {
     schemaVersion: 1,
     registry: "coding-agent-conventions",
     modules: ["typescript"],
-  });
-
-  const configurationManifest = `${JSON.stringify(
-    {
-      schemaVersion: 1,
-      configurations: [
-        {
-          rule: "TS-003",
-          path: "modules/typescript/technologies/typescript/TS-003.oxlint.json",
-          tool: "oxlint",
-          capability: "lint",
-          module: "typescript",
-        },
-        ...(includeTs005Configuration
-          ? [
-              {
-                rule: "TS-005",
-                path: "modules/typescript/technologies/typescript/TS-005.oxlint.json",
-                tool: "oxlint",
-                capability: "lint",
-                module: "typescript",
-              },
-            ]
-          : []),
-      ],
-    },
-    null,
-    2,
-  )}\n`;
-  const ts003Config = `${JSON.stringify(
-    {
-      rules: {
-        "typescript/consistent-type-definitions": ["error", "type"],
-      },
-    },
-    null,
-    2,
-  )}\n`;
-  const ts005Config = `${JSON.stringify(
-    {
-      rules: {
-        "typescript/switch-exhaustiveness-check": "error",
-      },
-    },
-    null,
-    2,
-  )}\n`;
-  const files: Record<string, string> = {
-    "index.md": "# Installed conventions\n",
-    "configurations.json": configurationManifest,
-    "modules/typescript/technologies/typescript/TS-003.json": `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        ruleId: "TS-003",
-        enforcement: {
-          kind: "oxlint",
-          technologies: ["typescript"],
-          config: {
-            rules: {
-              "typescript/consistent-type-definitions": ["error", "type"],
-            },
-          },
-        },
-      },
-      null,
-      2,
-    )}\n`,
-    "modules/typescript/technologies/typescript/TS-003.oxlint.json": ts003Config,
-    "modules/typescript/technologies/typescript/TS-005.json": `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        ruleId: "TS-005",
-        enforcement: {
-          kind: "oxlint",
-          technologies: ["typescript"],
-          config: {
-            options: {
-              typeAware: true,
-            },
-            rules: {
-              "typescript/switch-exhaustiveness-check": "error",
-            },
-          },
-        },
-      },
-      null,
-      2,
-    )}\n`,
-    ...(includeTs005Configuration
-      ? { "modules/typescript/technologies/typescript/TS-005.oxlint.json": ts005Config }
-      : {}),
-  };
-
-  for (const [relativePath, content] of Object.entries(files)) {
-    const path = join(root, ".conventions", relativePath);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, content);
-  }
-
-  writeJson(join(root, "conventions.lock.json"), {
-    schemaVersion: 1,
-    sourceRevision: "fixture-revision",
-    requestedModules: ["typescript"],
-    resolvedModules: ["typescript"],
-    files: Object.fromEntries(
-      Object.entries(files).map(([relativePath, content]) => [relativePath, hash(content)]),
-    ),
   });
 }
 
