@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
+import { conventionInstallRoot } from "./convention-registry.ts";
 import { capabilities, type Capability, type ResultEnvelope } from "./model.ts";
 import { readJson, walkFiles } from "./shared.ts";
 
@@ -427,7 +428,7 @@ function parseDescriptor(path: string): GeneratorDescriptor {
 }
 
 function conventionGenerators(root: string): LoadedGenerator[] {
-  const modulesRoot = join(root, ".conventions", "modules");
+  const modulesRoot = join(conventionInstallRoot(root), ".conventions", "modules");
   if (!existsSync(modulesRoot)) {
     return [];
   }

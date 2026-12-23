@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
+import { conventionInstallRoot } from "./convention-registry.ts";
 import type { Capability, Component } from "./model.ts";
 import { readJson, walkFiles } from "./shared.ts";
 
@@ -166,8 +167,9 @@ function parseJsonc(source: string, label: string): unknown {
 export function loadInstalledConventionConfigurations(
   root: string,
 ): InstalledConventionConfiguration[] {
-  const installRoot = resolve(root, ".conventions");
-  const manifestPath = resolve(root, configurationManifestPath);
+  const conventionRoot = conventionInstallRoot(root);
+  const installRoot = resolve(conventionRoot, ".conventions");
+  const manifestPath = resolve(conventionRoot, configurationManifestPath);
   if (!existsSync(manifestPath)) {
     return [];
   }
@@ -414,7 +416,7 @@ function repositoryToolConfig(
 }
 
 function fragment(root: string, config: InstalledConventionConfiguration): ConventionFragment {
-  const path = resolve(root, ".conventions", config.path);
+  const path = resolve(conventionInstallRoot(root), ".conventions", config.path);
   const parsed = parseJsonc(readFileSync(path, "utf8"), path);
   if (!isRecord(parsed)) {
     throw new Error(`Convention configuration ${config.rule} must contain a JSON object`);

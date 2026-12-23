@@ -1,6 +1,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
+import { conventionInstallRoot } from "./convention-registry.ts";
 import { check, inspect } from "./core.ts";
 import type { GeneratorPlan } from "./generators.ts";
 import type { Capability, Diagnostic, ResultEnvelope } from "./model.ts";
@@ -217,7 +218,9 @@ function packageCheck(
 }
 
 function moduleCheck(root: string, prerequisite: ConventionModulePrerequisite): PrerequisiteCheck {
-  const lock = readJson<InstalledConventions>(join(root, "conventions.lock.json"));
+  const lock = readJson<InstalledConventions>(
+    join(conventionInstallRoot(root), "conventions.lock.json"),
+  );
   const installed = lock?.resolvedModules ?? [];
   const passed = installed.includes(prerequisite.name);
   return {

@@ -267,6 +267,8 @@ conventions.lock.json
 
 `conventions.json` is the human-owned module selection. `conventions.lock.json` records the resolved dependency set and content hashes for the local managed cache; it deliberately records no convention source revision. `.conventions/` is a non-authoritative cache that deterministic tooling can consume without network access. The current `coding-agent-conventions` source remains the policy authority.
 
+A repository can also commit only `conventions.json`: its rules then always come from the current shared source. See [live consumers](docs/cli-contract.md#live-consumers).
+
 Do not hand-edit `.conventions/`. Repository-specific policy and exceptions belong in `AGENTS.md`.
 
 ### Companion tooling configuration

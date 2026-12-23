@@ -6,7 +6,7 @@ import {
   loadInstalledConventionConfigurations,
 } from "./convention-config.ts";
 import { conventionEnforcementExecutableRequirements } from "./convention-enforcement.ts";
-import { conventionRegistryCommand } from "./convention-registry.ts";
+import { conventionRegistryCommand, usesLiveConventions } from "./convention-registry.ts";
 import { discoverComponents, loadConfig } from "./core.ts";
 import { environmentScriptState } from "./environment-script.ts";
 import type {
@@ -487,7 +487,8 @@ function conventionsAudit(root: string, config: ToolingConfig | undefined): Foun
   if (!manifestPresent && !lockPresent && !snapshotPresent) {
     return component("missing", [], { manifestPresent, lockPresent, snapshotPresent });
   }
-  if (!(manifestPresent && lockPresent && snapshotPresent)) {
+  const live = usesLiveConventions(root);
+  if (!live && !(manifestPresent && lockPresent && snapshotPresent)) {
     return component(
       "invalid",
       [
@@ -511,6 +512,7 @@ function conventionsAudit(root: string, config: ToolingConfig | undefined): Foun
       manifestPresent,
       lockPresent,
       snapshotPresent,
+      live,
       requestedModules: check.data.requestedModules ?? [],
       resolvedModules: check.data.resolvedModules ?? [],
       sourceRevision: check.data.sourceRevision,
