@@ -142,11 +142,11 @@ A repository that commits `conventions.json` but neither `conventions.lock.json`
 
 For a live consumer, `conventions check` needs the source and reports `live: true` plus the path of the generated rule `index`; `add` changes only `conventions.json`; `diff` and `update` have nothing to compare or write. The GitHub Action fetches the public source when the consumer is live and `CODING_AGENT_CONVENTIONS_ROOT` is not set.
 
-To convert a repository, delete `conventions.lock.json` and `.conventions/`. The rest of this section describes repositories that still commit a copy.
+To convert a repository that still commits a copy, delete `conventions.lock.json` and `.conventions/`. Where `add`, `check`, `diff` and `update` below mention the managed cache or the lock, they describe such a repository. Its unpinned lock format is schema v2: it contains cache-integrity metadata and deliberately does not pin a convention source revision. Legacy revision-pinned v1 locks remain readable and are rewritten as v2 on refresh.
 
 ### `conventions init`
 
-Creates `conventions.json` with the selected modules or profile and materializes `.conventions/` plus `conventions.lock.json`, including an empty managed cache when the selection is empty. The current unpinned lock format is schema v2: it contains cache-integrity metadata and deliberately does not pin a convention source revision. Legacy revision-pinned v1 locks remain readable and are rewritten as v2 on refresh.
+Creates `conventions.json` with the selected modules or profile, which makes the repository a live consumer. It writes no copy of the rules.
 
 The command is idempotent: if the repository is already initialized, it returns the existing selection without overwriting it.
 
@@ -191,7 +191,7 @@ Commands that need registry content resolve the source checkout in this order:
 3. the `coding-agent-conventions` entry in the shared Moenarch environment registry;
 4. a sibling `coding-agent-conventions` checkout.
 
-`conventions check` does not need any of these sources.
+`conventions check` needs a source only for a live consumer.
 
 ## Convention configuration projection
 

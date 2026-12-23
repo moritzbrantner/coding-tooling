@@ -190,6 +190,8 @@ describe("convention resolution", () => {
     const target = repository();
     const registryRoot = workspace("coding-registry-");
     const registry = join(registryRoot, "environment.toml");
+    const configured = process.env.CODING_AGENT_CONVENTIONS_ROOT;
+    delete process.env.CODING_AGENT_CONVENTIONS_ROOT;
     try {
       writeFileSync(
         registry,
@@ -200,6 +202,9 @@ describe("convention resolution", () => {
       expect(result.data.source).toBe("registry");
       expect(result.data.sourceRoot).toBe(source);
     } finally {
+      if (configured !== undefined) {
+        process.env.CODING_AGENT_CONVENTIONS_ROOT = configured;
+      }
       rmSync(source, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
       rmSync(registryRoot, { recursive: true, force: true });

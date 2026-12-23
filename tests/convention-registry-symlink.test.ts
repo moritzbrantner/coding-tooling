@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -39,7 +40,7 @@ test("conventions check detects unexpected symlinks in the managed snapshot", ()
     );
 
     expect(
-      conventionRegistryCommand("init", ["base"], {
+      initWithCopy(["base"], {
         root: target,
         conventionsRoot: source,
       }).status,

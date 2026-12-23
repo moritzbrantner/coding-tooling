@@ -1128,13 +1128,15 @@ export function conventionRegistryCommand(
         registry: "coding-agent-conventions",
         modules: requested,
       };
-      const materialized = materialize(root, snapshot);
       const manifestReconciliation = writeJson(join(root, manifestName), consumer);
       return envelope("conventions-init", "passed", started, {
         root,
         modules: requested,
         profile: options.profile,
-        ...materializationData(materialized),
+        resolvedModules: snapshot.resolvedModules,
+        sourceRevision: snapshot.sourceRevision,
+        changed: reconciliationChanged(manifestReconciliation),
+        reconciliation: manifestReconciliation,
         manifestReconciliation,
       });
     }

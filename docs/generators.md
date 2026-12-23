@@ -6,7 +6,7 @@
 
 The effective catalog combines two sources:
 
-- installed generator assets vendored under `.conventions/modules/` by `coding-agent-conventions` modules;
+- generator assets of the selected `coding-agent-conventions` modules;
 - repository-local generators under `.coding-tooling/generators/<id>/`.
 
 Both use the same restricted descriptor contract. IDs are globally unique across the effective catalog; a local generator cannot silently override an installed shared generator.

@@ -7,8 +7,8 @@ import {
   applyConventionConfigurations,
   composeToolConfiguration,
 } from "../src/convention-config.ts";
-import { conventionRegistryCommand } from "../src/convention-registry.ts";
 import { discoverComponents, planChecks } from "../src/core.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -106,7 +106,7 @@ describe("convention tooling configuration", () => {
     const source = conventionSource();
     const target = typescriptConsumer();
     try {
-      const init = conventionRegistryCommand("init", ["typescript"], {
+      const init = initWithCopy(["typescript"], {
         root: target,
         conventionsRoot: source,
       });
@@ -155,10 +155,9 @@ describe("convention tooling configuration", () => {
         ".oxlintrc.json",
         `${JSON.stringify({ ignorePatterns: ["fixtures/**"] }, null, 2)}\n`,
       );
-      expect(
-        conventionRegistryCommand("init", ["typescript"], { root: target, conventionsRoot: source })
-          .status,
-      ).toBe("passed");
+      expect(initWithCopy(["typescript"], { root: target, conventionsRoot: source }).status).toBe(
+        "passed",
+      );
       const command = planChecks({ root: target, tier: "lintOnly" }).checks[0]!.command;
       expect(command).toContain("--ignore-pattern=fixtures/**");
       expect(command.indexOf("--ignore-pattern=fixtures/**")).toBeGreaterThan(
@@ -174,9 +173,7 @@ describe("convention tooling configuration", () => {
     const source = conventionSource();
     const target = typescriptConsumer();
     try {
-      expect(
-        conventionRegistryCommand("init", [], { root: target, conventionsRoot: source }).status,
-      ).toBe("passed");
+      expect(initWithCopy([], { root: target, conventionsRoot: source }).status).toBe("passed");
       const plan = planChecks({ root: target, tier: "lintOnly" });
       expect(plan.checks[0]!.command).toEqual(["bun", "run", "lint"]);
     } finally {
@@ -199,7 +196,7 @@ describe("convention tooling configuration", () => {
         )}\n`,
       );
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -219,7 +216,7 @@ describe("convention tooling configuration", () => {
     try {
       write(target, "src/.oxlintrc.json", `${JSON.stringify({ rules: {} }, null, 2)}\n`);
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -267,7 +264,7 @@ describe("convention tooling configuration", () => {
         )}\n`,
       );
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,
@@ -299,7 +296,7 @@ describe("convention tooling configuration", () => {
         )}\n`,
       );
       expect(
-        conventionRegistryCommand("init", ["typescript"], {
+        initWithCopy(["typescript"], {
           root: target,
           conventionsRoot: source,
         }).status,

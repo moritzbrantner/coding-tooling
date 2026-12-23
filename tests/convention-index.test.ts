@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { conventionRegistryCommand } from "../src/convention-registry.ts";
+import { initWithCopy } from "./convention-copy.ts";
 
 function workspace(prefix: string): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -67,7 +67,7 @@ describe("installed convention index", () => {
     const source = registry();
     const target = workspace("convention-consumer-");
     try {
-      const result = conventionRegistryCommand("init", ["react"], {
+      const result = initWithCopy(["react"], {
         root: target,
         conventionsRoot: source,
       });
