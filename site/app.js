@@ -1,30 +1,64 @@
 import { analysisJson } from "./github-analysis.js";
+import { createGithubTransport } from "./github-transport.js";
 import { nextWorkJson } from "./next-work.js";
+import {
+  age,
+  clock,
+  findingMeaning,
+  measurements,
+  plural,
+  repositoryDetails,
+  requestFailure,
+  resultName,
+  severityName,
+  shortDate,
+  verdict,
+  workDetails,
+  workInstruction,
+  workNextStep,
+} from "./plain-language.js";
+import { parseRepositoryReference } from "./preflight.js";
 import { DEFAULT_DISCOVERY_OWNER, discoveryJson } from "./repository-discovery.js";
+import { createSavedResults } from "./saved-results.js";
 
+const RESULT_REUSE_MS = 60 * 60 * 1000;
+const LIST_REUSE_MS = 10 * 60 * 1000;
+
+const byId = (id) => document.querySelector(`#${id}`);
 const form = document.querySelector("form");
-const input = document.querySelector("#repository");
-const status = document.querySelector("#status");
-const output = document.querySelector("#output");
-const discovery = document.querySelector("#repository-discovery");
-const discoveryStatus = document.querySelector("#discovery-status");
-const discoveryCandidates = document.querySelector("#repository-candidates");
-const nextWork = document.querySelector("#next-work");
-const nextWorkStatus = document.querySelector("#next-work-status");
-const nextWorkCandidates = document.querySelector("#next-work-candidates");
+const input = byId("repository");
+const inputError = byId("repository-error");
+const status = byId("status");
+const progress = byId("progress");
+const notice = byId("notice");
+const output = byId("output");
+const discovery = byId("repository-discovery");
+const discoveryStatus = byId("discovery-status");
+const nextWork = byId("next-work");
+const nextWorkStatus = byId("next-work-status");
+const saved = createSavedResults(browserStorage());
+const pageTitle = document.title;
 let controller;
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  run(input.value).catch((error) => console.error(error));
+  start(input.value);
 });
+input.addEventListener("input", () => showInputError(null));
+byId("example-repository").addEventListener("click", (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey) {
+    return;
+  }
+  event.preventDefault();
+  start("moritzbrantner/coding-tooling");
+});
+window.addEventListener("popstate", () => location.reload());
 
 const searchParams = new URL(location.href).searchParams;
 const initial = searchParams.get("repo");
-const initialRef = searchParams.get("ref");
 if (initial) {
   input.value = initial;
-  run(initial, initialRef).catch((error) => console.error(error));
+  start(initial, { ref: searchParams.get("ref"), reuse: true });
 } else {
   discovery.hidden = false;
   loadDiscovery(searchParams.get("owner") ?? DEFAULT_DISCOVERY_OWNER).catch((error) =>
@@ -32,463 +66,565 @@ if (initial) {
   );
 }
 
-async function loadDiscovery(owner) {
-  setDiscoveryStatus(`Reading recent public repositories for ${owner}…`);
+function start(value, options) {
+  run(value, options).catch((error) => console.error(error));
+}
+
+async function run(value, { ref = null, reuse = false } = {}) {
+  const reference = readReference(value);
+  if (!reference) {
+    showInputError(
+      value.trim()
+        ? "This is not a repository address. Write owner/name, for example moritzbrantner/coding-tooling."
+        : "Enter a repository first, for example moritzbrantner/coding-tooling.",
+    );
+    return;
+  }
+  const name = `${reference.owner}/${reference.name}`;
+  showInputError(null);
+  input.value = name;
+
+  controller?.abort();
+  controller = new AbortController();
+  const { signal } = controller;
+  showNotice(null);
+  output.hidden = true;
+  document.title = pageTitle;
+
+  const earlier = saved.read("analysis", name);
+  if (reuse && ref && earlier?.value.repository.revision === ref && isFresh(earlier)) {
+    showResult(earlier.value, {
+      signal,
+      message: `Showing the result from ${age(earlier.savedAt)}, saved in this browser.`,
+    });
+    return;
+  }
+
+  setText(status, `Looking up ${name}…`);
+  progress.hidden = false;
+  status.scrollIntoView({ block: "center" });
+  const transport = createGithubTransport({
+    onProgress: ({ stage, filesRead }) => {
+      if (signal.aborted) {
+        return;
+      }
+      if (stage === "listing") {
+        setText(status, `Listing the files of ${name}…`);
+      } else if (filesRead % 5 === 0) {
+        setText(status, `Reading ${name}: ${plural(filesRead, "file")} so far…`);
+      }
+    },
+  });
 
   try {
-    const result = await discoveryJson(owner);
-    renderDiscovery(result);
-    const qualifier = result.source.truncated ? " within the bounded public API window" : "";
-    setDiscoveryStatus(`Ranked public repository candidates for ${result.owner}${qualifier}.`);
-
-    if (result.summary.suggestedRepository) {
-      nextWork.hidden = false;
-      loadNextWork(result.summary.suggestedRepository).catch((error) => console.error(error));
-    } else {
-      nextWork.hidden = true;
+    const analysis = await analysisJson(name, { signal, ref, fetchImpl: transport.fetch });
+    if (signal.aborted) {
+      return;
     }
+    progress.hidden = true;
+    const failure = transport.state.limited ? describe(null, transport, name) : null;
+    if (failure && earlier) {
+      showNotice(failure);
+      showSaved(earlier, signal);
+      return;
+    }
+    if (failure) {
+      showNotice({
+        ...failure,
+        title: "This result is not complete",
+        text: `GitHub stopped answering partway. Problems below may be wrong because information is missing. ${failure.text}`,
+      });
+    } else {
+      saved.save("analysis", analysis.repository.fullName, analysis);
+    }
+    showResult(analysis, { signal, transport, message: finishedMessage(transport.state) });
   } catch (error) {
-    setDiscoveryStatus(error instanceof Error ? error.message : String(error), true);
+    if (error?.name === "AbortError" || signal.aborted) {
+      return;
+    }
+    progress.hidden = true;
+    const failure = describe(error, transport, name);
+    showNotice(failure);
+    if (earlier && failure.kind !== "not-found") {
+      showSaved(earlier, signal);
+    } else {
+      setText(status, "");
+    }
   }
 }
 
-async function loadNextWork(repository) {
-  setNextWorkStatus(`Reading recent open work for ${repository}…`);
+function showSaved(entry, signal) {
+  showResult(entry.value, {
+    signal,
+    message: `Showing the last result saved in this browser, from ${age(entry.savedAt)}.`,
+  });
+}
 
-  try {
-    const result = await nextWorkJson(repository);
-    renderNextWork(result);
-    const bounded = result.source.pullsTruncated || result.source.issueWindowTruncated;
-    const qualifier = bounded ? " within bounded public API windows" : "";
-    setNextWorkStatus(`Ranked concrete open work for ${repository}${qualifier}.`);
-  } catch (error) {
-    setNextWorkStatus(error instanceof Error ? error.message : String(error), true);
+function showResult(analysis, { signal, transport, message }) {
+  const name = analysis.repository.fullName;
+  const url = new URL(location.href);
+  const sameRepository = url.searchParams.get("repo")?.toLowerCase() === name.toLowerCase();
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("repo", name);
+  if (analysis.repository.revision) {
+    url.searchParams.set("ref", analysis.repository.revision);
+  }
+  history[sameRepository ? "replaceState" : "pushState"](null, "", url);
+  document.title = `${name} · coding-tooling`;
+  input.value = name;
+  render(analysis);
+  setText(status, message);
+  discovery.hidden = true;
+  nextWork.hidden = false;
+  byId("open-work-slot").append(nextWork);
+  byId("repo-name").focus({ preventScroll: true });
+  (notice.hidden ? byId("repo-name") : notice).scrollIntoView({ block: "start" });
+  loadNextWork(name, { signal, transport, fillStep: true }).catch((error) => console.error(error));
+}
+
+function finishedMessage({ remaining, resetAt }) {
+  if (remaining === null || !resetAt) {
+    return "Checked just now.";
+  }
+  return `Checked just now. GitHub answers ${plural(remaining, "more request")} from your network until ${clock(resetAt)}. One check needs about 15.`;
+}
+
+async function loadDiscovery(owner) {
+  setText(discoveryStatus, `Loading the repositories of ${owner}…`);
+  byId("discovery-heading").textContent = `${owner}: repositories to look at next`;
+  const earlier = saved.read("discovery", owner);
+  let result = isFresh(earlier, LIST_REUSE_MS) ? earlier.value : null;
+  const transport = createGithubTransport();
+  if (!result) {
+    try {
+      result = await discoveryJson(owner, { fetchImpl: transport.fetch });
+      saved.save("discovery", owner, result);
+    } catch (error) {
+      const failure = describe(error, transport);
+      if (failure.kind === "not-found") {
+        failure.title = `No GitHub user named ${owner}`;
+        failure.text = "Check the spelling of the owner in the address.";
+      }
+      if (!discovery.hidden) {
+        showNotice(failure);
+      }
+      result = earlier?.value ?? null;
+    }
+  }
+  if (!result) {
+    setText(discoveryStatus, "The list could not be loaded.");
+    return;
+  }
+  renderDiscovery(result);
+  setText(discoveryStatus, `List from ${age(result.generatedAt)}.`);
+  const suggested = result.summary.suggestedRepository;
+  if (suggested && !discovery.hidden) {
+    nextWork.hidden = false;
+    await loadNextWork(suggested, { transport });
+  }
+}
+
+async function loadNextWork(repository, options = {}) {
+  const { signal, fillStep = false } = options;
+  const transport = options.transport ?? createGithubTransport();
+  const target = byId("next-work-candidates");
+  byId("next-work-repository").textContent = repository;
+  machineLink("next-work-json-link", "./next-work.json/", { repo: repository });
+  target.replaceChildren();
+  setText(nextWorkStatus, `Loading open work in ${repository}…`);
+
+  const earlier = saved.read("next-work", repository);
+  let result = isFresh(earlier, LIST_REUSE_MS) ? earlier.value : null;
+  let failure = null;
+  if (!result) {
+    try {
+      result = await nextWorkJson(repository, { fetchImpl: transport.fetch, signal });
+      if (!transport.state.limited) {
+        saved.save("next-work", repository, result);
+      }
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        return;
+      }
+      failure = describe(error, transport, repository);
+      result = earlier?.value ?? null;
+    }
+  }
+  // A newer check may have taken over the section while this one was loading.
+  if (signal?.aborted || byId("next-work-repository").textContent !== repository) {
+    return;
+  }
+  if (!result) {
+    setText(nextWorkStatus, `Open work could not be loaded. ${failure.title}. ${failure.text}`);
+    byId("next-steps-work")?.remove();
+    return;
+  }
+  const more =
+    result.source.pullsTruncated || result.source.issueWindowTruncated
+      ? " Only the most recently updated ones were read."
+      : "";
+  setText(
+    nextWorkStatus,
+    `${failure ? `${failure.title}. This saved list is` : "List"} from ${age(result.generatedAt)}.${more}`,
+  );
+  target.replaceChildren(
+    ...(result.candidates.length
+      ? result.candidates.map(workRow)
+      : [empty("No open pull requests or issues.")]),
+  );
+  if (fillStep) {
+    renderWorkStep(result.candidates[0]);
   }
 }
 
 function renderDiscovery(result) {
-  const machineUrl = new URL("./discovery.json/", location.href);
-  machineUrl.searchParams.set("owner", result.owner);
-  document.querySelector("#discovery-json-link").href = machineUrl.href;
-
-  if (!result.candidates.length) {
-    discoveryCandidates.replaceChildren(
-      empty(`No active public repositories found for ${result.owner}.`),
-    );
-    return;
-  }
-
-  discoveryCandidates.replaceChildren(
-    ...result.candidates.map((candidate, index) => repositoryCandidate(candidate, index === 0)),
+  machineLink("discovery-json-link", "./discovery.json/", { owner: result.owner });
+  byId("repository-candidates").replaceChildren(
+    ...(result.candidates.length
+      ? result.candidates.map(repositoryRow)
+      : [empty(`${result.owner} has no active public repositories.`)]),
   );
 }
 
-function renderNextWork(result) {
-  const machineUrl = new URL("./next-work.json/", location.href);
-  machineUrl.searchParams.set("repo", result.repository.fullName);
-  document.querySelector("#next-work-json-link").href = machineUrl.href;
-  document.querySelector("#next-work-repository").textContent = result.repository.fullName;
-
-  if (!result.candidates.length) {
-    nextWorkCandidates.replaceChildren(empty("No open pull requests or issues found."));
-    return;
-  }
-
-  nextWorkCandidates.replaceChildren(
-    ...result.candidates.map((candidate, index) => workCandidate(candidate, index === 0)),
-  );
-}
-
-function repositoryCandidate(candidate, suggested) {
-  const article = document.createElement("article");
-  article.className = "card";
-
-  const label = document.createElement("div");
-  label.className = "finding-label";
-  label.textContent = suggested ? "Suggested starting repository" : "Repository candidate";
-
-  const heading = document.createElement("h3");
-  heading.textContent = candidate.fullName;
-
-  const description = document.createElement("p");
-  description.className = "muted";
-  description.textContent = candidate.description ?? "No repository description.";
-
-  const evidence = document.createElement("p");
-  evidence.className = "muted";
-  evidence.textContent = candidateEvidence(candidate);
-
-  const signals = document.createElement("div");
-  signals.className = "chips";
-  signals.replaceChildren(...candidate.signals.map((signal) => chip(signal)));
-
-  const button = document.createElement("button");
+function repositoryRow(candidate) {
+  const button = element("button", "Check", "secondary");
   button.type = "button";
-  button.textContent = "Analyze repository";
-  button.addEventListener("click", () => {
-    input.value = candidate.fullName;
-    run(candidate.fullName).catch((error) => console.error(error));
-  });
+  button.setAttribute("aria-label", `Check ${candidate.fullName}`);
+  button.addEventListener("click", () => start(candidate.fullName));
+  const text = element("div");
+  const heading = element("h3");
+  heading.append(link(candidate.fullName, candidate.htmlUrl));
+  text.append(heading);
+  if (candidate.description) {
+    text.append(element("p", candidate.description));
+  }
+  text.append(element("p", repositoryDetails(candidate), "muted"));
+  return row(text, button);
+}
 
-  article.append(label, heading, description, evidence, signals, button);
+function workRow(candidate) {
+  const text = element("div");
+  const heading = element("h3");
+  heading.append(link(`#${candidate.number} ${candidate.title}`, candidate.htmlUrl));
+  text.append(heading, element("p", workDetails(candidate), "muted"));
+  const next = workNextStep(candidate);
+  if (next) {
+    text.append(element("p", next));
+  }
+  return row(text);
+}
+
+function row(...children) {
+  const article = element("article", null, "row-item");
+  article.append(...children);
   return article;
-}
-
-function workCandidate(candidate, suggested) {
-  const article = document.createElement("article");
-  article.className = "card";
-
-  const label = document.createElement("div");
-  label.className = "finding-label";
-  label.textContent = suggested ? "Suggested next work" : "Open work candidate";
-
-  const heading = document.createElement("h3");
-  heading.textContent = `#${candidate.number} ${candidate.title}`;
-
-  const evidence = document.createElement("p");
-  evidence.className = "muted";
-  evidence.textContent = workEvidence(candidate);
-
-  const signals = document.createElement("div");
-  signals.className = "chips";
-  const displayedSignals = candidate.ci
-    ? [...candidate.signals, `ci-${candidate.ci.status}`]
-    : candidate.signals;
-  signals.replaceChildren(...displayedSignals.map((signal) => chip(signal)));
-
-  const link = document.createElement("a");
-  link.href = candidate.htmlUrl;
-  link.target = "_blank";
-  link.rel = "noreferrer";
-  link.textContent = "Open on GitHub";
-
-  article.append(label, heading, evidence, signals, link);
-  return article;
-}
-
-function candidateEvidence(candidate) {
-  const parts = [];
-  if (candidate.language) {
-    parts.push(candidate.language);
-  }
-  if (candidate.lastActivityAt) {
-    parts.push(
-      `last repository activity ${new Date(candidate.lastActivityAt).toLocaleDateString()}`,
-    );
-  }
-  parts.push(
-    `${candidate.openItemCount} open GitHub ${candidate.openItemCount === 1 ? "item" : "items"} (issues and pull requests combined)`,
-  );
-  return parts.join(" · ");
-}
-
-function workEvidence(candidate) {
-  const kind = candidate.kind === "pull-request" ? "Pull request" : "Issue";
-  const parts = [kind, workAction(candidate.action)];
-  if (candidate.updatedAt) {
-    parts.push(`updated ${new Date(candidate.updatedAt).toLocaleDateString()}`);
-  }
-  if (candidate.author) {
-    parts.push(`by ${candidate.author}`);
-  }
-  if (candidate.ci) {
-    parts.push(`observed CI ${candidate.ci.status}`);
-  }
-  if (candidate.nextStep?.kind === "checklist-item" && candidate.nextStep.text) {
-    parts.push(`next checklist item: ${candidate.nextStep.text}`);
-  } else if (candidate.nextStep?.kind === "reconcile-completed-checklist") {
-    parts.push("checklist complete; reconcile issue state");
-  }
-  return parts.join(" · ");
-}
-
-function workAction(action) {
-  if (action === "continue-or-review-pull-request") {
-    return "continue or review";
-  }
-  if (action === "continue-pull-request") {
-    return "continue implementation";
-  }
-  return "implementation candidate";
-}
-
-async function run(value, ref = null) {
-  controller?.abort();
-  controller = new AbortController();
-  setStatus("Reading public GitHub metadata, structural evidence, and published KPIs…");
-  output.hidden = true;
-
-  try {
-    const analysis = await analysisJson(value, { signal: controller.signal, ref });
-    const nextUrl = new URL(location.href);
-    nextUrl.search = "";
-    nextUrl.searchParams.set("repo", analysis.repository.fullName);
-    if (analysis.repository.revision) {
-      nextUrl.searchParams.set("ref", analysis.repository.revision);
-    }
-    history.replaceState(null, "", nextUrl);
-    input.value = analysis.repository.fullName;
-    render(analysis);
-    setStatus(`Analyzed ${analysis.repository.fullName}.`);
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      return;
-    }
-    setStatus(error instanceof Error ? error.message : String(error), true);
-  }
 }
 
 function render(analysis) {
   output.hidden = false;
-  document.querySelector("#repo-name").textContent = analysis.repository.fullName;
-  document.querySelector("#repo-description").textContent =
-    analysis.repository.description ?? "No repository description.";
-  const summary = document.querySelector("#summary");
-  summary.replaceChildren(
-    metric("Status", analysis.summary.status),
-    metric("Components", analysis.summary.componentCount),
-    metric("Technologies", analysis.summary.technologyCount),
-    metric("Findings", analysis.summary.findingCount),
-  );
+  const { repository, summary } = analysis;
+  byId("repo-name").textContent = repository.fullName;
+  byId("repo-description").textContent = repository.description ?? "";
+  const version = byId("repo-version");
+  version.replaceChildren(link("Open on GitHub", repository.htmlUrl));
+  if (repository.revision) {
+    version.append(
+      " · version ",
+      link(repository.revision.slice(0, 8), `${repository.htmlUrl}/commit/${repository.revision}`),
+    );
+  }
+  version.append(` · checked ${shortDate(analysis.generatedAt)}, ${clock(analysis.generatedAt)}`);
 
-  renderKpis(analysis.kpis);
-  const technologies = document.querySelector("#technologies");
-  technologies.replaceChildren(...analysis.technologies.map((name) => chip(name)));
-  renderComponents(analysis.components);
+  byId("verdict").textContent = verdict(analysis);
+  renderSteps(analysis.findings);
+  byId("summary").replaceChildren(
+    metric("Result", resultName(summary.status)),
+    metric("Problems", summary.findingCount),
+    metric("Components", summary.componentCount),
+    metric("Technologies", summary.technologyCount),
+  );
   renderFindings(analysis.findings);
+  renderMeasurements(analysis.kpis);
+  byId("technologies").replaceChildren(
+    ...analysis.technologies.map((name) => element("span", name, "chip")),
+  );
+  renderComponents(analysis.components);
 
   const commands = analysis.agentHandoff.localCommands.join("\n");
-  document.querySelector("#commands").textContent = commands;
   const json = `${JSON.stringify(analysis, null, 2)}\n`;
-  document.querySelector("#json").textContent = json;
-  document.querySelector("#copy-commands").onclick = () => navigator.clipboard.writeText(commands);
-  document.querySelector("#copy-json").onclick = () => navigator.clipboard.writeText(json);
-  document.querySelector("#download-json").onclick = () =>
-    download(`${analysis.repository.name}-coding-tooling-preflight.json`, json);
-  const machineUrl = new URL("./analysis.json/", location.href);
-  machineUrl.searchParams.set("repo", analysis.repository.fullName);
-  if (analysis.repository.revision) {
-    machineUrl.searchParams.set("ref", analysis.repository.revision);
-  }
-  document.querySelector("#analysis-json-link").href = machineUrl.href;
+  byId("commands").textContent = commands;
+  byId("json").textContent = json;
+  copyOnClick(byId("copy-commands"), () => commands);
+  copyOnClick(byId("copy-json"), () => json);
+  copyOnClick(byId("copy-link"), () => location.href);
+  byId("check-again").onclick = () => start(repository.fullName);
+  byId("download-json").onclick = () =>
+    download(`${repository.name}-coding-tooling-preflight.json`, json);
+  machineLink("analysis-json-link", "./analysis.json/", {
+    repo: repository.fullName,
+    ref: repository.revision,
+  });
 }
 
-function renderKpis(kpis) {
-  const target = document.querySelector("#kpis");
-  const rows = [
-    [
-      "Checklist work",
-      checklistValue(kpis?.work?.checklist),
-      kpiState(kpis?.work?.checklist),
-      "Bounded open-issue task lists; older issues may be omitted when the window is full.",
-    ],
-    [
-      "Public contracts verified",
-      ratioValue(
-        kpis?.publicContracts?.contracts?.verified,
-        kpis?.publicContracts?.contracts?.discovered,
-      ),
-      kpiState(kpis?.publicContracts),
-      "Executed public-contract evidence only; declarations without a passing verifier do not count.",
-    ],
-    [
-      "HTTP endpoints verified",
-      ratioValue(
-        kpis?.publicContracts?.httpEndpoints?.verified,
-        kpis?.publicContracts?.httpEndpoints?.discovered,
-      ),
-      kpiState(kpis?.publicContracts),
-      "HTTP operations discovered through public-contract verification evidence.",
-    ],
-    [
-      "Functions covered by tests",
-      coverageValue(kpis?.testCoverage?.functions),
-      kpiState(kpis?.testCoverage),
-      "Native test coverage; execution coverage is not a claim that every function has meaningful assertions.",
-    ],
-    [
-      "Lines covered by tests",
-      coverageValue(kpis?.testCoverage?.lines),
-      kpiState(kpis?.testCoverage),
-      "Native test coverage from the published current-revision snapshot when available.",
-    ],
-    [
-      "Verification checks passed",
-      ratioValue(kpis?.verification?.checks?.passed, kpis?.verification?.checks?.planned),
-      kpiState(kpis?.verification),
-      "Planned checks remain obligations even when an earlier check blocks later execution.",
-    ],
-    [
-      "Actionable findings",
-      kpis?.findings?.total == null
-        ? "Unavailable"
-        : `${kpis.findings.total} total · ${kpis.findings.highPriority} high priority`,
-      kpiState(kpis?.findings),
-      "Current remote-preflight findings, including opted-in hosted governance policy.",
-    ],
-  ];
-
-  target.replaceChildren(
-    ...rows.map(([name, value, state, note]) => {
-      const row = document.createElement("tr");
-      const nameCell = document.createElement("th");
-      nameCell.scope = "row";
-      nameCell.textContent = name;
-      const valueCell = document.createElement("td");
-      valueCell.textContent = value;
-      const stateCell = document.createElement("td");
-      stateCell.textContent = state;
-      const noteCell = document.createElement("td");
-      noteCell.className = "muted";
-      noteCell.textContent = note;
-      row.append(nameCell, valueCell, stateCell, noteCell);
-      return row;
+function renderSteps(findings) {
+  const urgent = findings.filter((finding) => finding.severity === "high");
+  const chosen = urgent.length ? urgent.slice(0, 2) : findings.slice(0, 1);
+  const work = element("li", "Looking for open work…", "muted");
+  work.id = "next-steps-work";
+  byId("next-steps").replaceChildren(
+    ...chosen.map((finding) => {
+      const item = element("li");
+      const meaning = findingMeaning(finding);
+      item.append(
+        element("strong", meaning?.title ?? finding.title),
+        element("p", meaning?.action ?? finding.recommendation),
+      );
+      return item;
     }),
+    work,
   );
 }
 
-function checklistValue(checklist) {
-  if (!checklist || checklist.remaining == null || checklist.total == null) {
-    return "Unavailable";
+function renderWorkStep(candidate) {
+  const item = byId("next-steps-work");
+  if (!item) {
+    return;
   }
-  if (checklist.total === 0) {
-    return "No checklist items in inspected issues";
+  item.className = "";
+  if (!candidate) {
+    item.textContent = "There are no open pull requests or issues to pick up.";
+    return;
   }
-  return `${checklist.remaining} remaining · ${checklist.completed}/${checklist.total} complete`;
+  const heading = element("strong", `${workInstruction(candidate)} `);
+  heading.append(link(`#${candidate.number} ${candidate.title}`, candidate.htmlUrl));
+  item.replaceChildren(heading, element("p", workDetails(candidate), "muted"));
 }
 
-function coverageValue(metric) {
-  if (!metric) {
-    return "Unavailable";
-  }
-  return `${metric.covered}/${metric.total} · ${formatPercent(metric.percent)}`;
-}
-
-function ratioValue(numerator, denominator) {
-  if (numerator == null || denominator == null) {
-    return "Unavailable";
-  }
-  if (denominator === 0) {
-    return "0 discovered";
-  }
-  return `${numerator}/${denominator} · ${formatPercent((numerator / denominator) * 100)}`;
-}
-
-function formatPercent(value) {
-  if (!Number.isFinite(Number(value))) {
-    return "n/a";
-  }
-  return `${Number(value).toFixed(2).replace(/\.00$/, "")}%`;
-}
-
-function kpiState(kpi) {
-  const statusValue = kpi?.status ?? "unavailable";
-  const freshness = kpi?.freshness;
-  return freshness && freshness !== "unknown" ? `${statusValue} · ${freshness}` : statusValue;
+function renderMeasurements(kpis) {
+  const { measured, missing } = measurements(kpis);
+  byId("kpi-table").hidden = measured.length === 0;
+  byId("kpis").replaceChildren(
+    ...measured.map((entry) => {
+      const tableRow = element("tr");
+      const name = element("th", entry.name);
+      name.scope = "row";
+      tableRow.append(
+        name,
+        cell(entry.value, "Result"),
+        cell(entry.state, "How current"),
+        cell(entry.note, "Meaning", "muted"),
+      );
+      return tableRow;
+    }),
+  );
+  const missingText = byId("kpis-missing");
+  missingText.hidden = missing.length === 0;
+  missingText.replaceChildren(
+    `No numbers for: ${missing.join(", ")}. A missing number is not a zero. `,
+    link(
+      "Where the numbers come from",
+      "https://github.com/moritzbrantner/coding-tooling/blob/main/docs/analysis-kpis.md",
+    ),
+  );
 }
 
 function renderComponents(components) {
-  const target = document.querySelector("#components");
-  if (!components.length) {
-    return target.replaceChildren(empty("No supported package, Rust, or .NET component detected."));
-  }
-  target.replaceChildren(
-    ...components.map((component) => {
-      const article = document.createElement("article");
-      article.className = "card";
-      const heading = document.createElement("h3");
-      heading.textContent = component.name;
-      const meta = document.createElement("p");
-      meta.className = "muted";
-      meta.textContent = `${component.kind} · ${component.path}`;
-      const tags = document.createElement("div");
-      tags.className = "chips";
-      tags.replaceChildren(...component.technologies.map((name) => chip(name)));
-      const list = document.createElement("ul");
-      for (const [name, command] of Object.entries(component.capabilities)) {
-        const item = document.createElement("li");
-        const code = document.createElement("code");
-        code.textContent = `${name}: ${command.join(" ")}`;
-        item.append(code);
-        list.append(item);
-      }
-      article.append(heading, meta, tags, list);
-      return article;
-    }),
+  const details = byId("component-details");
+  details.open = components.length === 1;
+  details.querySelector("summary").textContent = components.length
+    ? `${plural(components.length, "component")} and their commands`
+    : "No components found";
+  byId("components").replaceChildren(
+    ...(components.length
+      ? components.map(componentCard)
+      : [empty("No npm package, Rust crate or .NET project was recognised.")]),
   );
+}
+
+function componentCard(component) {
+  const article = element("article", null, "card");
+  const tags = element("div", null, "chips");
+  tags.append(...component.technologies.map((name) => element("span", name, "chip")));
+  const list = element("ul");
+  for (const [name, command] of Object.entries(component.capabilities)) {
+    const item = element("li");
+    item.append(element("code", `${name}: ${command.join(" ")}`));
+    list.append(item);
+  }
+  article.append(
+    element("h3", component.name),
+    element("p", `${component.kind} · ${component.path}`, "muted"),
+    tags,
+    list,
+  );
+  return article;
 }
 
 function renderFindings(findings) {
-  const target = document.querySelector("#findings");
-  if (!findings.length) {
-    return target.replaceChildren(
-      empty("No remote preflight findings. Local checks are still authoritative."),
-    );
-  }
-  target.replaceChildren(
-    ...findings.map((finding) => {
-      const article = document.createElement("article");
-      article.className = `finding finding-${finding.severity}`;
-      const label = document.createElement("div");
-      label.className = "finding-label";
-      label.textContent = `${finding.severity} · ${finding.id}`;
-      const heading = document.createElement("h3");
-      heading.textContent = finding.title;
-      const evidence = document.createElement("p");
-      evidence.textContent = finding.evidence;
-      const recommendation = document.createElement("p");
-      recommendation.className = "recommendation";
-      recommendation.textContent = finding.recommendation;
-      article.append(label, heading, evidence, recommendation);
-      if (finding.command) {
-        const code = document.createElement("code");
-        code.className = "command";
-        code.textContent = finding.command;
-        article.append(code);
-      }
-      return article;
-    }),
+  const urgent = findings.filter((finding) => finding.severity === "high");
+  const smaller = findings.filter((finding) => finding.severity !== "high");
+  const details = byId("smaller-findings");
+  details.hidden = smaller.length === 0;
+  details.open = urgent.length === 0;
+  details.querySelector("summary").textContent = plural(smaller.length, "smaller problem");
+  details.querySelector("div").replaceChildren(...smaller.map(findingCard));
+  byId("findings").replaceChildren(
+    ...(urgent.length ? urgent.map(findingCard) : [empty("No urgent problems found.")]),
   );
 }
 
-function metric(label, value) {
-  const element = document.createElement("div");
-  element.className = "metric";
-  const strong = document.createElement("strong");
-  strong.textContent = String(value);
-  const span = document.createElement("span");
-  span.textContent = label;
-  element.append(strong, span);
-  return element;
+function findingCard(finding) {
+  const meaning = findingMeaning(finding);
+  const article = element("article", null, `finding finding-${finding.severity}`);
+  article.append(
+    element("div", `${severityName(finding.severity)} · ${finding.id}`, "finding-label"),
+    element("h3", finding.title),
+    ...(meaning ? [element("p", `In plain words: ${meaning.title}. ${meaning.action}`)] : []),
+    element("p", finding.evidence),
+    element("p", finding.recommendation, "recommendation"),
+  );
+  if (finding.command) {
+    article.append(element("code", finding.command, "command"));
+  }
+  return article;
 }
 
-function chip(value) {
-  const element = document.createElement("span");
-  element.className = "chip";
-  element.textContent = value;
-  return element;
+function describe(error, transport, repository = null) {
+  return requestFailure({
+    error,
+    limit: transport.state,
+    repository,
+    online: navigator.onLine,
+  });
+}
+
+function showNotice(failure) {
+  notice.hidden = !failure;
+  if (!failure) {
+    notice.replaceChildren();
+    return;
+  }
+  notice.replaceChildren(element("strong", failure.title), element("p", failure.text));
+  if (failure.kind !== "limited") {
+    return;
+  }
+  const list = element("ul");
+  for (const entry of saved.entries("analysis")) {
+    const item = element("li");
+    const open = link(entry.name, `./?${new URLSearchParams({ repo: entry.name })}`);
+    open.addEventListener("click", (event) => {
+      event.preventDefault();
+      showNotice(null);
+      controller?.abort();
+      controller = new AbortController();
+      showSaved(entry, controller.signal);
+    });
+    item.append(open, `, saved ${age(entry.savedAt)}`);
+    list.append(item);
+  }
+  if (list.children.length) {
+    notice.append(element("p", "Results saved in this browser:"), list);
+  }
+  const elsewhere = element("p", "These pages still work: ");
+  elsewhere.append(
+    link("repository landscape", "./landscape.html"),
+    " and ",
+    link("score history", "./score/"),
+    ". The ",
+    link("command-line tool", "https://github.com/moritzbrantner/coding-tooling#global-install"),
+    " reads a local copy and has no such limit.",
+  );
+  notice.append(elsewhere);
+}
+
+function showInputError(message) {
+  inputError.hidden = !message;
+  inputError.textContent = message ?? "";
+  input.setAttribute("aria-invalid", String(Boolean(message)));
+  if (message) {
+    input.focus();
+  }
+}
+
+function readReference(value) {
+  const text = value.trim().replace(/\/+$/, "");
+  return parseRepositoryReference(/^(www\.)?github\.com\//i.test(text) ? `https://${text}` : text);
+}
+
+function isFresh(entry, limit = RESULT_REUSE_MS) {
+  return Boolean(entry) && Date.now() - Date.parse(entry.savedAt) < limit;
+}
+
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function machineLink(id, path, parameters) {
+  const url = new URL(path, location.href);
+  url.search = "";
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value) {
+      url.searchParams.set(name, value);
+    }
+  }
+  byId(id).href = url.href;
+}
+
+function copyOnClick(button, text) {
+  button.dataset.label ??= button.textContent.trim();
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text());
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Copying was blocked";
+    }
+    setTimeout(() => {
+      button.textContent = button.dataset.label;
+    }, 2000);
+  };
+}
+
+function metric(label, value) {
+  const box = element("div", null, "metric");
+  box.append(element("span", label), element("strong", String(value)));
+  return box;
+}
+
+function cell(text, label, className) {
+  const node = element("td", text, className);
+  node.dataset.label = label;
+  return node;
+}
+
+function link(text, href) {
+  const anchor = element("a", text);
+  anchor.href = href;
+  return anchor;
 }
 
 function empty(message) {
-  const element = document.createElement("p");
-  element.className = "empty";
-  element.textContent = message;
-  return element;
+  return element("p", message, "empty");
 }
 
-function setStatus(message, error = false) {
-  status.textContent = message;
-  status.dataset.state = error ? "error" : "normal";
+function element(tag, text = null, className = "") {
+  const node = document.createElement(tag);
+  if (text !== null) {
+    node.textContent = text;
+  }
+  if (className) {
+    node.className = className;
+  }
+  return node;
 }
 
-function setDiscoveryStatus(message, error = false) {
-  discoveryStatus.textContent = message;
-  discoveryStatus.dataset.state = error ? "error" : "normal";
-}
-
-function setNextWorkStatus(message, error = false) {
-  nextWorkStatus.textContent = message;
-  nextWorkStatus.dataset.state = error ? "error" : "normal";
+function setText(target, message) {
+  target.textContent = message;
 }
 
 function download(name, content) {

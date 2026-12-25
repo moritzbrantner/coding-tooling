@@ -5,136 +5,122 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Historical coding-tooling repository progress scores by commit."
+      content="The score of coding-tooling's own repository for each commit, from 0 to 100, and what changed it."
     />
     <title>coding-tooling · score history</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../styles.css" />
     <link rel="stylesheet" href="./styles.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="coding-tooling · score history" />
+    <meta
+      property="og:description"
+      content="The score of coding-tooling's own repository for each commit, from 0 to 100, and what changed it."
+    />
+    <meta property="og:url" content="https://moritzbrantner.github.io/coding-tooling/score/" />
+    <meta
+      property="og:image"
+      content="https://moritzbrantner.github.io/coding-tooling/preview.png"
+    />
+    <meta property="og:image:alt" content="coding-tooling: check a GitHub repository" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header>
-      <a href="../">coding-tooling</a>
-      <span>repository score / history v1</span>
+      <a class="brand" href="../">coding-tooling</a>
+      <nav aria-label="Pages">
+        <a href="../">Check a repository</a>
+        <a href="../landscape.html">Landscape</a>
+        <a href="../score/" aria-current="page">Score history</a>
+        <a href="../dependency-resolution.html">Dependency report</a>
+        <a href="../instructions/">For agents</a>
+      </nav>
+      <nav aria-label="Project">
+        <a href="https://github.com/moritzbrantner/coding-tooling#global-install">Install</a>
+        <a href="https://github.com/moritzbrantner/coding-tooling">GitHub</a>
+      </nav>
     </header>
-    <main>
+    <main id="main">
       <section class="hero">
-        <p class="eyebrow">Repository progress</p>
-        <div class="hero-row">
-          <div>
-            <h1><span id="latest-score">—</span><small>/100</small></h1>
-            <p id="latest-rating" class="lede">Loading the latest score…</p>
-          </div>
-          <div class="delta-card">
-            <span id="score-delta-label">Change from comparable prior commit</span>
-            <strong id="score-delta">—</strong>
-          </div>
-        </div>
-        <p id="status" class="status" role="status">Loading score history…</p>
-        <p class="muted">
-          Latest commit:
-          <a id="latest-commit" href="https://github.com/moritzbrantner/coding-tooling">—</a>
+        <h1>Score history</h1>
+        <p class="lede">
+          How well coding-tooling's own repository passes its own checks, scored from 0 to 100 for
+          each commit on main.
         </p>
+        <p id="conclusion" class="verdict"></p>
+        <p id="status" class="status" role="status">Loading the scores…</p>
       </section>
 
-      <section class="metrics" aria-label="Latest score components">
-        <article>
-          <span>Structural</span>
-          <strong id="structural-score">—</strong>
-          <p>Deterministic repository expectations and findings.</p>
-        </article>
-        <article>
-          <span>Verification</span>
-          <strong id="verification-score">—</strong>
-          <p>Fresh format, lint, typecheck, test, and configured validation evidence.</p>
-        </article>
-        <article>
-          <span>Score identity</span>
-          <strong id="definition-fingerprint" class="fingerprint">—</strong>
+      <section class="metrics score-metrics" aria-label="Latest score">
+        <div class="metric">
+          <span>Latest score</span>
+          <strong><span id="latest-score">—</span><small> of 100</small></strong>
+          <p id="latest-rating"></p>
+        </div>
+        <div class="metric">
+          <span id="score-delta-label">Change from the commit before</span>
+          <strong id="score-delta">—</strong>
           <p>
-            Profile <code id="score-profile">—</code><br />
-            Exact fingerprint of the score-affecting definition.
+            Points. Commit
+            <a id="latest-commit" href="https://github.com/moritzbrantner/coding-tooling">—</a>
           </p>
-        </article>
+        </div>
+        <div class="metric">
+          <span>Structure</span>
+          <strong id="structural-score">—</strong>
+          <p>Files, tests and scripts are where they should be.</p>
+        </div>
+        <div class="metric">
+          <span>Checks</span>
+          <strong id="verification-score">—</strong>
+          <p>Format, lint, type and test commands passed.</p>
+        </div>
       </section>
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Trend</p>
-          <h2>Last 60 scored commits</h2>
+          <h2>Last 60 commits</h2>
           <p class="muted">
-            Lines break when the scoring profile or exact definition changes, is unknown, or an
-            unscored error tombstone occurs.
+            Score per commit, oldest on the left. The line breaks where the scoring rules changed or
+            a commit could not be scored, because scores on both sides cannot be compared.
           </p>
         </div>
         <div class="chart-shell">
-          <svg
-            id="score-chart"
-            viewBox="0 0 720 240"
-            role="img"
-            aria-label="Repository score history from 0 to 100"
-          ></svg>
+          <svg id="score-chart" role="img" aria-label="Score per commit, from 0 to 100"></svg>
         </div>
       </section>
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Attribution</p>
-          <h2>What changed</h2>
-          <p class="muted">
-            Deterministic drivers from the latest comparable commit: verification and audit-level
-            evidence changes.
-          </p>
+          <h2>What changed in the latest commit</h2>
         </div>
         <div id="change-drivers" class="change-list"></div>
       </section>
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Latest breakdown</p>
-          <h2>Categories</h2>
+          <h2>Score by area</h2>
+          <p class="muted">Latest commit, 0 to 100.</p>
         </div>
         <div id="categories" class="category-list"></div>
       </section>
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Audit evidence</p>
-          <h2>Latest structural audits</h2>
-        </div>
-        <div class="table-shell">
-          <table>
-            <thead>
-              <tr>
-                <th>Audit</th>
-                <th>Category</th>
-                <th>Score</th>
-                <th>Subjects</th>
-                <th>Failed</th>
-                <th>Active findings</th>
-                <th>Coverage</th>
-              </tr>
-            </thead>
-            <tbody id="audit-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section>
-        <div class="section-heading">
-          <p class="eyebrow">Evidence trail</p>
           <h2>Recent commits</h2>
+          <p class="muted">The 20 newest scores, newest first.</p>
         </div>
-        <div class="table-shell">
-          <table>
+        <div class="table-scroll">
+          <table class="evidence-table stack-table">
             <thead>
               <tr>
-                <th>Commit</th>
-                <th>Timestamp</th>
-                <th>Overall</th>
-                <th>Change</th>
-                <th>Profile</th>
-                <th>Definition</th>
-                <th>Verification evidence</th>
-                <th>Rating</th>
+                <th scope="col">Commit</th>
+                <th scope="col">Date</th>
+                <th scope="col">Score</th>
+                <th scope="col">Change</th>
+                <th scope="col">Checks</th>
+                <th scope="col">Rules version</th>
               </tr>
             </thead>
             <tbody id="history-body"></tbody>
@@ -142,18 +128,49 @@
         </div>
       </section>
 
-      <aside class="boundary">
-        <strong>Interpretation:</strong> this is a versioned engineering-evidence trend, not a claim
-        of semantic correctness or product value. Numeric deltas are shown only when adjacent
-        snapshots have both the same human-managed scoring profile and the same mechanically derived
-        score-definition fingerprint. Failed verification and score-production errors remain visible
-        rather than disappearing. History is retained by commit on the dedicated
-        <code>score-history</code> branch.
-      </aside>
+      <section>
+        <div class="section-heading">
+          <h2>What the structure score looks at</h2>
+          <p id="audit-summary" class="muted"></p>
+        </div>
+        <details>
+          <summary>Show every rule</summary>
+          <div class="table-scroll">
+            <table class="evidence-table stack-table">
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col">Area</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Places looked at</th>
+                  <th scope="col">Failed</th>
+                  <th scope="col">Open problems</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="boundary">
+        <h2>How to read the score</h2>
+        <p>
+          The score counts checks that pass. It does not say that the program is correct or useful.
+          Two scores are compared only when both used the same rules: profile
+          <code id="score-profile">—</code>, rules version
+          <code id="definition-fingerprint">—</code>. Failed checks and commits that could not be
+          scored stay in the list. Scripts can read
+          <a
+            href="https://raw.githubusercontent.com/moritzbrantner/coding-tooling/score-history/history.json"
+            >history.json</a
+          >.
+        </p>
+      </section>
     </main>
     <footer>
-      <span>Trend the evidence; keep the underlying checks visible.</span>
-      <a href="https://github.com/moritzbrantner/coding-tooling">GitHub</a>
+      <span>Reads public repositories only. Nothing is sent anywhere except to GitHub.</span>
+      <a href="https://github.com/moritzbrantner/coding-tooling">Source on GitHub</a>
     </footer>
     <script type="module" src="./app.js"></script>
   </body>

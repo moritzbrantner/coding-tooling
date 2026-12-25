@@ -5,107 +5,154 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Search the repository dependency and semantic authority landscape published by coding-tooling."
+      content="See which of moritzbrantner's public repositories is responsible for what, and which ones build on each other."
     />
-    <title>coding-tooling · agent landscape</title>
+    <title>coding-tooling · repository landscape</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="coding-tooling · repository landscape" />
+    <meta
+      property="og:description"
+      content="See which of moritzbrantner's public repositories is responsible for what, and which ones build on each other."
+    />
+    <meta
+      property="og:url"
+      content="https://moritzbrantner.github.io/coding-tooling/landscape.html"
+    />
+    <meta
+      property="og:image"
+      content="https://moritzbrantner.github.io/coding-tooling/preview.png"
+    />
+    <meta property="og:image:alt" content="coding-tooling: check a GitHub repository" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header>
-      <a href="https://github.com/moritzbrantner/coding-tooling">coding-tooling</a>
-      <span><a href="./">repository analysis</a> · agent landscape</span>
+      <a class="brand" href="./">coding-tooling</a>
+      <nav aria-label="Pages">
+        <a href="./">Check a repository</a>
+        <a href="./landscape.html" aria-current="page">Landscape</a>
+        <a href="./score/">Score history</a>
+        <a href="./dependency-resolution.html">Dependency report</a>
+        <a href="./instructions/">For agents</a>
+      </nav>
+      <nav aria-label="Project">
+        <a href="https://github.com/moritzbrantner/coding-tooling#global-install">Install</a>
+        <a href="https://github.com/moritzbrantner/coding-tooling">GitHub</a>
+      </nav>
     </header>
-    <main>
-      <section class="section-heading row" style="margin-top: 48px">
-        <div>
-          <p class="eyebrow">Repository metadata</p>
-          <h1 style="font-size: clamp(2.4rem, 6vw, 4.8rem)">Agent landscape</h1>
-        </div>
-        <a href="./landscape.json" target="_blank" rel="noreferrer">Open landscape.json</a>
+    <main id="main">
+      <section class="hero">
+        <h1>Repository landscape</h1>
+        <p class="lede">
+          Which of moritzbrantner's public repositories is responsible for what, and which ones
+          build on each other.
+        </p>
+        <p id="conclusion" class="verdict"></p>
+        <form id="filter-form">
+          <label for="filter">Find a repository or responsibility</label>
+          <div class="input-row">
+            <input
+              id="filter"
+              type="search"
+              autocomplete="off"
+              placeholder="For example search, subtitle or physics"
+            />
+            <button id="clear-filter" class="secondary" type="button">Clear</button>
+          </div>
+          <p id="status" class="status" role="status">Loading the repositories…</p>
+        </form>
       </section>
-
-      <form id="filter-form">
-        <label for="filter">Filter repositories and capabilities</label>
-        <div class="input-row">
-          <input
-            id="filter"
-            type="search"
-            autocomplete="off"
-            placeholder="maps, physics, rendering…"
-          />
-          <button id="clear-filter" class="secondary" type="button">Clear</button>
-        </div>
-        <p id="status" class="status" role="status">Loading landscape…</p>
-      </form>
 
       <section id="warnings-section" hidden>
         <div class="section-heading">
-          <p class="eyebrow">Collection</p>
-          <h2>Warnings</h2>
+          <h2>Could not be read</h2>
         </div>
         <div id="warnings" class="stack"></div>
       </section>
 
-      <section>
+      <section id="conflicts-section" hidden>
         <div class="section-heading">
-          <p class="eyebrow">Architecture</p>
-          <h2>Authority conflicts</h2>
+          <h2>Claimed by more than one repository</h2>
+          <p class="muted">Each responsibility should have one owner.</p>
         </div>
         <div id="conflicts" class="stack"></div>
       </section>
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Capabilities</p>
-          <h2>Declared owners and adapters</h2>
+          <h2>Repositories that describe themselves</h2>
+          <p class="muted">Taken from files in each repository.</p>
         </div>
         <div class="table-scroll">
-          <table class="evidence-table">
-            <thead>
-              <tr>
-                <th scope="col">Capability</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Adapters</th>
-              </tr>
-            </thead>
-            <tbody id="capabilities"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section>
-        <div class="section-heading">
-          <p class="eyebrow">Repositories</p>
-          <h2>Dependencies and authority</h2>
-        </div>
-        <div class="table-scroll">
-          <table class="evidence-table">
+          <table class="evidence-table stack-table">
             <thead>
               <tr>
                 <th scope="col">Repository</th>
-                <th scope="col">Kind / status</th>
-                <th scope="col">Depends on</th>
-                <th scope="col">Owns</th>
-                <th scope="col">Adapts</th>
+                <th scope="col">Kind</th>
+                <th scope="col">Builds on</th>
+                <th scope="col">Responsible for</th>
+                <th scope="col">Uses from others</th>
               </tr>
             </thead>
             <tbody id="repositories"></tbody>
           </table>
         </div>
+        <p id="repositories-empty" class="empty" hidden></p>
+      </section>
+
+      <section>
+        <div class="section-heading">
+          <h2>Responsibilities and their owners</h2>
+          <p class="muted">
+            “No owner named” means a repository uses it, but none has declared that it owns it.
+          </p>
+        </div>
+        <details>
+          <summary>Show <span id="responsibility-count">all</span></summary>
+          <div class="table-scroll">
+            <table class="evidence-table stack-table">
+              <thead>
+                <tr>
+                  <th scope="col">Responsibility</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Used by</th>
+                </tr>
+              </thead>
+              <tbody id="capabilities"></tbody>
+            </table>
+          </div>
+          <p id="capabilities-empty" class="empty" hidden></p>
+        </details>
+      </section>
+
+      <section>
+        <div class="section-heading">
+          <h2>Repositories without a description of their role</h2>
+          <p class="muted">They declare neither a kind nor a responsibility yet.</p>
+        </div>
+        <details>
+          <summary>Show <span id="undeclared-count">all</span></summary>
+          <ul id="undeclared" class="name-list"></ul>
+          <p id="undeclared-empty" class="empty" hidden></p>
+        </details>
       </section>
 
       <section class="boundary">
-        <h2>Boundary</h2>
+        <h2>Where this comes from</h2>
         <p>
-          This is a read-only projection of repository-local <code>.repository.toml</code> and
-          <code>AGENTS.md</code> declarations. Conflicts, gaps, and collection failures are shown as
-          information. They do not become validation or merge decisions here.
+          The list is rebuilt once a day from <code>.repository.toml</code> and
+          <code>AGENTS.md</code> in each public repository. Those files are the authority; this page
+          only shows them, and nothing here blocks a merge. Scripts and agents can read
+          <a href="./landscape.json">landscape.json</a>.
         </p>
       </section>
     </main>
     <footer>
-      <span>Repository-local declarations remain authoritative.</span>
-      <span>Public repositories only.</span>
+      <span>Reads public repositories only. Nothing is sent anywhere except to GitHub.</span>
+      <a href="https://github.com/moritzbrantner/coding-tooling">Source on GitHub</a>
     </footer>
     <script type="module" src="./landscape.js"></script>
   </body>
