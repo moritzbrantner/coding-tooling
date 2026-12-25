@@ -6,6 +6,8 @@ The Pages site is the zero-install remote entry point for `coding-tooling`. A hu
 
 GitHub Pages is static hosting. The browser therefore reads anonymous GitHub API data only: repository metadata, a recursive Git tree, and a bounded set of text manifests. It does not execute repository code, request a GitHub token, call an LLM, or claim semantic correctness.
 
+GitHub allows 60 anonymous API requests an hour per network. The landing page and `analysis.json` therefore read file contents from `raw.githubusercontent.com`, which does not count against that limit, and use the API only for metadata and the file list (`site/github-transport.js`). The result is the same; one analysis needs about 5 API requests. The landing page also keeps its recent results in the visitor's browser and shows them when GitHub refuses requests.
+
 The local CLI remains authoritative whenever a command needs repository execution, mutation, local Git history, local environment state, full source analysis, or convention execution. Private repositories remain local-only for this browser surface.
 
 ## CLI-style `run.json` interface

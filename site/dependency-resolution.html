@@ -5,53 +5,90 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Inspect deterministic minimum and fresh clean-consumer dependency resolution evidence produced by coding-tooling."
+      content="Open a report from coding-tooling to see whether people can install your npm package with the oldest and newest allowed versions."
     />
-    <title>coding-tooling · dependency resolution</title>
+    <title>coding-tooling · dependency report</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="coding-tooling · dependency report" />
+    <meta
+      property="og:description"
+      content="Open a report from coding-tooling to see whether people can install your npm package with the oldest and newest allowed versions."
+    />
+    <meta
+      property="og:url"
+      content="https://moritzbrantner.github.io/coding-tooling/dependency-resolution.html"
+    />
+    <meta
+      property="og:image"
+      content="https://moritzbrantner.github.io/coding-tooling/preview.png"
+    />
+    <meta property="og:image:alt" content="coding-tooling: check a GitHub repository" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header>
-      <a href="./">coding-tooling</a>
-      <span><a href="./score/">score history</a> · dependency resolution / schema v1</span>
+      <a class="brand" href="./">coding-tooling</a>
+      <nav aria-label="Pages">
+        <a href="./">Check a repository</a>
+        <a href="./landscape.html">Landscape</a>
+        <a href="./score/">Score history</a>
+        <a href="./dependency-resolution.html" aria-current="page">Dependency report</a>
+        <a href="./instructions/">For agents</a>
+      </nav>
+      <nav aria-label="Project">
+        <a href="https://github.com/moritzbrantner/coding-tooling#global-install">Install</a>
+        <a href="https://github.com/moritzbrantner/coding-tooling">GitHub</a>
+      </nav>
     </header>
-    <main>
+    <main id="main">
       <section class="hero">
-        <p class="eyebrow">Distribution contract evidence</p>
-        <h1>Dependency resolution.<br />Three states, no guesswork.</h1>
+        <h1>Read a dependency report</h1>
         <p class="lede">
-          Compare the repository's locked development state with deterministic minimum-peer and
-          current fresh-range consumer resolution. Runtime compatibility is shown only when the
-          report was produced by the real package-manager resolver.
+          For people who publish npm packages. A report shows whether someone can install your
+          package with the oldest and with the newest versions of the packages it asks for.
         </p>
-        <p class="muted">
-          Generate evidence with
-          <code>coding-tooling dependencies resolve --json &gt; dependency-resolution.json</code>,
-          then open or paste the report below. Registry-unavailable evidence remains unavailable; it
-          is never rendered as green.
-        </p>
-        <div class="input-row">
-          <input id="report-file" type="file" accept="application/json,.json" />
-          <button id="render-report" type="button">Render pasted JSON</button>
-        </div>
-        <label for="report-json">Dependency resolution JSON</label>
-        <textarea id="report-json" rows="10" spellcheck="false"></textarea>
-        <p id="status" class="status" role="status">No resolver-backed report loaded.</p>
+        <ol class="steps">
+          <li>
+            <strong>Make a report in your repository.</strong>
+            <pre>coding-tooling dependencies resolve --json &gt; dependency-resolution.json</pre>
+            <p class="muted">
+              <a href="https://github.com/moritzbrantner/coding-tooling#global-install"
+                >Install the command</a
+              >
+              first if you do not have it.
+            </p>
+          </li>
+          <li>
+            <label for="report-file">Open the file here.</label>
+            <input id="report-file" type="file" accept="application/json,.json" />
+            <details>
+              <summary>Paste the text instead</summary>
+              <label for="report-json">Report as JSON</label>
+              <textarea id="report-json" rows="8" spellcheck="false"></textarea>
+              <button id="render-report" type="button">Show report</button>
+            </details>
+          </li>
+        </ol>
+        <p class="muted">The file stays in your browser.</p>
+        <button id="show-example" class="secondary" type="button">Show an example report</button>
+        <p id="status" class="status verdict" role="status">No report open.</p>
       </section>
 
       <section id="results" hidden>
         <div class="section-heading">
-          <p class="eyebrow">Resolver evidence</p>
-          <h2>Consumer compatibility states</h2>
+          <h2>Can people install it?</h2>
         </div>
         <div class="table-scroll">
-          <table class="evidence-table">
+          <table class="evidence-table stack-table">
             <thead>
               <tr>
                 <th scope="col">Package</th>
-                <th scope="col">Repository state</th>
-                <th scope="col">Minimum peer point</th>
-                <th scope="col">Fresh range resolution</th>
+                <th scope="col">In this repository</th>
+                <th scope="col">Oldest allowed versions</th>
+                <th scope="col">Newest allowed versions</th>
               </tr>
             </thead>
             <tbody id="packages"></tbody>
@@ -61,26 +98,24 @@
 
       <section id="findings-section" hidden>
         <div class="section-heading">
-          <p class="eyebrow">Actionable evidence</p>
-          <h2>Dependency findings</h2>
+          <h2>Problems to fix</h2>
         </div>
         <div id="findings" class="stack"></div>
       </section>
 
       <section class="boundary">
-        <h2>Boundary</h2>
+        <h2>What a report proves</h2>
         <p>
-          This page renders evidence; it does not run npm in the browser. Static repository
-          inspection can identify unstable consumer-verification code, while minimum and fresh
-          resolution states are authoritative only when produced by
-          <code>coding-tooling dependencies resolve</code>. A lockfile is development evidence, not
-          proof that a new consumer can resolve the declared ranges.
+          This page only shows the report; it does not run npm. Installability is proven only when
+          <code>coding-tooling dependencies resolve</code> asked the package registry. A lockfile
+          shows what you develop with, not what a new user gets. When the registry could not be
+          reached, the result is “not known”, never “works”.
         </p>
       </section>
     </main>
     <footer>
-      <span>Resolver evidence, not inferred compatibility.</span>
-      <span>Unavailable is not passing.</span>
+      <span>Reads public repositories only. Nothing is sent anywhere except to GitHub.</span>
+      <a href="https://github.com/moritzbrantner/coding-tooling">Source on GitHub</a>
     </footer>
     <script type="module" src="./dependency-resolution.js"></script>
   </body>

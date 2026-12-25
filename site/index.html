@@ -5,176 +5,233 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Discover recent public repositories and concrete open work, then run deterministic remote repository preflight with measured KPI evidence from coding-tooling."
+      content="Enter a public GitHub repository to see its urgent problems and the open work to pick up next. No account needed."
     />
-    <title>coding-tooling · repository discovery</title>
+    <title>coding-tooling · check a GitHub repository</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./styles.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="coding-tooling · check a GitHub repository" />
+    <meta
+      property="og:description"
+      content="Enter a public GitHub repository to see its urgent problems and the open work to pick up next. No account needed."
+    />
+    <meta property="og:url" content="https://moritzbrantner.github.io/coding-tooling/" />
+    <meta
+      property="og:image"
+      content="https://moritzbrantner.github.io/coding-tooling/preview.png"
+    />
+    <meta property="og:image:alt" content="coding-tooling: check a GitHub repository" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header>
-      <a href="https://github.com/moritzbrantner/coding-tooling">coding-tooling</a>
-      <span
-        ><a href="./instructions/">agent instructions</a> · <a href="./score/">score history</a> ·
-        <a href="./dependency-resolution.html">dependency resolution</a> ·
-        <a href="./landscape.html">agent landscape</a> · remote discovery / schema v1</span
-      >
+      <a class="brand" href="./">coding-tooling</a>
+      <nav aria-label="Pages">
+        <a href="./" aria-current="page">Check a repository</a>
+        <a href="./landscape.html">Landscape</a>
+        <a href="./score/">Score history</a>
+        <a href="./dependency-resolution.html">Dependency report</a>
+        <a href="./instructions/">For agents</a>
+      </nav>
+      <nav aria-label="Project">
+        <a href="https://github.com/moritzbrantner/coding-tooling#global-install">Install</a>
+        <a href="https://github.com/moritzbrantner/coding-tooling">GitHub</a>
+      </nav>
     </header>
-    <main>
+    <main id="main">
       <section class="hero">
-        <p class="eyebrow">For humans and coding agents</p>
-        <h1>Find the next repository.<br />Find the next work.</h1>
+        <h1>Check a GitHub repository</h1>
         <p class="lede">
-          A zero-install, deterministic first pass over public repositories. By default the page
-          ranks recent repositories without a token, then inspects bounded open pull requests and
-          issues in the suggested repository before handing off to repository preflight.
+          Enter a public repository to see what to work on next in it: urgent problems such as
+          missing tests or checks, then its open pull requests and issues. You need no account and
+          install nothing.
         </p>
-        <form>
-          <label for="repository">GitHub repository</label>
+        <form novalidate>
+          <label for="repository">Public GitHub repository</label>
           <div class="input-row">
             <input
               id="repository"
               name="repository"
-              placeholder="owner/repository or https://github.com/owner/repository"
+              placeholder="owner/name"
               autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="repository-hint repository-error"
               required
             />
-            <button type="submit">Analyze repository</button>
+            <button type="submit">Check repository</button>
           </div>
+          <p id="repository-error" class="field-error" role="alert" hidden></p>
+          <p id="repository-hint" class="hint">
+            Write owner/name or paste a github.com address. For example
+            <a id="example-repository" href="./?repo=moritzbrantner%2Fcoding-tooling"
+              >moritzbrantner/coding-tooling</a
+            >.
+          </p>
         </form>
-        <p id="status" class="status" role="status">
-          Remote preflight is intentionally narrower than the local coding-tooling CLI.
-        </p>
+        <p id="status" class="status" role="status"></p>
+        <progress id="progress" aria-label="Reading the repository" hidden></progress>
+        <div id="notice" class="notice" role="alert" hidden></div>
+        <noscript><p class="notice">This page needs JavaScript to read from GitHub.</p></noscript>
       </section>
 
       <section id="repository-discovery" hidden>
         <div class="section-heading row">
           <div>
-            <p class="eyebrow">Repository discovery</p>
-            <h2>Next public repository</h2>
+            <h2 id="discovery-heading">Repositories to look at next</h2>
+            <p class="muted">
+              Ordered by recent changes and number of open issues and pull requests. The order does
+              not know which work matters most.
+            </p>
           </div>
           <a id="discovery-json-link" href="./discovery.json/" target="_blank" rel="noreferrer"
             >Open discovery.json</a
           >
         </div>
-        <p class="muted">
-          Repository ranking uses bounded anonymous GitHub metadata: recent repository activity, the
-          combined open issue/pull-request count, and source-versus-fork status. It selects a
-          starting repository without claiming roadmap priority.
-        </p>
         <p id="discovery-status" class="status" role="status"></p>
-        <div id="repository-candidates" class="stack"></div>
+        <div id="repository-candidates" class="rows"></div>
       </section>
 
       <section id="next-work" hidden>
         <div class="section-heading row">
           <div>
-            <p class="eyebrow">Open work discovery</p>
-            <h2>Suggested concrete work</h2>
+            <h2>Open work in <span id="next-work-repository">the first repository</span></h2>
+            <p class="muted">
+              Recently updated work first, with pull requests slightly ahead of issues. Check
+              results are read for the first two pull requests and do not change the order.
+            </p>
           </div>
           <a id="next-work-json-link" href="./next-work.json/" target="_blank" rel="noreferrer"
             >Open next-work.json</a
           >
         </div>
-        <p id="next-work-repository" class="muted"></p>
-        <p class="muted">
-          Ranking uses item recency plus a modest preference for in-flight pull requests and
-          ready-for-review work. The two highest-ranked pull requests get bounded observed CI
-          evidence; CI does not affect ranking, and required-check status, roadmap priority, and
-          dependencies are not inferred.
-        </p>
         <p id="next-work-status" class="status" role="status"></p>
-        <div id="next-work-candidates" class="stack"></div>
+        <div id="next-work-candidates" class="rows"></div>
       </section>
 
       <div id="output" hidden>
-        <section class="section-heading">
-          <p class="eyebrow">Repository</p>
-          <h2 id="repo-name"></h2>
-          <p id="repo-description" class="muted"></p>
+        <section class="result">
+          <div class="section-heading row">
+            <div>
+              <h2 id="repo-name" tabindex="-1"></h2>
+              <p id="repo-description" class="muted"></p>
+              <p id="repo-version" class="muted"></p>
+            </div>
+            <div class="buttons">
+              <button id="copy-link" class="secondary" type="button">Copy link</button>
+              <button id="check-again" class="secondary" type="button">Check newest version</button>
+            </div>
+          </div>
+          <p id="verdict" class="verdict"></p>
+          <h3 id="next-steps-heading">What to do next</h3>
+          <ol id="next-steps" class="steps" aria-labelledby="next-steps-heading"></ol>
+          <div id="summary" class="metrics" aria-label="Result in numbers"></div>
         </section>
-        <section id="summary" class="metrics" aria-label="Analysis summary"></section>
         <section>
           <div class="section-heading">
-            <p class="eyebrow">Measured evidence</p>
-            <h2>Repository KPIs</h2>
+            <h2>Problems found</h2>
+            <p class="muted">
+              Found by reading the files on GitHub. Nothing was run, so this says nothing about
+              whether the code works or is secure.
+            </p>
           </div>
-          <p class="muted">
-            KPI values retain their evidence state and current-revision freshness. Missing or stale
-            evidence is never converted into zero or success, and endpoint verification requires an
-            executed public-contract verifier rather than a declaration alone.
-          </p>
-          <div class="table-scroll">
-            <table class="evidence-table">
+          <div id="findings" class="stack"></div>
+          <details id="smaller-findings" hidden>
+            <summary></summary>
+            <div class="stack"></div>
+          </details>
+        </section>
+        <div id="open-work-slot"></div>
+        <section>
+          <div class="section-heading">
+            <h2>Measurements</h2>
+            <p class="muted">
+              Read from GitHub issues and from reports the repository's own automation publishes.
+            </p>
+          </div>
+          <div id="kpi-table" class="table-scroll">
+            <table class="evidence-table stack-table">
               <thead>
                 <tr>
-                  <th scope="col">KPI</th>
-                  <th scope="col">Current evidence</th>
-                  <th scope="col">State</th>
+                  <th scope="col">What</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">How current</th>
                   <th scope="col">Meaning</th>
                 </tr>
               </thead>
               <tbody id="kpis"></tbody>
             </table>
           </div>
+          <p id="kpis-missing" class="muted" hidden></p>
         </section>
         <section>
-          <h2>Technologies</h2>
+          <div class="section-heading">
+            <h2>What is in the repository</h2>
+          </div>
           <div id="technologies" class="chips"></div>
-        </section>
-        <section>
-          <div class="section-heading">
-            <p class="eyebrow">Discovery</p>
-            <h2>Components and capabilities</h2>
-          </div>
-          <div id="components" class="stack"></div>
-        </section>
-        <section>
-          <div class="section-heading">
-            <p class="eyebrow">Actionable evidence</p>
-            <h2>Remote findings</h2>
-          </div>
-          <div id="findings" class="stack"></div>
+          <details id="component-details">
+            <summary></summary>
+            <div id="components" class="stack"></div>
+          </details>
         </section>
         <section>
           <div class="section-heading row">
             <div>
-              <p class="eyebrow">Agent handoff</p>
-              <h2>Continue locally</h2>
+              <h2>Continue on your machine</h2>
+              <p class="muted">
+                The command-line tool can run the checks and finds more than this page.
+                <a href="https://github.com/moritzbrantner/coding-tooling#global-install"
+                  >Install it</a
+                >
+                first.
+              </p>
             </div>
-            <button id="copy-commands" class="secondary">Copy commands</button>
+            <button id="copy-commands" class="secondary" type="button">Copy commands</button>
           </div>
           <pre id="commands"></pre>
         </section>
         <section>
           <div class="section-heading row">
             <div>
-              <p class="eyebrow">Machine interface</p>
-              <h2>JSON result</h2>
+              <h2>Result as JSON</h2>
+              <p class="muted">The full result, for scripts and coding agents.</p>
             </div>
             <div class="buttons">
-              <a id="analysis-json-link" href="./analysis.json/" target="_blank" rel="noreferrer"
+              <button id="copy-json" class="secondary" type="button">Copy JSON</button>
+              <button id="download-json" class="secondary" type="button">Download</button>
+              <a
+                id="analysis-json-link"
+                class="button secondary"
+                href="./analysis.json/"
+                target="_blank"
+                rel="noreferrer"
                 >Open analysis.json</a
               >
-              <button id="copy-json" class="secondary">Copy JSON</button>
-              <button id="download-json" class="secondary">Download</button>
             </div>
           </div>
-          <pre id="json" class="json"></pre>
-        </section>
-        <section class="boundary">
-          <h2>Boundary</h2>
-          <p>
-            This page reads public GitHub metadata, a recursive tree, a bounded set of manifests,
-            and bounded published observation artifacts. It does not clone or run the repository.
-            Use local <code>coding-tooling</code> for conformance, environment verification, full
-            findings, validation execution, and production of the evidence summarized above.
-          </p>
+          <details>
+            <summary>Show JSON</summary>
+            <pre id="json" class="json" tabindex="0"></pre>
+          </details>
         </section>
       </div>
+
+      <section class="boundary">
+        <h2>For coding agents and scripts</h2>
+        <p>
+          Start with the <a href="./instructions/">agent instructions</a>. They describe the JSON
+          addresses, which use schema version 1, and what a result does and does not prove. This
+          page reads GitHub metadata, the file list, a limited set of project files and published
+          measurements. It never clones or runs the repository. The local
+          <code>coding-tooling</code> command is the authority for findings and validation.
+        </p>
+      </section>
     </main>
     <footer>
-      <span>Deterministic mechanics, not semantic judgment.</span>
-      <span>Public repositories only.</span>
+      <span>Reads public repositories only. Nothing is sent anywhere except to GitHub.</span>
+      <a href="https://github.com/moritzbrantner/coding-tooling">Source on GitHub</a>
     </footer>
     <script type="module" src="./app.js"></script>
   </body>

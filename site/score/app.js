@@ -1,3 +1,4 @@
+import { plural, shortDate } from "../plain-language.js";
 import {
   changeDrivers,
   chartSegments,
@@ -10,38 +11,33 @@ import {
   verificationEvidence,
 } from "./model.js";
 
+const REPOSITORY_URL = "https://github.com/moritzbrantner/coding-tooling";
 const HISTORY_URL =
   "https://raw.githubusercontent.com/moritzbrantner/coding-tooling/score-history/history.json";
+const CHART_COMMITS = 60;
+const CHART_HEIGHT = 240;
+const CHART_PADDING = 34;
 
-const status = document.querySelector("#status");
-const latest = document.querySelector("#latest-score");
-const latestRating = document.querySelector("#latest-rating");
-const delta = document.querySelector("#score-delta");
-const deltaLabel = document.querySelector("#score-delta-label");
-const structural = document.querySelector("#structural-score");
-const verification = document.querySelector("#verification-score");
-const definition = document.querySelector("#definition-fingerprint");
-const scoreProfile = document.querySelector("#score-profile");
-const chart = document.querySelector("#score-chart");
-const categories = document.querySelector("#categories");
-const changeList = document.querySelector("#change-drivers");
-const auditBody = document.querySelector("#audit-body");
-const historyBody = document.querySelector("#history-body");
-const latestCommit = document.querySelector("#latest-commit");
+const byId = (id) => document.querySelector(`#${id}`);
+const status = byId("status");
+const chart = byId("score-chart");
 
 function scoreText(value) {
-  return value === null ? "—" : String(value);
+  return value === null || value === undefined ? "—" : String(value);
 }
 
-function ratingText(value) {
-  return String(value ?? "unavailable").replaceAll("-", " ");
+function words(value) {
+  return String(value ?? "not known").replaceAll("-", " ");
 }
 
 function signed(value) {
-  if (value === null || value === 0) {
-    return value === 0 ? "±0" : "—";
+  if (value === null || value === undefined) {
+    return "—";
   }
-  return `${value > 0 ? "+" : ""}${value}`;
+  if (value === 0) {
+    return "No change";
+  }
+  return `${value > 0 ? "+" : "−"}${Math.abs(value)}`;
 }
 
 function escapeHtml(value) {
@@ -53,22 +49,45 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function conclusion(entries, entry) {
+  const recent = entries.slice(-CHART_COMMITS).filter((item) => item.score !== null);
+  const current =
+    entry.score === null
+      ? "The latest commit could not be scored."
+      : `The latest commit scores ${entry.score} of 100.`;
+  if (recent.length < 2) {
+    return current;
+  }
+  const lowest = recent.reduce((low, item) => (item.score < low.score ? item : low));
+  const highest = Math.max(...recent.map((item) => item.score));
+  const range =
+    lowest.score === highest
+      ? `All of the last ${recent.length} scores are ${highest}.`
+      : `The lowest of the last ${recent.length} scores is ${lowest.score}, on ${shortDate(lowest.timestamp)}.`;
+  return `${current} ${range}`;
+}
+
 function renderChart(entries) {
-  const recent = entries.slice(-60);
-  const segments = chartSegments(recent);
+  const width = Math.max(280, Math.round(chart.clientWidth));
+  chart.setAttribute("viewBox", `0 0 ${width} ${CHART_HEIGHT}`);
+  const recent = entries.slice(-CHART_COMMITS);
+  const segments = chartSegments(recent, width, CHART_HEIGHT, CHART_PADDING);
   const points = segments.flat();
   if (points.length === 0) {
-    chart.innerHTML = '<text x="360" y="120" text-anchor="middle">No scored commits yet</text>';
+    chart.innerHTML = `<text x="${width / 2}" y="120" text-anchor="middle">No scored commits yet</text>`;
     return;
   }
 
+  const right = width - CHART_PADDING;
+  const bottom = CHART_HEIGHT - CHART_PADDING;
   const guideLines = [0, 25, 50, 75, 100]
     .map((score) => {
-      const y = 24 + ((100 - score) / 100) * 192;
-      return `<g class="guide"><line x1="24" y1="${y}" x2="696" y2="${y}"/><text x="2" y="${y + 4}">${score}</text></g>`;
+      const y = CHART_PADDING + ((100 - score) / 100) * (bottom - CHART_PADDING);
+      return `<line x1="${CHART_PADDING}" y1="${y}" x2="${right}" y2="${y}"/><text x="${CHART_PADDING - 10}" y="${y + 4}" text-anchor="end">${score}</text>`;
     })
     .join("");
-  const polylines = segments
+  const dates = `<text x="${CHART_PADDING}" y="${CHART_HEIGHT - 8}">${shortDate(points[0].timestamp)}</text><text x="${right}" y="${CHART_HEIGHT - 8}" text-anchor="end">${shortDate(points.at(-1).timestamp)}</text>`;
+  const lines = segments
     .filter((segment) => segment.length > 1)
     .map(
       (segment) =>
@@ -77,29 +96,29 @@ function renderChart(entries) {
     .join("");
   const dots = points
     .map((point) => {
-      const label = `${shortCommit(point.commit)} · ${point.score}/100 · ${verificationEvidence(point)} · ${point.scoreProfileVersion ?? "legacy profile"} · definition ${shortFingerprint(point.definitionFingerprint)}`;
-      return `<circle cx="${point.x}" cy="${point.y}" r="4"><title>${escapeHtml(label)}</title></circle>`;
+      const label = `${shortDate(point.timestamp)}, commit ${shortCommit(point.commit)}: ${point.score} of 100. Checks: ${verificationEvidence(point)}`;
+      return `<circle cx="${point.x}" cy="${point.y}" r="${width < 500 ? 2.5 : 4}"><title>${escapeHtml(label)}</title></circle>`;
     })
     .join("");
-  chart.innerHTML = `${guideLines}${polylines}${dots}`;
+  chart.innerHTML = `<g class="guide">${guideLines}${dates}</g>${lines}${dots}`;
 }
 
 function renderCategories(entry) {
   const values = Object.entries(entry.categories ?? {}).toSorted(([left], [right]) =>
     left.localeCompare(right),
   );
-  categories.innerHTML = values.length
+  byId("categories").innerHTML = values.length
     ? values
         .map(
           ([name, score]) => `
             <div class="category-row">
-              <span>${escapeHtml(name.replaceAll("-", " "))}</span>
+              <span>${escapeHtml(words(name))}</span>
               <strong>${scoreText(score)}</strong>
               <div class="meter"><span style="width:${score ?? 0}%"></span></div>
             </div>`,
         )
         .join("")
-    : '<p class="muted">No category scores available.</p>';
+    : '<p class="empty">The latest commit has no scores by area.</p>';
 }
 
 function driverDetail(driver) {
@@ -108,117 +127,129 @@ function driverDetail(driver) {
   }
   const details = [];
   if (driver.failedSubjectsDelta) {
-    details.push(`${signed(driver.failedSubjectsDelta)} failed subjects`);
+    details.push(`${signed(driver.failedSubjectsDelta)} failed places`);
   }
   if (driver.activeFindingsDelta) {
-    details.push(`${signed(driver.activeFindingsDelta)} active findings`);
+    details.push(`${signed(driver.activeFindingsDelta)} open problems`);
   }
   return details.length ? `<small>${escapeHtml(details.join(" · "))}</small>` : "";
 }
 
 function renderChanges(entry) {
   const drivers = changeDrivers(entry);
-  if (drivers.length === 0) {
-    changeList.innerHTML = '<p class="muted">No score-affecting evidence changed.</p>';
-    return;
-  }
-  changeList.innerHTML = drivers
-    .map(
-      (driver) => `
+  byId("change-drivers").innerHTML = drivers.length
+    ? drivers
+        .map(
+          (driver) => `
         <div class="change-row">
           <div>
             <strong>${escapeHtml(driver.label)}</strong>
             ${driverDetail(driver)}
           </div>
-          <span>${signed(driver.delta)}</span>
+          ${driver.delta === null ? "" : `<span>${signed(driver.delta)}</span>`}
         </div>`,
-    )
-    .join("");
+        )
+        .join("")
+    : '<p class="empty">Nothing that affects the score.</p>';
 }
 
 function renderAudits(entry) {
-  auditBody.innerHTML = (entry.audits ?? [])
+  const audits = entry.audits ?? [];
+  const scored = audits.filter((audit) => Number.isFinite(audit.score));
+  const failing = scored.filter((audit) => audit.score < 100).length;
+  byId("audit-summary").textContent = audits.length
+    ? `${scored.length} of ${plural(audits.length, "rule")} found something to check in the latest commit. ${failing ? `${failing} of them did not fully pass.` : "All of them passed."}`
+    : "The latest commit has no rule results.";
+  byId("audit-body").innerHTML = audits
+    .toSorted((left, right) => Number(right.score !== null) - Number(left.score !== null))
     .map(
       (audit) => `
         <tr>
-          <td>${escapeHtml(audit.id)}</td>
-          <td>${escapeHtml(String(audit.category).replaceAll("-", " "))}</td>
-          <td>${scoreText(audit.score)}</td>
-          <td>${scoreText(audit.subjects)}</td>
-          <td>${scoreText(audit.failedSubjects)}</td>
-          <td>${audit.activeFindings ?? 0}</td>
-          <td>${escapeHtml(ratingText(audit.coverageStatus))}</td>
+          <th scope="row">${escapeHtml(audit.description ?? words(audit.id))}<br /><code>${escapeHtml(audit.id)}</code></th>
+          <td data-label="Area">${escapeHtml(words(audit.category))}</td>
+          <td data-label="Score">${audit.coverageStatus === "not-applicable" ? "Does not apply" : scoreText(audit.score)}</td>
+          <td data-label="Places looked at">${scoreText(audit.subjects)}</td>
+          <td data-label="Failed">${scoreText(audit.failedSubjects)}</td>
+          <td data-label="Open problems">${audit.activeFindings ?? 0}</td>
         </tr>`,
     )
     .join("");
 }
 
+function checksText(entry) {
+  return verificationEvidence(entry).replace(/^passed · /, "");
+}
+
 function renderTable(entries) {
-  historyBody.innerHTML = entries
+  byId("history-body").innerHTML = entries
     .slice(-20)
     .toReversed()
     .map((entry) => {
-      const evidence = verificationEvidence(entry);
       const diagnostics = diagnosticText(entry);
       return `
         <tr>
-          <td><a href="https://github.com/moritzbrantner/coding-tooling/commit/${entry.commit}">${shortCommit(entry.commit)}</a></td>
-          <td>${new Date(entry.timestamp).toLocaleString()}</td>
-          <td><strong>${scoreText(entry.score)}</strong></td>
-          <td>${entry.change?.comparable ? signed(entry.change.scoreDelta) : "—"}</td>
-          <td><code>${escapeHtml(entry.scoreProfileVersion ?? "legacy")}</code></td>
-          <td><code>${shortFingerprint(entry.definitionFingerprint)}</code></td>
-          <td>${escapeHtml(evidence)}${diagnostics ? `<br><small>${escapeHtml(diagnostics)}</small>` : ""}</td>
-          <td>${escapeHtml(ratingText(entry.rating))}</td>
+          <th scope="row"><a href="${REPOSITORY_URL}/commit/${encodeURIComponent(entry.commit)}">${escapeHtml(shortCommit(entry.commit))}</a></th>
+          <td data-label="Date">${shortDate(entry.timestamp)}</td>
+          <td data-label="Score"><strong>${scoreText(entry.score)}</strong></td>
+          <td data-label="Change">${entry.change?.comparable ? signed(entry.change.scoreDelta) : "Not comparable"}</td>
+          <td data-label="Checks">${escapeHtml(checksText(entry))}${diagnostics ? `<br /><small>${escapeHtml(diagnostics)}</small>` : ""}</td>
+          <td data-label="Rules version"><code>${escapeHtml(shortFingerprint(entry.definitionFingerprint))}</code></td>
         </tr>`;
     })
     .join("");
+}
+
+function renderLatest(history, entry) {
+  byId("conclusion").textContent = conclusion(history.entries, entry);
+  byId("latest-score").textContent = scoreText(entry.score);
+  byId("latest-rating").textContent =
+    entry.completeness === "complete"
+      ? `Rated ${words(entry.rating)}.`
+      : `Rated ${words(entry.rating)}. Some rules could not be judged.`;
+  const change = scoreDelta(history.entries);
+  byId("score-delta").textContent = change === 0 ? "0" : signed(change);
+  byId("score-delta-label").textContent = entry.change?.comparable
+    ? "Change from the commit before"
+    : "Cannot be compared with the commit before";
+  byId("structural-score").textContent = scoreText(entry.structuralScore);
+  byId("verification-score").textContent = scoreText(entry.verificationScore);
+  byId("definition-fingerprint").textContent = shortFingerprint(entry.definitionFingerprint);
+  byId("definition-fingerprint").title = entry.definitionFingerprint ?? "";
+  byId("score-profile").textContent = entry.scoreProfileVersion ?? "not known";
+  const commit = byId("latest-commit");
+  commit.textContent = shortCommit(entry.commit);
+  commit.href = `${REPOSITORY_URL}/commit/${entry.commit}`;
 }
 
 async function load() {
   try {
     const response = await fetch(`${HISTORY_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!response.ok) {
-      throw new Error(`history request failed with ${response.status}`);
+      throw new Error(`GitHub answered with status ${response.status}`);
     }
     const history = normalizeHistory(await response.json());
     const entry = latestEntry(history);
     if (!entry) {
-      status.textContent =
-        "The history branch exists, but no score snapshot has been published yet.";
+      status.textContent = "No commit has been scored yet.";
       return;
     }
-
-    latest.textContent = scoreText(entry.score);
-    latestRating.textContent = `${ratingText(entry.rating)} · ${entry.completeness} · verification ${verificationEvidence(entry)}`;
-    delta.textContent = signed(scoreDelta(history.entries));
-    deltaLabel.textContent = entry.change?.comparable
-      ? "Change from comparable prior commit"
-      : "Comparison boundary";
-    structural.textContent = scoreText(entry.structuralScore);
-    verification.textContent = scoreText(entry.verificationScore);
-    definition.textContent = shortFingerprint(entry.definitionFingerprint);
-    definition.title = entry.definitionFingerprint ?? "Definition fingerprint unavailable";
-    scoreProfile.textContent = entry.scoreProfileVersion ?? "legacy / unknown";
-    latestCommit.textContent = shortCommit(entry.commit);
-    latestCommit.href = `https://github.com/moritzbrantner/coding-tooling/commit/${entry.commit}`;
+    renderLatest(history, entry);
     renderChart(history.entries);
+    window.addEventListener("resize", () => renderChart(history.entries));
     renderCategories(entry);
     renderChanges(entry);
     renderAudits(entry);
     renderTable(history.entries);
 
-    const retained = `${history.entries.length} commit snapshot${history.entries.length === 1 ? "" : "s"} retained across ${Object.keys(history.definitions).length} exact score definition${Object.keys(history.definitions).length === 1 ? "" : "s"}.`;
-    if (entry.score === null) {
-      const detail = diagnosticText(entry) || verificationEvidence(entry);
-      status.textContent = `${retained} The latest commit could not be scored: ${detail}`;
-    } else if (!entry.change?.comparable) {
-      status.textContent = `${retained} The latest commit is a comparison boundary; its numeric delta is intentionally withheld.`;
-    } else {
-      status.textContent = retained;
-    }
+    const counted = `${plural(history.entries.length, "scored commit")}, the latest from ${shortDate(entry.timestamp)}.`;
+    status.textContent =
+      entry.score === null
+        ? `${counted} Why there is no score: ${diagnosticText(entry) || verificationEvidence(entry)}`
+        : counted;
   } catch (error) {
-    status.textContent = `Score history is not available yet: ${error instanceof Error ? error.message : String(error)}`;
+    status.dataset.state = "error";
+    const reason = error instanceof Error ? error.message : String(error);
+    status.textContent = `The scores could not be loaded. Reload the page to try again. (${reason})`;
   }
 }
 

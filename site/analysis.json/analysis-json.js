@@ -1,6 +1,7 @@
 import { analysisErrorMessage, analysisMessage } from "../analysis-message.js";
 import { analysisQueryJson } from "../analysis-query.js";
 import { analysisApiEnvelope, apiErrorEnvelope, envelopeRequested } from "../api-envelope.js";
+import { createGithubTransport } from "../github-transport.js";
 
 const started = Date.now();
 const target = document.querySelector("#analysis");
@@ -15,7 +16,9 @@ try {
   if (!repository) {
     throw new Error("Missing required ?repo=owner/repository query parameter.");
   }
-  const analysis = await analysisQueryJson(repository, analysisParams);
+  const analysis = await analysisQueryJson(repository, analysisParams, {
+    fetchImpl: createGithubTransport().fetch,
+  });
   const result = useEnvelope ? analysisApiEnvelope(analysis, Date.now() - started) : analysis;
   target.textContent = `${JSON.stringify(result, null, 2)}\n`;
   document.title = `${analysis.repository.fullName} · analysis.json`;

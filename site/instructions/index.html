@@ -5,20 +5,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Stable instructions for coding agents using coding-tooling before working on public GitHub repositories."
+      content="How a coding agent checks a public GitHub repository with coding-tooling before it starts to edit."
     />
     <title>coding-tooling · agent instructions</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../styles.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="coding-tooling · agent instructions" />
+    <meta
+      property="og:description"
+      content="How a coding agent checks a public GitHub repository with coding-tooling before it starts to edit."
+    />
+    <meta
+      property="og:url"
+      content="https://moritzbrantner.github.io/coding-tooling/instructions/"
+    />
+    <meta
+      property="og:image"
+      content="https://moritzbrantner.github.io/coding-tooling/preview.png"
+    />
+    <meta property="og:image:alt" content="coding-tooling: check a GitHub repository" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header>
-      <a href="../">coding-tooling</a>
-      <span><a href="../agent-tool.json">agent-tool.json</a> · agent instructions / v1</span>
+      <a class="brand" href="../">coding-tooling</a>
+      <nav aria-label="Pages">
+        <a href="../">Check a repository</a>
+        <a href="../landscape.html">Landscape</a>
+        <a href="../score/">Score history</a>
+        <a href="../dependency-resolution.html">Dependency report</a>
+        <a href="../instructions/" aria-current="page">For agents</a>
+      </nav>
+      <nav aria-label="Project">
+        <a href="https://github.com/moritzbrantner/coding-tooling#global-install">Install</a>
+        <a href="https://github.com/moritzbrantner/coding-tooling">GitHub</a>
+      </nav>
     </header>
-    <main>
+    <main id="main">
       <section class="hero">
-        <p class="eyebrow">For coding agents</p>
-        <h1>Inspect first.<br />Then edit.</h1>
+        <h1>Instructions for coding agents</h1>
         <p class="lede">
           Use coding-tooling as a deterministic structural preflight before changing a public GitHub
           repository. Pin the repository revision when the task names a branch, tag, pull request
@@ -29,7 +56,6 @@
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Required first step</p>
           <h2>Repository preflight</h2>
         </div>
         <article class="card">
@@ -71,7 +97,6 @@
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Copyable instruction</p>
           <h2>Minimal agent rule</h2>
         </div>
         <pre>
@@ -88,7 +113,6 @@ Do not send caller cookies or caller GitHub authorization through the analysis s
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Agent-oriented views</p>
           <h2>Use the narrowest useful surface</h2>
         </div>
         <div class="stack">
@@ -152,7 +176,6 @@ https://moritzbrantner.github.io/coding-tooling/affected.json/?repo=&lt;owner&gt
 
       <section>
         <div class="section-heading">
-          <p class="eyebrow">Do not</p>
           <h2>Common agent mistakes</h2>
         </div>
         <article class="card">
@@ -169,8 +192,8 @@ https://moritzbrantner.github.io/coding-tooling/affected.json/?repo=&lt;owner&gt
       </section>
     </main>
     <footer>
-      <span>Deterministic preflight before repository work.</span>
-      <span>Local and CI execution remain authoritative.</span>
+      <span>Local and CI checks remain the authority.</span>
+      <a href="https://github.com/moritzbrantner/coding-tooling">Source on GitHub</a>
     </footer>
   </body>
 </html>
