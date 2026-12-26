@@ -83,6 +83,13 @@ Some families require a specific kind. A mismatch reports `applicable-missing` w
 - `react-render-budget` wired through `test:e2e` requires a Playwright spec importing `react-render-budget/playwright`. Render counts are the library's budget assertions, not profiler metrics.
 - `startup` and `frame-stall` refuse every runtime-profiler scenario. runtime-profiler has no Expo/mobile adapter; its process or Chromium evidence describes a harness or browser, never device startup or frame stalls. A repository-owned device collector (for example a declared script with its own tools) remains declarable, and without one these families stay `applicable-missing`.
 
+### Planned Expo/mobile collector
+
+Owner decisions of 2026-11-26 on [#157](https://github.com/moritzbrantner/coding-tooling/issues/157). They set the direction; the collector is **not implemented**, and [runtime-profiler#26](https://github.com/moritzbrantner/runtime-profiler/issues/26) tracks the work.
+
+- **First collector ([Q1 = A](https://github.com/moritzbrantner/coding-tooling/issues/157#issuecomment-7202411763)):** Android ADB/Flashlight-style device measurements for Expo/mobile startup and frame stalls. Acceptance checks stay distinct from measured performance evidence. Unavailable device measurements are never shown as passing, and shared CI or emulator timing is not assumed to be controlled physical-device evidence.
+- **Ownership ([Q2 = A](https://github.com/moritzbrantner/coding-tooling/issues/157#issuecomment-7202653731)):** the collector is an adapter in runtime-profiler. coding-tooling discovers and invokes the declared startup and frame-stall scenarios through its existing capability mechanism. mobile-analysis stays responsible for acceptance flows and does not duplicate the measurement logic.
+
 ## Reproducibility boundary
 
 These are deterministic lookup commands: no benchmark, profiler, source rewrite, baseline update or generated scaffold runs. Collection remains with runtime-profiler/native tools and policy/verdicts with the repository/evaluator. Missing prerequisites remain observable instead of falling back to wall-clock timing or fabricated benchmarks. The audit publishes no performance score and does not prove architecture or behavioral correctness.
