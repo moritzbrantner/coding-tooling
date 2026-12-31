@@ -3,9 +3,9 @@
   "kind": "coding-tooling-test-coverage-detail",
   "repository": {
     "fullName": "moritzbrantner/coding-tooling",
-    "revision": "cb98cc0d264bfc1f6b61804a830c242021df8c69"
+    "revision": "7819f2f0ca88d233fb0363a45a70de7a7c3efbf3"
   },
-  "generatedAt": "2026-12-26T21:08:04.000Z",
+  "generatedAt": "2026-12-31T16:16:59.000Z",
   "producer": {
     "id": "coding-tooling",
     "protocolVersion": 1
@@ -123254,7 +123254,7 @@
         },
         {
           "line": 39,
-          "hits": 1583,
+          "hits": 1584,
           "covered": true
         },
         {
@@ -131498,17 +131498,17 @@
         },
         {
           "line": 85,
-          "hits": 67261,
+          "hits": 67265,
           "covered": true
         },
         {
           "line": 86,
-          "hits": 67261,
+          "hits": 67265,
           "covered": true
         },
         {
           "line": 87,
-          "hits": 67253,
+          "hits": 67257,
           "covered": true
         },
         {
@@ -131533,27 +131533,27 @@
         },
         {
           "line": 108,
-          "hits": 113376,
+          "hits": 113411,
           "covered": true
         },
         {
           "line": 109,
-          "hits": 113376,
+          "hits": 113411,
           "covered": true
         },
         {
           "line": 110,
-          "hits": 226752,
+          "hits": 226822,
           "covered": true
         },
         {
           "line": 111,
-          "hits": 226736,
+          "hits": 226806,
           "covered": true
         },
         {
           "line": 112,
-          "hits": 113376,
+          "hits": 113411,
           "covered": true
         },
         {
@@ -131598,7 +131598,7 @@
         },
         {
           "line": 122,
-          "hits": 113358,
+          "hits": 113393,
           "covered": true
         },
         {
@@ -131608,7 +131608,7 @@
         },
         {
           "line": 125,
-          "hits": 113353,
+          "hits": 113388,
           "covered": true
         },
         {
@@ -131633,17 +131633,17 @@
         },
         {
           "line": 132,
-          "hits": 67246,
+          "hits": 67250,
           "covered": true
         },
         {
           "line": 133,
-          "hits": 201736,
+          "hits": 201748,
           "covered": true
         },
         {
           "line": 134,
-          "hits": 67244,
+          "hits": 67248,
           "covered": true
         },
         {
@@ -140998,22 +140998,22 @@
         },
         {
           "line": 25,
-          "hits": 3235604,
+          "hits": 3238302,
           "covered": true
         },
         {
           "line": 26,
-          "hits": 3235120,
+          "hits": 3237818,
           "covered": true
         },
         {
           "line": 27,
-          "hits": 3235120,
+          "hits": 3237818,
           "covered": true
         },
         {
           "line": 29,
-          "hits": 3235120,
+          "hits": 3237818,
           "covered": true
         },
         {
@@ -141048,7 +141048,7 @@
         },
         {
           "line": 39,
-          "hits": 3163384,
+          "hits": 3166082,
           "covered": true
         },
         {
@@ -141088,97 +141088,97 @@
         },
         {
           "line": 50,
-          "hits": 3123442,
+          "hits": 3126140,
           "covered": true
         },
         {
           "line": 51,
-          "hits": 988072,
+          "hits": 990360,
           "covered": true
         },
         {
           "line": 52,
-          "hits": 4582,
+          "hits": 4626,
           "covered": true
         },
         {
           "line": 53,
-          "hits": 4582,
+          "hits": 4626,
           "covered": true
         },
         {
           "line": 54,
-          "hits": 4582,
+          "hits": 4626,
           "covered": true
         },
         {
           "line": 56,
-          "hits": 983490,
+          "hits": 985734,
           "covered": true
         },
         {
           "line": 57,
-          "hits": 983490,
+          "hits": 985734,
           "covered": true
         },
         {
           "line": 58,
-          "hits": 4902,
+          "hits": 4930,
           "covered": true
         },
         {
           "line": 59,
-          "hits": 4902,
+          "hits": 4930,
           "covered": true
         },
         {
           "line": 61,
-          "hits": 978588,
+          "hits": 980804,
           "covered": true
         },
         {
           "line": 62,
-          "hits": 4902,
+          "hits": 4930,
           "covered": true
         },
         {
           "line": 63,
-          "hits": 4902,
+          "hits": 4930,
           "covered": true
         },
         {
           "line": 65,
-          "hits": 973686,
+          "hits": 975874,
           "covered": true
         },
         {
           "line": 66,
-          "hits": 973686,
+          "hits": 975874,
           "covered": true
         },
         {
           "line": 67,
-          "hits": 972992,
+          "hits": 975180,
           "covered": true
         },
         {
           "line": 68,
-          "hits": 930796,
+          "hits": 932966,
           "covered": true
         },
         {
           "line": 70,
-          "hits": 44354,
+          "hits": 44382,
           "covered": true
         },
         {
           "line": 72,
-          "hits": 973686,
+          "hits": 975874,
           "covered": true
         },
         {
           "line": 75,
-          "hits": 2135370,
+          "hits": 2135780,
           "covered": true
         },
         {
@@ -141203,7 +141203,7 @@
         },
         {
           "line": 81,
-          "hits": 2134434,
+          "hits": 2134844,
           "covered": true
         },
         {
@@ -141228,7 +141228,7 @@
         },
         {
           "line": 87,
-          "hits": 2134368,
+          "hits": 2134778,
           "covered": true
         },
         {
@@ -141248,47 +141248,47 @@
         },
         {
           "line": 92,
-          "hits": 2133674,
+          "hits": 2134084,
           "covered": true
         },
         {
           "line": 93,
-          "hits": 42196,
+          "hits": 42214,
           "covered": true
         },
         {
           "line": 94,
-          "hits": 42196,
+          "hits": 42214,
           "covered": true
         },
         {
           "line": 95,
-          "hits": 42196,
+          "hits": 42214,
           "covered": true
         },
         {
           "line": 97,
-          "hits": 2091478,
+          "hits": 2091870,
           "covered": true
         },
         {
           "line": 98,
-          "hits": 1464,
+          "hits": 1474,
           "covered": true
         },
         {
           "line": 99,
-          "hits": 1464,
+          "hits": 1474,
           "covered": true
         },
         {
           "line": 100,
-          "hits": 1464,
+          "hits": 1474,
           "covered": true
         },
         {
           "line": 103,
-          "hits": 2090014,
+          "hits": 2090396,
           "covered": true
         },
         {
@@ -141313,17 +141313,17 @@
         },
         {
           "line": 112,
-          "hits": 91830,
+          "hits": 91892,
           "covered": true
         },
         {
           "line": 113,
-          "hits": 91830,
+          "hits": 91892,
           "covered": true
         },
         {
           "line": 114,
-          "hits": 91830,
+          "hits": 91892,
           "covered": true
         },
         {
@@ -141338,12 +141338,12 @@
         },
         {
           "line": 118,
-          "hits": 91826,
+          "hits": 91888,
           "covered": true
         },
         {
           "line": 119,
-          "hits": 91826,
+          "hits": 91888,
           "covered": true
         },
         {
@@ -141358,12 +141358,12 @@
         },
         {
           "line": 123,
-          "hits": 91822,
+          "hits": 91884,
           "covered": true
         },
         {
           "line": 124,
-          "hits": 91822,
+          "hits": 91884,
           "covered": true
         },
         {
@@ -146275,253 +146275,243 @@
           "covered": true
         },
         {
-          "line": 16,
-          "hits": 10,
-          "covered": true
-        },
-        {
-          "line": 17,
-          "hits": 10,
-          "covered": true
-        },
-        {
           "line": 18,
-          "hits": 10,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 19,
-          "hits": 10,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 20,
-          "hits": 10,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 21,
-          "hits": 11,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 22,
-          "hits": 10,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 23,
-          "hits": 10,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 24,
-          "hits": 10,
+          "hits": 29,
+          "covered": true
+        },
+        {
+          "line": 25,
+          "hits": 49,
+          "covered": true
+        },
+        {
+          "line": 26,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 27,
-          "hits": 7,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 28,
-          "hits": 7,
+          "hits": 29,
           "covered": true
         },
         {
-          "line": 29,
-          "hits": 7,
+          "line": 31,
+          "hits": 14,
           "covered": true
-        },
-        {
-          "line": 30,
-          "hits": 0,
-          "covered": false
         },
         {
           "line": 32,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 33,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 34,
-          "hits": 7,
-          "covered": true
-        },
-        {
-          "line": 35,
-          "hits": 7,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 36,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 37,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 38,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 39,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 40,
-          "hits": 7,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 41,
-          "hits": 26,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 42,
-          "hits": 26,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 43,
-          "hits": 26,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 44,
-          "hits": 26,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 45,
-          "hits": 26,
+          "hits": 59,
           "covered": true
         },
         {
           "line": 46,
-          "hits": 26,
+          "hits": 59,
           "covered": true
         },
         {
           "line": 47,
-          "hits": 15,
+          "hits": 59,
+          "covered": true
+        },
+        {
+          "line": 48,
+          "hits": 59,
           "covered": true
         },
         {
           "line": 49,
-          "hits": 11,
+          "hits": 59,
           "covered": true
         },
         {
           "line": 50,
-          "hits": 11,
+          "hits": 59,
           "covered": true
         },
         {
           "line": 51,
-          "hits": 11,
-          "covered": true
-        },
-        {
-          "line": 52,
-          "hits": 6,
+          "hits": 29,
           "covered": true
         },
         {
           "line": 53,
-          "hits": 5,
+          "hits": 30,
           "covered": true
         },
         {
           "line": 54,
-          "hits": 2,
+          "hits": 30,
           "covered": true
         },
         {
           "line": 55,
-          "hits": 3,
+          "hits": 30,
           "covered": true
         },
         {
           "line": 56,
-          "hits": 2,
+          "hits": 13,
           "covered": true
         },
         {
           "line": 57,
-          "hits": 1,
+          "hits": 17,
           "covered": true
         },
         {
           "line": 58,
-          "hits": 1,
+          "hits": 9,
+          "covered": true
+        },
+        {
+          "line": 59,
+          "hits": 8,
+          "covered": true
+        },
+        {
+          "line": 60,
+          "hits": 7,
           "covered": true
         },
         {
           "line": 61,
-          "hits": 7,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 62,
-          "hits": 7,
-          "covered": true
-        },
-        {
-          "line": 63,
-          "hits": 7,
-          "covered": true
-        },
-        {
-          "line": 64,
-          "hits": 7,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 65,
-          "hits": 7,
+          "hits": 14,
+          "covered": true
+        },
+        {
+          "line": 66,
+          "hits": 14,
+          "covered": true
+        },
+        {
+          "line": 67,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 68,
-          "hits": 21,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 69,
-          "hits": 21,
-          "covered": true
-        },
-        {
-          "line": 70,
-          "hits": 21,
-          "covered": true
-        },
-        {
-          "line": 71,
-          "hits": 127,
+          "hits": 14,
           "covered": true
         },
         {
           "line": 72,
-          "hits": 127,
+          "hits": 21,
           "covered": true
         },
         {
           "line": 73,
-          "hits": 127,
+          "hits": 21,
           "covered": true
         },
         {
@@ -146531,33 +146521,33 @@
         },
         {
           "line": 75,
-          "hits": 0,
-          "covered": false
+          "hits": 127,
+          "covered": true
         },
         {
           "line": 76,
+          "hits": 127,
+          "covered": true
+        },
+        {
+          "line": 77,
+          "hits": 127,
+          "covered": true
+        },
+        {
+          "line": 78,
+          "hits": 21,
+          "covered": true
+        },
+        {
+          "line": 79,
           "hits": 0,
           "covered": false
         },
         {
           "line": 80,
-          "hits": 19,
-          "covered": true
-        },
-        {
-          "line": 81,
-          "hits": 19,
-          "covered": true
-        },
-        {
-          "line": 82,
-          "hits": 19,
-          "covered": true
-        },
-        {
-          "line": 83,
-          "hits": 19,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 84,
@@ -146566,43 +146556,43 @@
         },
         {
           "line": 85,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 86,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 87,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 88,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 89,
-          "hits": 0,
-          "covered": false
+          "hits": 118,
+          "covered": true
         },
         {
           "line": 90,
-          "hits": 0,
-          "covered": false
+          "hits": 118,
+          "covered": true
         },
         {
           "line": 91,
-          "hits": 0,
-          "covered": false
+          "hits": 118,
+          "covered": true
         },
         {
           "line": 92,
-          "hits": 0,
-          "covered": false
+          "hits": 118,
+          "covered": true
         },
         {
           "line": 93,
@@ -146635,83 +146625,83 @@
           "covered": false
         },
         {
+          "line": 99,
+          "hits": 0,
+          "covered": false
+        },
+        {
           "line": 100,
-          "hits": 118,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 101,
-          "hits": 118,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 102,
-          "hits": 118,
-          "covered": true
-        },
-        {
-          "line": 103,
-          "hits": 118,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 104,
-          "hits": 3,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 105,
-          "hits": 3,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 106,
-          "hits": 0,
-          "covered": false
-        },
-        {
-          "line": 107,
-          "hits": 0,
-          "covered": false
-        },
-        {
-          "line": 110,
           "hits": 118,
           "covered": true
         },
         {
+          "line": 107,
+          "hits": 118,
+          "covered": true
+        },
+        {
+          "line": 108,
+          "hits": 3,
+          "covered": true
+        },
+        {
+          "line": 109,
+          "hits": 3,
+          "covered": true
+        },
+        {
+          "line": 110,
+          "hits": 0,
+          "covered": false
+        },
+        {
           "line": 111,
-          "hits": 2,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
-          "line": 112,
-          "hits": 2,
-          "covered": true
-        },
-        {
-          "line": 113,
-          "hits": 2,
+          "line": 114,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 115,
-          "hits": 118,
+          "hits": 2,
           "covered": true
         },
         {
           "line": 116,
-          "hits": 118,
+          "hits": 2,
           "covered": true
         },
         {
           "line": 117,
-          "hits": 118,
-          "covered": true
-        },
-        {
-          "line": 118,
-          "hits": 118,
+          "hits": 2,
           "covered": true
         },
         {
@@ -146731,17 +146721,22 @@
         },
         {
           "line": 122,
-          "hits": 19,
+          "hits": 118,
+          "covered": true
+        },
+        {
+          "line": 123,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 124,
-          "hits": 19,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 125,
-          "hits": 19,
+          "hits": 118,
           "covered": true
         },
         {
@@ -146750,13 +146745,8 @@
           "covered": true
         },
         {
-          "line": 127,
-          "hits": 1,
-          "covered": true
-        },
-        {
           "line": 128,
-          "hits": 1,
+          "hits": 19,
           "covered": true
         },
         {
@@ -146770,8 +146760,13 @@
           "covered": true
         },
         {
+          "line": 131,
+          "hits": 1,
+          "covered": true
+        },
+        {
           "line": 132,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
@@ -146781,11 +146776,6 @@
         },
         {
           "line": 134,
-          "hits": 19,
-          "covered": true
-        },
-        {
-          "line": 135,
           "hits": 19,
           "covered": true
         },
@@ -146801,32 +146791,32 @@
         },
         {
           "line": 138,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 139,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 140,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 141,
-          "hits": 1,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 142,
-          "hits": 1,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 143,
-          "hits": 1,
+          "hits": 118,
           "covered": true
         },
         {
@@ -146836,17 +146826,17 @@
         },
         {
           "line": 145,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 146,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 147,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
@@ -146856,27 +146846,27 @@
         },
         {
           "line": 149,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 150,
-          "hits": 118,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 151,
-          "hits": 1,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 152,
-          "hits": 1,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 153,
-          "hits": 1,
+          "hits": 118,
           "covered": true
         },
         {
@@ -146886,28 +146876,28 @@
         },
         {
           "line": 155,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 156,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 157,
-          "hits": 0,
-          "covered": false
+          "hits": 1,
+          "covered": true
         },
         {
           "line": 158,
-          "hits": 0,
-          "covered": false
+          "hits": 118,
+          "covered": true
         },
         {
           "line": 159,
-          "hits": 0,
-          "covered": false
+          "hits": 19,
+          "covered": true
         },
         {
           "line": 160,
@@ -146916,18 +146906,18 @@
         },
         {
           "line": 161,
-          "hits": 19,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 162,
-          "hits": 118,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 163,
-          "hits": 115,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 164,
@@ -146941,48 +146931,48 @@
         },
         {
           "line": 166,
-          "hits": 19,
+          "hits": 118,
           "covered": true
         },
         {
           "line": 167,
-          "hits": 0,
-          "covered": false
+          "hits": 115,
+          "covered": true
         },
         {
           "line": 168,
-          "hits": 0,
-          "covered": false
+          "hits": 19,
+          "covered": true
         },
         {
           "line": 169,
+          "hits": 19,
+          "covered": true
+        },
+        {
+          "line": 170,
+          "hits": 19,
+          "covered": true
+        },
+        {
+          "line": 171,
           "hits": 0,
           "covered": false
         },
         {
-          "line": 170,
+          "line": 172,
           "hits": 0,
           "covered": false
         },
         {
           "line": 173,
-          "hits": 19,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 174,
-          "hits": 19,
-          "covered": true
-        },
-        {
-          "line": 175,
-          "hits": 19,
-          "covered": true
-        },
-        {
-          "line": 176,
-          "hits": 19,
-          "covered": true
+          "hits": 0,
+          "covered": false
         },
         {
           "line": 177,
@@ -147036,17 +147026,17 @@
         },
         {
           "line": 187,
-          "hits": 1,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 188,
-          "hits": 1,
+          "hits": 19,
           "covered": true
         },
         {
           "line": 189,
-          "hits": 1,
+          "hits": 19,
           "covered": true
         },
         {
@@ -147056,17 +147046,17 @@
         },
         {
           "line": 191,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 192,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
           "line": 193,
-          "hits": 19,
+          "hits": 1,
           "covered": true
         },
         {
@@ -147121,6 +147111,26 @@
         },
         {
           "line": 204,
+          "hits": 19,
+          "covered": true
+        },
+        {
+          "line": 205,
+          "hits": 19,
+          "covered": true
+        },
+        {
+          "line": 206,
+          "hits": 19,
+          "covered": true
+        },
+        {
+          "line": 207,
+          "hits": 19,
+          "covered": true
+        },
+        {
+          "line": 208,
           "hits": 19,
           "covered": true
         }
