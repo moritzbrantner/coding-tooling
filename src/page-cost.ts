@@ -95,9 +95,14 @@ export function probe(): void {
     STRIP = 5,
     FAN = 6;
   const drew = (mode: number, elements: number, copies: number) => {
-    const each =
-      mode === TRIANGLES ? elements / 3 : mode === STRIP || mode === FAN ? elements - 2 : 0;
-    const drawn = (counts.drawn[elements] ??= [0, 0, 0]);
+    let each = 0;
+    if (mode === TRIANGLES) {
+      each = elements / 3;
+    } else if (mode === STRIP || mode === FAN) {
+      each = elements - 2;
+    }
+    counts.drawn[elements] ??= [0, 0, 0];
+    const drawn = counts.drawn[elements];
     drawn[0] += Math.max(0, each) * copies;
     drawn[1] += 1;
     drawn[2] += copies;
