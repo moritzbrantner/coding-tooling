@@ -34,7 +34,8 @@
     "analysis:worker:bundle": "wrangler deploy --dry-run --outdir .artifacts/analysis-worker"
   },
   "dependencies": {
-    "markdown-it": "15.1.0"
+    "markdown-it": "15.1.0",
+    "playwright-core": "1.66.1"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",

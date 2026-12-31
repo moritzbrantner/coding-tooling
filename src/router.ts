@@ -18,6 +18,8 @@ import { reconcileFleetSourceDependencies } from "./fleet-source-deps.ts";
 import { formatHotspots, hotspotEvidence } from "./hotspots.ts";
 import type { ResultEnvelope } from "./model.ts";
 import { nextSliceCommand } from "./next-slice.ts";
+import { pageCost } from "./page-cost-run.ts";
+import { formatPageCost, type PageCostData } from "./page-cost.ts";
 import { performanceAcceptance } from "./performance-acceptance.ts";
 import {
   formatPerformanceApplicability,
@@ -95,6 +97,7 @@ function usage(): number {
   coding-tooling ci durations [--repo owner/name] [--workflow <name>] [--runs <n>] [--branch <name> | --any-branch] [--event <name>] [--json]
   coding-tooling ci reliability [--repo owner/name] [--workflow <name>] [--days <n> | --since <date> [--until <date>]] [--max-runs <n>] [--branch <name>] [--event <name>] [--annotations <path>] [--json]
   coding-tooling performance size [--root <path>] [--baseline <path>] [--report <path>] [--json]
+  coding-tooling performance page <folder | address> [--against <folder | address>] [--query <text>] [--ready <expression>] [--timeout <seconds>] [--json]
   coding-tooling performance applicability [--root <path>] [--json]
   coding-tooling performance work [--root <path>] [--evidence <path>] [--json]
   coding-tooling performance bindings [--root <path>] [--json]
@@ -136,7 +139,27 @@ function validFlags(
   return true;
 }
 
-export function routerMain(argv = process.argv.slice(2)): number {
+/** What a page asks of WebGL 2, for people or as JSON (docs/page-cost.md). */
+async function pageCostCommand(argv: string[], compact: boolean): Promise<number> {
+  const result = await pageCost({
+    page: argv[2]!,
+    against: option(argv, "against"),
+    query: option(argv, "query"),
+    ready: option(argv, "ready"),
+    timeout: Number(option(argv, "timeout") ?? 300),
+  });
+  if (compact) {
+    console.log(JSON.stringify(result));
+  } else if (result.status === "passed") {
+    console.log(formatPageCost(result.data as PageCostData));
+  }
+  for (const { message } of result.diagnostics) {
+    console.error(message);
+  }
+  return exitCode(result.status);
+}
+
+export function routerMain(argv = process.argv.slice(2)): number | Promise<number> {
   const compact = argv.includes("--json");
   const root = resolve(
     option(argv, "root") ??
@@ -446,6 +469,19 @@ export function routerMain(argv = process.argv.slice(2)): number {
     return exitCode(result.status);
   }
 
+  if (argv[0] === "performance" && argv[1] === "page") {
+    const values = new Set(["--against", "--query", "--ready", "--timeout"]);
+    const timed = Number(option(argv, "timeout") ?? 300) > 0;
+    if (
+      !argv[2] ||
+      argv[2].startsWith("--") ||
+      !timed ||
+      !validFlags(argv, 3, values, new Set(), true)
+    ) {
+      return usage();
+    }
+    return pageCostCommand(argv, compact);
+  }
   if (argv[0] === "performance" && argv[1] === "size") {
     if (!validFlags(argv, 2, new Set(["--root", "--baseline", "--report"]), new Set(), true)) {
       return usage();
@@ -548,5 +584,5 @@ export function routerMain(argv = process.argv.slice(2)): number {
 
 const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
 if (import.meta.url === entry) {
-  process.exitCode = routerMain();
+  process.exitCode = await routerMain();
 }
