@@ -9,15 +9,16 @@ coding-tooling performance page web/dist \
   --ready 'JSON.parse(window.game ?? "null")?.preparing === null'
 ```
 
-| Option      |                                                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `--against` | another folder or address to compare with, opened in the same way                                                                        |
-| `--query`   | what comes after the address, for example the scene to look at                                                                           |
-| `--ready`   | an expression that is true in the page once it is ready. Without one, a page is ready when for two seconds no program and no upload came |
-| `--timeout` | how many seconds a page may take, 300 if nothing is said                                                                                 |
-| `--json`    | the whole report, with every model                                                                                                       |
+| Option      |                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--against` | another folder or address to compare with, opened in the same way                                                                     |
+| `--query`   | what comes after the address, for example the scene to look at                                                                        |
+| `--press`   | the name of a button to press on the way to the scene, such as `"New game"`. It may be given several times                            |
+| `--ready`   | an expression that is true in the page once it is ready. Without one, a page is ready when for three seconds it built no program more |
+| `--timeout` | how many seconds a page may take, 300 if nothing is said                                                                              |
+| `--json`    | the whole report, with every model                                                                                                    |
 
-A page's files give the models their names: glTF files, also inside `.tar` and `.tar.gz` archives, where the manifest of an asset-tooling kit is read. A model is recognised by the number of elements it is drawn with, so two models of the same number cannot be told apart; the report then says how many others it could be. What the page makes itself has no name. An address gives no names, because its files are not at hand.
+The files that the page loads give the models their names: glTF files, also inside `.tar` and `.tar.gz` archives, where the manifest of an asset-tooling kit is read. A model is recognised by the number of elements it is drawn with, so two models of the same number cannot be told apart; the report then says how many others it could be. What the page makes itself, or has inside its scripts or its WebAssembly, has no name.
 
 ## What to trust
 

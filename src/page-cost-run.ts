@@ -4,6 +4,7 @@ import { existsSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 
 import {
+  MODEL_FILE,
   type Counts,
   type PageCost,
   type PageCostData,
@@ -19,8 +20,10 @@ export type PageCostOptions = {
   against?: string | undefined;
   /** Appended to the address: `?renderer=webgl2&track=1`. */
   query?: string | undefined;
-  /** An expression that is true in the page once it is ready. Without one, it is ready when for two
-   * seconds no program and no upload came. */
+  /** The buttons to press on the way to the scene, one after the other. */
+  press?: string[] | undefined;
+  /** An expression that is true in the page once it is ready. Without one, it is ready when for three
+   * seconds it built no program more. */
   ready?: string | undefined;
   /** Seconds a page may take to become ready. */
   timeout?: number | undefined;
@@ -37,6 +40,9 @@ export type PageCostResult = {
 const FLAGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const MEASURED_MS = 10_000;
 const MEASURED_FRAMES = 4;
+/** So long after the last program a page counts as ready, and so long it may draw nothing at all. */
+const QUIET_MS = 3000;
+const NOTHING_MS = 20_000;
 
 function serve(folder: string) {
   const root = resolve(folder);
@@ -62,23 +68,41 @@ type Browser = import("playwright-core").Browser;
 async function costOf(
   browser: Browser,
   page: string,
-  { query = "", ready, timeout = 300 }: PageCostOptions,
+  { query = "", press = [], ready, timeout = 300 }: PageCostOptions,
 ): Promise<PageCost> {
   const folder = existsSync(page) && statSync(page).isDirectory() ? page : null;
   const server = folder ? serve(folder) : null;
-  const names = folder ? modelNames(folder) : new Map<number, string[]>();
   const tab = await browser.newPage({ viewport: { width: 960, height: 540 } });
   try {
     const failures: string[] = [];
     tab.on("pageerror", (error) => failures.push(error.message));
+    const files: Promise<readonly [string, Buffer] | null>[] = [];
+    tab.on("response", (response) => {
+      const path = decodeURIComponent(new URL(response.url()).pathname).replace(/^\//, "");
+      if (MODEL_FILE.test(path) && response.ok()) {
+        files.push(
+          response.body().then(
+            (bytes) => [path, bytes] as const,
+            () => null,
+          ),
+        );
+      }
+    });
     await tab.addInitScript(probe);
     const look = () =>
       tab.evaluate(() =>
         structuredClone((window as unknown as { pageCostCounts: Counts }).pageCostCounts),
       );
-    const from = performance.now();
+    let from = performance.now();
     await tab.goto((server ? server.url.href : page) + query, { timeout: timeout * 1000 });
-    let quiet = { since: performance.now(), programs: -1, uploads: -1 };
+    for (const name of press) {
+      from = performance.now();
+      await tab
+        .getByRole("button", { name })
+        .first()
+        .click({ timeout: timeout * 1000 });
+    }
+    let quiet = { since: performance.now(), programs: -1 };
     for (;;) {
       if (performance.now() - from > timeout * 1000) {
         const why = failures.length ? `: ${failures.at(-1)}` : "";
@@ -89,15 +113,19 @@ async function costOf(
           break;
         }
       } else {
-        const { programs, uploadTime } = await look();
-        if (programs.length !== quiet.programs || uploadTime - quiet.uploads > 5) {
-          quiet = {
-            since: performance.now(),
-            programs: programs.length,
-            uploads: uploadTime,
-          };
-        } else if (programs.length > 0 && performance.now() - quiet.since > 2000) {
+        const programs = (await look()).programs.length;
+        const since = performance.now() - quiet.since;
+        if (programs !== quiet.programs) {
+          quiet = { since: performance.now(), programs };
+        } else if (programs > 0 && since > QUIET_MS) {
           break;
+        } else if (programs === 0 && since > NOTHING_MS) {
+          const buttons = await tab.getByRole("button").allInnerTexts();
+          const shown = buttons.map((text) => text.trim()).filter(Boolean);
+          const hint = shown.length
+            ? `. Press one with --press: ${shown.slice(0, 8).join(", ")}`
+            : "";
+          throw new Error(`${page} draws nothing with WebGL 2${hint}`);
         }
       }
       await Bun.sleep(100);
@@ -124,6 +152,8 @@ async function costOf(
     if (after.programs.length === 0) {
       throw new Error(`${page} does not draw with WebGL 2`);
     }
+    const came = (await Promise.all(files)).filter((file) => file !== null);
+    const names = modelNames(came);
     const measured = after.frames.slice(before.frames.length);
     return {
       page,

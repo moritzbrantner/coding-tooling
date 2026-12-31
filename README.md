@@ -60,7 +60,7 @@ coding-tooling hotspots [--root <path>] [--days 21] [--min-commits 5] [--min-lin
 coding-tooling ci durations [--repo owner/name] [--workflow <name|file>] [--runs 10] [--branch <name> | --any-branch] [--event <name>] [--json]
 coding-tooling ci reliability [--repo owner/name] [--workflow <name|file>] [--days 14 | --since <date> [--until <date>]] [--max-runs 300] [--branch <name>] [--event <name>] [--annotations <path>] [--json]
 coding-tooling performance size [--root <path>] [--baseline <path>] [--report <path>] [--json]
-coding-tooling performance page <folder | address> [--against <folder | address>] [--query <text>] [--ready <expression>] [--timeout <seconds>] [--json]
+coding-tooling performance page <folder | address> [--against <folder | address>] [--query <text>] [--press <button> ...] [--ready <expression>] [--timeout <seconds>] [--json]
 coding-tooling performance applicability [--root <path>] [--json]
 coding-tooling performance work [--root <path>] [--evidence <path>] [--json]
 coding-tooling performance bindings [--root <path>] [--json]

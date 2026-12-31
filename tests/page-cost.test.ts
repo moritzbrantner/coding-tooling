@@ -1,7 +1,4 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import {
@@ -32,18 +29,19 @@ function tar(files: Record<string, string>): Buffer {
 }
 
 test("page cost: models are named from loose files and from kits", () => {
-  const folder = mkdtempSync(join(tmpdir(), "page-cost-"));
-  writeFileSync(join(folder, "tree.gltf"), gltf("oak", 300));
   const kit = tar({
     "manifest.json": JSON.stringify({
       assets: [{ key: "side.stand", variant: "lod1", path: "scenes/a.gltf" }],
     }),
     "scenes/a.gltf": gltf("stand", 600),
   });
-  writeFileSync(join(folder, "trackside.kit.tar.gz"), gzipSync(kit));
-  const names = modelNames(folder);
-  expect(names.get(300)).toEqual(["tree.gltf:oak"]);
-  expect(names.get(600)).toEqual(["trackside:side.stand/lod1"]);
+  const names = modelNames([
+    ["models/tree.gltf", Buffer.from(gltf("oak", 300))],
+    ["trackside.kit.tar.gz", gzipSync(kit)],
+    ["unpacked/rocks.kit.tar.gz", kit],
+  ]);
+  expect(names.get(300)).toEqual(["models/tree.gltf:oak"]);
+  expect(names.get(600)).toEqual(["trackside:side.stand/lod1", "rocks:side.stand/lod1"]);
 });
 
 const counts = (frames: number, drawn: Counts["drawn"]): Counts => ({

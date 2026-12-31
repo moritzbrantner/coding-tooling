@@ -1,8 +1,7 @@
 // What a page asks of WebGL 2 until it is ready and in every frame after: shader programs, draws and
 // triangles, by model where the page's own files name them. The counts of the same build are the same
 // everywhere, so two builds can be compared by them; the times are those of this machine and only inform.
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { basename } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 /** Draws of one size: how many elements each has, what they add up to in a frame, and what they are. */
@@ -184,12 +183,17 @@ function* tarFiles(tar: Buffer): Generator<[string, Buffer]> {
   }
 }
 
+/** The files that a page's models come in. */
+export const MODEL_FILE = /\.(gltf|glb|tar|tar\.gz|tgz)$/;
+
 /**
- * What the models among a page's files are called, by how many elements a draw of them has. glTF files
- * are read as they are or from `.tar` and `.tar.gz` archives; in a kit of asset-tooling the manifest
- * gives the names. Two models may have the same number.
+ * What the models in a page's files are called, by how many elements a draw of them has. glTF files are
+ * read as they are or from `.tar` and `.tar.gz` archives; in a kit of asset-tooling the manifest gives
+ * the names. Two models may have the same number.
  */
-export function modelNames(folder: string): Map<number, string[]> {
+export function modelNames(
+  files: Iterable<readonly [path: string, bytes: Buffer]>,
+): Map<number, string[]> {
   const names = new Map<number, string[]>();
   const add = (gltf: Gltf | null, called: string) => {
     for (const mesh of gltf?.meshes ?? []) {
@@ -207,38 +211,27 @@ export function modelNames(folder: string): Map<number, string[]> {
       }
     }
   };
-  const read = (path: string) => {
-    const file = relative(folder, path);
+  for (const [path, bytes] of files) {
     if (/\.(gltf|glb)$/.test(path)) {
-      add(gltfOf(path, readFileSync(path)), `${file}:`);
-    } else if (/\.(tar|tar\.gz|tgz)$/.test(path)) {
-      const bytes = readFileSync(path);
-      const files = new Map(tarFiles(path.endsWith(".tar") ? bytes : gunzipSync(bytes)));
+      add(gltfOf(path, bytes), `${path}:`);
+    } else {
+      // A server may have unpacked it already.
+      const packed = bytes[0] === 0x1f && bytes[1] === 0x8b;
+      const inside = new Map(tarFiles(packed ? gunzipSync(bytes) : bytes));
       const kit = basename(path).replace(/(\.kit)?\.(tar|tar\.gz|tgz)$/, "");
-      const manifest = files.get("manifest.json");
+      const manifest = inside.get("manifest.json");
       const assets = manifest
         ? ((JSON.parse(manifest.toString("utf8")) as { assets?: Record<string, string>[] })
             .assets ?? [])
         : [];
       const listed = new Map(assets.map((asset) => [asset["path"], asset]));
-      for (const [name, inner] of files) {
+      for (const [name, inner] of inside) {
         const asset = listed.get(name);
         const called = asset ? `${asset["key"]}/${asset["variant"]}` : `${name}:`;
         add(gltfOf(name, inner), `${kit}:${called}`);
       }
     }
-  };
-  const walk = (at: string) => {
-    for (const entry of readdirSync(at)) {
-      const path = join(at, entry);
-      if (statSync(path).isDirectory()) {
-        walk(path);
-      } else {
-        read(path);
-      }
-    }
-  };
-  walk(folder);
+  }
   return names;
 }
 

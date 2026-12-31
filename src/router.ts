@@ -49,6 +49,14 @@ function option(argv: string[], name: string): string | undefined {
   return value && !value.startsWith("--") ? value : undefined;
 }
 
+/** Every value of an option that may come several times. */
+function options(argv: string[], name: string): string[] {
+  return argv.flatMap((value, index) => {
+    const next = argv[index + 1];
+    return value === `--${name}` && next && !next.startsWith("--") ? [next] : [];
+  });
+}
+
 function exitCode(status: ResultEnvelope<Record<string, unknown>>["status"]): number {
   if (status === "passed") {
     return 0;
@@ -97,7 +105,7 @@ function usage(): number {
   coding-tooling ci durations [--repo owner/name] [--workflow <name>] [--runs <n>] [--branch <name> | --any-branch] [--event <name>] [--json]
   coding-tooling ci reliability [--repo owner/name] [--workflow <name>] [--days <n> | --since <date> [--until <date>]] [--max-runs <n>] [--branch <name>] [--event <name>] [--annotations <path>] [--json]
   coding-tooling performance size [--root <path>] [--baseline <path>] [--report <path>] [--json]
-  coding-tooling performance page <folder | address> [--against <folder | address>] [--query <text>] [--ready <expression>] [--timeout <seconds>] [--json]
+  coding-tooling performance page <folder | address> [--against <folder | address>] [--query <text>] [--press <button> ...] [--ready <expression>] [--timeout <seconds>] [--json]
   coding-tooling performance applicability [--root <path>] [--json]
   coding-tooling performance work [--root <path>] [--evidence <path>] [--json]
   coding-tooling performance bindings [--root <path>] [--json]
@@ -145,6 +153,7 @@ async function pageCostCommand(argv: string[], compact: boolean): Promise<number
     page: argv[2]!,
     against: option(argv, "against"),
     query: option(argv, "query"),
+    press: options(argv, "press"),
     ready: option(argv, "ready"),
     timeout: Number(option(argv, "timeout") ?? 300),
   });
@@ -470,7 +479,7 @@ export function routerMain(argv = process.argv.slice(2)): number | Promise<numbe
   }
 
   if (argv[0] === "performance" && argv[1] === "page") {
-    const values = new Set(["--against", "--query", "--ready", "--timeout"]);
+    const values = new Set(["--against", "--query", "--press", "--ready", "--timeout"]);
     const timed = Number(option(argv, "timeout") ?? 300) > 0;
     if (
       !argv[2] ||
