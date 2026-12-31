@@ -13,10 +13,14 @@ export type AuthorityBoundaries = {
   prohibitedWriteBack: string[];
 };
 
+// A full stop that ends the line is punctuation, not part of the last name:
+// "`a/b`." and "`a/b.`" both name `a/b`. Dots inside a name stay.
 function values(text: string): string[] {
   return [
     ...new Set(
       text
+        .trim()
+        .replace(/\.(`?)$/, "$1")
         .split(",")
         .map((entry) => entry.trim().replace(/^`|`$/g, ""))
         .filter(Boolean),

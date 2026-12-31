@@ -46,6 +46,37 @@ test("parses an authority section at end of file", () => {
   ).toEqual(["streaming/checkpoints"]);
 });
 
+test("gives the same names with or without a full stop at the end of a line", () => {
+  const section = (end: string) => `## Authority boundaries
+
+- Owns: \`file-sharing/receive-safety\`, \`file-sharing/syncthing-adapter${end}
+- Adapts: \`syncthing/persistent-folder-sync\`, \`coding-agent-skills/procedures${end}
+- Non-authoritative: document indexing/search, generic JSON APIs${end.replaceAll("`", "")}
+`;
+  const plain = parseAuthorityBoundaries(section("`"));
+  expect(plain).toEqual({
+    owns: ["file-sharing/receive-safety", "file-sharing/syncthing-adapter"],
+    adapts: ["coding-agent-skills/procedures", "syncthing/persistent-folder-sync"],
+    nonAuthoritative: ["document indexing/search", "generic JSON APIs"],
+    prohibitedWriteBack: [],
+  });
+  for (const end of ["`.", ".`", "`.  ", "`.\r"]) {
+    expect(parseAuthorityBoundaries(section(end))).toEqual(plain!);
+  }
+});
+
+test("keeps the dots inside a name", () => {
+  for (const end of ["", "."]) {
+    const boundaries = parseAuthorityBoundaries(`## Authority boundaries
+
+- Owns: \`moenarch.com/hosting\`, \`example/v1.2\`${end}
+- Adapts: \`example/settings.toml\`, \`example/default.json\`${end}
+`);
+    expect(boundaries?.owns).toEqual(["example/v1.2", "moenarch.com/hosting"]);
+    expect(boundaries?.adapts).toEqual(["example/default.json", "example/settings.toml"]);
+  }
+});
+
 test("describes repository dependencies and ignores source-checkout validation state", () => {
   const fleet = mkdtempSync(join(tmpdir(), "coding-tooling-authority-"));
   const consumer = repository(
